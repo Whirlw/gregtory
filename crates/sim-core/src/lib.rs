@@ -2,8 +2,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, VecDeque};
 
 pub type Size = [u32; 3];
-// Flat index, registry id. Zero means empty.
-pub type Edit = (u32, u16);
+// Flat index, registry id, link mask. Zero id means empty.
+// Links are six direction bits owned by the cell (east, south, west, north, up, down).
+// The world stores and versions them; what they connect is up to the simulation.
+pub type Edit = (u32, u16, u8);
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Command {
@@ -34,6 +36,7 @@ pub struct World {
     size: Size,
     kinds: u16,
     cells: Vec<u16>,
+    links: Vec<u8>,
     version: u32,
     history: VecDeque<Vec<Edit>>,
 }
@@ -43,18 +46,22 @@ impl World {
         if edits.is_empty() {
             return Err("empty");
         }
-        for &(i, id) in edits {
+        for &(i, id, links) in edits {
             let old = *self.cells.get(i as usize).ok_or("bounds")?;
             if id > self.kinds {
                 return Err("unknown");
             }
+            if links > 63 || id == 0 && links != 0 {
+                return Err("links");
+            }
             if !seen.insert(i) {
                 return Err("duplicate");
             }
-            if id != 0 && old != 0 {
+            // Same id with other links relinks the cell in place.
+            if id != 0 && old != 0 && (id != old || links == self.links[i as usize]) {
                 return Err("occupied");
             }
-            if id == old {
+            if id == 0 && old == 0 {
                 return Err("empty");
             }
         }
@@ -63,7 +70,14 @@ impl World {
     fn apply(&mut self, edits: &[Edit]) -> Vec<Edit> {
         edits
             .iter()
-            .map(|&(i, id)| (i, std::mem::replace(&mut self.cells[i as usize], id)))
+            .map(|&(i, id, links)| {
+                let i = i as usize;
+                (
+                    i as u32,
+                    std::mem::replace(&mut self.cells[i], id),
+                    std::mem::replace(&mut self.links[i], links),
+                )
+            })
             .collect()
     }
     pub fn execute(&mut self, cmd: Command) -> Result<Update, &'static str> {
@@ -78,6 +92,7 @@ impl World {
                 size,
                 kinds,
                 cells: vec![0; count as usize],
+                links: vec![0; count as usize],
                 ..Default::default()
             };
             if !edits.is_empty() {
@@ -97,7 +112,7 @@ impl World {
                     .iter()
                     .enumerate()
                     .filter(|(_, v)| **v != 0)
-                    .map(|(i, &v)| (i as u32, v))
+                    .map(|(i, &v)| (i as u32, v, self.links[i]))
                     .collect(),
             ),
             Edit { base, .. } | Undo { base } if base != self.version => return Err("stale"),
@@ -138,7 +153,7 @@ mod tests {
         w.execute(Init {
             size: [2, 2, 3],
             kinds: 2,
-            edits: vec![(0, 1)],
+            edits: vec![(0, 1, 0)],
         })
         .unwrap();
         w
@@ -147,10 +162,13 @@ mod tests {
     fn atomic() {
         let mut w = world();
         for bad in [
-            vec![(4, 2), (0, 1)],
-            vec![(12, 1)],
-            vec![(1, 3)],
-            vec![(1, 1), (1, 2)],
+            vec![(4, 2, 0), (0, 1, 0)],
+            vec![(12, 1, 0)],
+            vec![(1, 3, 0)],
+            vec![(1, 1, 0), (1, 2, 0)],
+            vec![(1, 1, 64)],
+            vec![(1, 0, 1)],
+            vec![(0, 2, 0)],
         ] {
             assert!(w
                 .execute(Edit {
@@ -159,7 +177,7 @@ mod tests {
                 })
                 .is_err());
         }
-        assert_eq!(w.execute(Snapshot).unwrap().edits, vec![(0, 1)]);
+        assert_eq!(w.execute(Snapshot).unwrap().edits, vec![(0, 1, 0)]);
         assert_eq!(w.version, 0);
     }
     #[test]
@@ -168,16 +186,29 @@ mod tests {
         let patch = w
             .execute(Edit {
                 base: 0,
-                edits: vec![(0, 0), (4, 2), (8, 2)],
+                edits: vec![(0, 0, 0), (4, 2, 5), (8, 2, 0)],
             })
             .unwrap();
         assert_eq!(patch.version, 1);
         assert_eq!(w.execute(Undo { base: 0 }).unwrap_err(), "stale");
         assert_eq!(
             w.execute(Undo { base: 1 }).unwrap().edits,
-            vec![(0, 1), (4, 0), (8, 0)]
+            vec![(0, 1, 0), (4, 0, 0), (8, 0, 0)]
         );
-        assert_eq!(w.execute(Snapshot).unwrap().edits, vec![(0, 1)]);
+        assert_eq!(w.execute(Snapshot).unwrap().edits, vec![(0, 1, 0)]);
+    }
+    #[test]
+    fn relink() {
+        let mut w = world();
+        let patch = w
+            .execute(Edit {
+                base: 0,
+                edits: vec![(0, 1, 9)],
+            })
+            .unwrap();
+        assert_eq!(patch.edits, vec![(0, 1, 9)]);
+        assert_eq!(w.execute(Snapshot).unwrap().edits, vec![(0, 1, 9)]);
+        assert_eq!(w.execute(Undo { base: 1 }).unwrap().edits, vec![(0, 1, 0)]);
     }
 }
 

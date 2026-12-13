@@ -10,27 +10,27 @@
  <canvas id="map"></canvas>
  <div id="ui">
   <div id="top">
-  <aside><b id="range"></b><div id="layers"></div><hr><button id="rotate">转向</button><button id="home">复位</button></aside>
-  <article id="device" hidden>
-   <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
-   <p id="state"></p><progress id="progress" max="1"></progress>
-   <div id="inventory"></div><div id="faces"></div>
-   <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
-  </article>
+   <div id="left">
+    <aside id="modes"><button id="build" aria-pressed="false">建造<kbd>B</kbd></button><button id="destroy" aria-pressed="false">破坏<kbd>X</kbd></button><button id="modify" aria-pressed="true">修改<kbd>Q</kbd></button><hr><button id="undo" disabled>撤销</button></aside>
+    <article id="device" hidden>
+     <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
+     <p id="state"></p><progress id="progress" max="1"></progress>
+     <div id="inventory"></div><div id="faces"></div>
+     <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
+    </article>
+   </div>
+   <aside id="levels"><b id="range"></b><div id="layers"></div><hr><button id="rotate">转向</button><button id="home">复位</button></aside>
   </div>
   <nav>
    <output id="message"></output>
    <article id="draft" hidden><b id="summary"></b><p></p></article>
    <div id="dock">
-    <div id="bar">
-     <div id="tabs"></div>
-     <div id="status"><span id="info"></span><small>左键放置　拖拽铺管　空格折点　滚轮换层　右键取消</small></div>
-     <div id="tools"><button id="inspect" aria-pressed="true">查看</button><button id="remove" aria-pressed="false">拆除</button><button id="undo" disabled>撤销</button></div>
-    </div>
+    <div id="status"><span id="info"></span><small id="hint"></small></div>
     <div id="slots"></div>
     <div id="tip" hidden></div>
    </div>
   </nav>
+  <div id="disc" hidden><canvas width="64" height="64"></canvas></div>
  </div>
 </main>
 <dialog id="config">

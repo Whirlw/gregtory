@@ -314,84 +314,6 @@
       "slots": {}
     },
     {
-      "id": "base:ore_pipe",
-      "name": "矿石管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:ore",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:concentrate_pipe",
-      "name": "精矿管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:concentrate",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:water_pipe",
-      "name": "清水管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:water",
-        "rate": 4000,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:waste_pipe",
-      "name": "尾砂管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:waste",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:power_pipe",
-      "name": "电力管线",
-      "type": "pipe",
-      "slots": {}
-    },
-    {
-      "id": "base:return_lift",
-      "name": "回水立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:return",
-        "rate": 3000,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:return_pipe",
-      "name": "回水管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:return",
-        "rate": 1000,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:power_lift",
-      "name": "供电立管",
-      "type": "lift",
-      "slots": {}
-    },
-    {
       "id": "base:station",
       "name": "变电站",
       "type": "station",
@@ -434,146 +356,23 @@
       ]
     },
     {
-      "id": "base:ore_lift",
-      "name": "铜矿立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:ore",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:crushed_pipe",
-      "name": "碎矿管线",
+      "id": "base:fluid_pipe",
+      "name": "流体管道",
       "type": "pipe",
       "slots": {},
       "pipe": {
-        "resource": "base:crushed",
-        "rate": 8,
-        "vertical": false
+        "carries": "fluid",
+        "rate": 4000
       }
     },
     {
-      "id": "base:crushed_lift",
-      "name": "碎矿立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:crushed",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:concentrate_lift",
-      "name": "精矿立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:concentrate",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:plate_pipe",
-      "name": "铜板管线",
+      "id": "base:item_pipe",
+      "name": "物品管道",
       "type": "pipe",
       "slots": {},
       "pipe": {
-        "resource": "base:plate",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:plate_lift",
-      "name": "铜板立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:plate",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:waste_lift",
-      "name": "尾砂立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:waste",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:brick_pipe",
-      "name": "建材管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:brick",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:brick_lift",
-      "name": "建材立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:brick",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:pump_part_pipe",
-      "name": "泵组件管线",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:pump_part",
-        "rate": 8,
-        "vertical": false
-      }
-    },
-    {
-      "id": "base:pump_part_lift",
-      "name": "泵组件立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:pump_part",
-        "rate": 8,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:water_lift",
-      "name": "清水立管",
-      "type": "lift",
-      "slots": {},
-      "pipe": {
-        "resource": "base:water",
-        "rate": 4000,
-        "vertical": true
-      }
-    },
-    {
-      "id": "base:return_fast",
-      "name": "扩容回水管",
-      "type": "pipe",
-      "slots": {},
-      "pipe": {
-        "resource": "base:return",
-        "rate": 1500,
-        "vertical": false
+        "carries": "item",
+        "rate": 8
       }
     }
   ],

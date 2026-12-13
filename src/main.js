@@ -8,6 +8,7 @@ import {loadLab} from './lab.js'
 import {planner} from './route.js'
 import {inspector} from './device.js'
 import {hotbar} from './hotbar.js'
+import {wheel} from './wheel.js'
 import './style.css'
 
 const $=id=>document.getElementById(id)
@@ -17,7 +18,9 @@ const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources)
 const view=createView($('map'),size,registry,art,models,calls=>$('calls').textContent=calls+' 次绘制')
 const {state,chunks}=view
-let ready=false,tool='inspect',hovered=-1
+// 三种模式：建造（放物品栏里选中的东西）、破坏（拆除）、修改（看设备、改端口和管道连接）。
+let ready=false,mode='modify',item=0,hovered=-1,dialing=false
+const hints={build:'左键放置　拖拽铺管　空格折点　滚轮换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
  for(const button of $('layers').children)button.setAttribute('aria-pressed',Number(button.value)===state.layer)
  $('range').textContent=state.layer?'L1 – L'+(state.layer+1):'仅 L1'
@@ -25,7 +28,7 @@ function sync(){
  if(i>=0){
   const [x,y,z]=chunks.point(i)
   $('info').textContent=(z===state.layer?'':'已选 · ')+(registry[chunks.cells[i]]?.name??'空格')+' · L'+(z+1)+'  ('+x+', '+y+')'
- }else $('info').textContent=tool==='inspect'?'点选当前层设备':tool?'放置 '+registry[tool].name:'点选要拆除的设备'
+ }else $('info').textContent=mode==='modify'?'点选当前层的设备或管道':mode==='destroy'?'点选要拆除的设备或管道':item?'放置 '+registry[item].name:'从物品栏选要建的东西'
  view.draw()
 }
 const storage='factory.local.v1'
@@ -35,7 +38,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={empty:'这里是空格',occupied:'该格已被占用',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效'}
+const errors={empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效'}
 const send=connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -44,14 +47,14 @@ const send=connect(data=>{
  }
  if(data.stopped)return
  if(data.base===null){
-  plan.cancel();state.selected=-1;$('device').hidden=true
+  plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
  }
  const count=chunks.patch(data)
  $('revision').textContent='v'+data.version+' · 更新 '+count+' 块'
  $('revision').title='拓扑检查 '+data.visited+' 格'
  $('undo').disabled=!data.undo
  $('message').textContent=''
- ready=true;sync();plan.refresh();ghost()
+ ready=true;sync();plan.refresh();disc.refresh();ghost()
 },err=>notify(errors[err]??err),s=>{
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
@@ -68,20 +71,37 @@ function select(i){
  state.selected=i;$('device').hidden=true;sync()
  send({op:'select',index:i<0?null:i})
 }
+// 修改模式下切换管道一个方向的连接。对面若是同种管道，两头一起开合，保证接上或断开。
+const disc=wheel(view,registry,(i,d)=>{
+ const id=chunks.cells[i],links=chunks.links[i]^1<<d,edits=[[i,id,links]]
+ const j=chunks.neighbor(i,d),other=j>=0&&registry[chunks.cells[j]]
+ if(other?.pipe?.carries===registry[id].pipe.carries){
+  const bit=1<<[2,3,0,1,5,4][d],next=links>>d&1?chunks.links[j]|bit:chunks.links[j]&~bit
+  if(next!==chunks.links[j])edits.push([j,chunks.cells[j],next])
+ }
+ if(!send({op:'edit',edits}))notify('等待上次操作完成')
+})
+state.moved=disc.close
 // 指针下的建造虚影：空格显示待放置的模型，占用格或待拆格显示红框。
 function ghost(){
  if(plan.active())return
  const taken=hovered>=0&&chunks.cells[hovered]
- view.preview(hovered<0||tool==='inspect'||!tool&&!taken?[]:[[hovered,!tool||!!taken,tool&&!taken?registry[tool]:null,[]]])
+ const show=hovered>=0&&(mode==='build'?item:mode==='destroy'&&taken)
+ view.preview(show?[[hovered,mode==='destroy'||!!taken,mode==='build'&&!taken?registry[item]:null,0]]:[])
 }
-function pick(next){
- plan.cancel()
- tool=next;bar.select(tool)
- if(tool==='inspect')sync()
+function pick(next,id=item){
+ plan.cancel();disc.close()
+ mode=next;item=id
+ for(const m of ['build','destroy','modify'])$(m).setAttribute('aria-pressed',m===mode)
+ bar.select(mode==='build'?item:-1)
+ $('hint').textContent=hints[mode]
+ if(mode==='modify')sync()
  else select(-1)
  ghost()
 }
-const bar=hotbar(registry,reg,art,models,pick)
+const bar=hotbar(registry,reg,art,models,id=>pick('build',id))
+for(const m of ['build','destroy','modify'])$(m).onclick=()=>pick(m)
+$('hint').textContent=hints[mode]
 $('closeDevice').onclick=()=>select(-1)
 $('save').onclick=()=>send({op:'save'})
 $('load').onclick=()=>{
@@ -99,7 +119,7 @@ $('speed').onclick=()=>{speed=speed===1?5:speed===5?20:1;$('speed').textContent=
 send({op:'init',packs,scenario})
 function layer(z){
  state.layer=Math.min(size[2]-1,Math.max(0,z))
- hovered=-1;plan.level(state.layer);sync();ghost()
+ hovered=-1;disc.close();plan.level(state.layer);sync();ghost()
 }
 for(let z=size[2]-1;z>=0;z--){
  const button=document.createElement('button')
@@ -117,38 +137,55 @@ window.onkeydown=e=>{
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
  else if(e.ctrlKey||e.metaKey){if(key==='z'){e.preventDefault();$('undo').click()}}
- else if(key==='escape')pick('inspect')
+ else if(key==='escape'||key==='q')pick('modify')
  else if(key===' '){e.preventDefault();plan.anchor()}
- else if(key==='q')pick('inspect')
- else if(key==='x')pick(0)
+ else if(key==='b')pick('build')
+ else if(key==='x')pick('destroy')
  else if(pans[key]){e.preventDefault();view.pan(...pans[key])}
  else if(/^[0-9]$/.test(key))bar.key((+key+9)%10)
 }
 bind($('map'),view,{
  click(x,y){
   if(!ready)return
-  const i=view.pick(x,y,!tool||tool==='inspect')
-  if(tool==='inspect')select(i)
-  else{state.selected=i;sync()}
+  const i=view.pick(x,y,mode!=='build')
   $('message').textContent=''
-  if(i>=0&&tool!=='inspect'&&!send({op:'edit',edits:[[i,tool]]}))$('message').textContent='等待上次操作完成'
+  if(mode==='modify'){
+   select(i)
+   // 点到管道：弹出连接圆盘。
+   if(i>=0&&registry[chunks.cells[i]]?.pipe)disc.open(i)
+   else disc.close()
+   return
+  }
+  state.selected=i;sync()
+  if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[[i,mode==='destroy'?0:item,0]]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
-  const i=x==null||!ready||tool==='inspect'?-1:view.pick(x,y,!tool)
+  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy')
   if(i===hovered)return
   hovered=i;ghost()
  },
- // 选中管材时左键拖拽铺管，其余工具拖拽仍是平移镜头。
+ // 建造模式选中管道时左键拖拽铺管；修改模式从管道上拖出去是拨圆盘；其余情况拖拽平移镜头。
  begin(x,y){
-  if(!ready||!registry[tool]?.pipe)return false
-  hovered=-1;state.selected=-1;sync()
-  return plan.begin(tool,view.pick(x,y,true))
+  if(!ready)return false
+  const i=view.pick(x,y,true)
+  if(mode==='build'&&registry[item]?.pipe){
+   hovered=-1;state.selected=-1;sync()
+   return plan.begin(item,i)
+  }
+  if(mode==='modify'&&i>=0&&registry[chunks.cells[i]]?.pipe){
+   select(i);disc.open(i)
+   return dialing=true
+  }
+  return false
  },
- drag:(x,y)=>plan.to(view.pick(x,y,true)),
- end:()=>plan.commit(),
- cancel:()=>plan.cancel(),
+ drag:(x,y)=>dialing?disc.aim(x,y):plan.to(view.pick(x,y,true)),
+ end(){
+  if(dialing){dialing=false;disc.fire()}
+  else plan.commit()
+ },
+ cancel(){dialing=false;plan.cancel()},
  anchor:()=>plan.anchor(),
- wheel:step=>layer(state.layer+step),
- menu:()=>pick('inspect'),
+ wheel:step=>{if(!dialing)layer(state.layer+step)},
+ menu:()=>pick('modify'),
 })
 sync()

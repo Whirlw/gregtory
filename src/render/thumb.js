@@ -13,7 +13,7 @@ export function thumbnails(models,size=30){
  camera.lookAt(center)
  return {
   draw(item,target){
-   mesh.geometry=models.tile(item,{links:item.type==='pipe'?[0,2]:[]}).geometry
+   mesh.geometry=models.tile(item,{links:item.type==='pipe'?5:0}).geometry
    renderer.render(scene,camera)
    target.width=target.height=size
    const ctx=target.getContext('2d')

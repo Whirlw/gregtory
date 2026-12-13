@@ -27,29 +27,28 @@ fn count(f: &Live, i: usize) -> u64 {
 fn id(k: &str) -> u16 {
     1 + reg().machines.keys().position(|s| s == k).unwrap() as u16
 }
-fn edit(f: &mut Live, base: u32, edits: Vec<(u32, u16)>) -> Value {
+fn edit(f: &mut Live, base: u32, edits: Vec<(u32, u16, u8)>) -> Value {
     f.edit(Command::Edit { base, edits }).unwrap()
 }
+// Link bits: east, south, west, north, up, down.
+const E: u8 = 1;
+const S: u8 = 2;
+const W: u8 = 4;
+const N: u8 = 8;
+const UP: u8 = 16;
+const DOWN: u8 = 32;
 #[test]
 fn live_chain() {
     let mut f = sim();
     run(&mut f, 2400);
     let start = count(&f, 2083);
     run(&mut f, 6000);
-    assert_eq!(count(&f, 2083) - start, 100);
-    let parts = [6177, 6178, 6179, 6180, 6116, 6052];
-    edit(&mut f, 0, parts.map(|i| (i, 0)).to_vec());
-    let fast = id("base:return_fast");
-    edit(&mut f, 1, parts.map(|i| (i, fast)).to_vec());
-    run(&mut f, 2400);
-    let upgraded = count(&f, 2083);
-    run(&mut f, 6000);
-    assert_eq!(count(&f, 2083) - upgraded, 150);
+    assert_eq!(count(&f, 2083) - start, 150);
 }
 #[test]
 fn cut_rejoin_and_save() {
     let mut f = sim();
-    let patch = edit(&mut f, 0, vec![(6176, 0)]);
+    let patch = edit(&mut f, 0, vec![(6176, 0, 0)]);
     assert!(patch["visited"].as_u64().unwrap() < 25);
     run(&mut f, 1000);
     assert_eq!(count(&f, 2080), 4);
@@ -63,7 +62,7 @@ fn cut_rejoin_and_save() {
     assert!(f
         .edit(Command::Edit {
             base: 2,
-            edits: vec![(2086, 0), (6176, 0)]
+            edits: vec![(2086, 0, 0), (6176, 0, 0)]
         })
         .is_err());
     assert_eq!(f.status(Some(6176))["mask"], 33);
@@ -86,54 +85,98 @@ fn faces_and_layers() {
     f.configure(2080, 4, cfg(2)).unwrap();
     run(&mut f, 500);
     assert!(count(&f, 2080) > 4);
-    let pipe = id("base:return_pipe");
-    let lift = id("base:return_lift");
+}
+// Pipes side by side stay apart until both ends carry a link towards each other.
+#[test]
+fn links_connect_explicitly() {
+    let mut f = sim();
+    let fluid = id("base:fluid_pipe");
+    let item = id("base:item_pipe");
+    let mask = |f: &Live, i: usize| f.status(Some(i))["mask"].as_u64().unwrap() as u8;
     edit(
         &mut f,
         0,
         vec![
-            (0, pipe),
-            (4096, pipe),
-            (1, lift),
-            (4097, lift),
-            (8193, lift),
+            (0, fluid, E),
+            (1, fluid, 0),
+            (4096, fluid, E),
+            (4097, fluid, UP | DOWN),
+            (8193, fluid, DOWN),
+            (2, item, W),
         ],
     );
-    assert_eq!(f.status(Some(0))["mask"], 1);
-    assert_eq!(f.status(Some(4097))["mask"], 52);
-    edit(&mut f, 1, vec![(4097, 0)]);
-    assert_eq!(f.status(Some(8193))["mask"], 0);
-    assert_eq!(f.status(Some(1))["mask"], 4);
-    f.edit(Command::Undo { base: 2 }).unwrap();
-    assert_eq!(f.status(Some(4097))["mask"], 52);
+    // One-sided links, bare neighbours and another carrier do not connect.
+    assert_eq!(mask(&f, 0), 0);
+    assert_eq!(mask(&f, 1), 0);
+    assert_eq!(mask(&f, 4097), UP);
+    assert_eq!(f.status(Some(0))["links"], E);
+    // Relinking in place joins them; the kind stays, only the links change.
+    edit(
+        &mut f,
+        1,
+        vec![(1, fluid, W | E | UP), (4097, fluid, W | UP | DOWN)],
+    );
+    assert_eq!(mask(&f, 0), E);
+    assert_eq!(mask(&f, 1), W | UP);
+    assert_eq!(mask(&f, 4097), W | UP | DOWN);
+    edit(&mut f, 2, vec![(4097, 0, 0)]);
+    assert_eq!(mask(&f, 8193), 0);
+    assert_eq!(mask(&f, 1), W);
+    f.edit(Command::Undo { base: 3 }).unwrap();
+    assert_eq!(mask(&f, 4097), W | UP | DOWN);
+    f.edit(Command::Undo { base: 4 }).unwrap();
+    assert_eq!(mask(&f, 1), 0);
+    assert_eq!(f.status(Some(1))["links"], 0);
+    // Links belong to pipes only, and a machine cannot be replaced in place.
+    for bad in [
+        (3, id("base:tank"), E),
+        (0, item, E),
+        (2080, id("base:washer"), E),
+    ] {
+        assert!(f
+            .edit(Command::Edit {
+                base: 5,
+                edits: vec![bad]
+            })
+            .is_err());
+    }
 }
-
+// A second return line over L3 keeps the washer running after the L2 main is cut.
 #[test]
 fn bypass_across_three_layers() {
     let mut f = sim();
-    let lift = id("base:return_lift");
-    let pipe = id("base:return_pipe");
-    let mut line = vec![(10272, lift), (10084, lift)];
-    for i in [10273, 10274, 10275, 10276, 10277, 10213, 10149, 10085] {
-        line.push((i, pipe));
+    let pipe = id("base:fluid_pipe");
+    // Up from the washer riser, east along L3 around the battery, down onto the purifier riser.
+    let mut line = vec![(10272, pipe, E | DOWN), (10084, pipe, E | DOWN)];
+    for i in [10273, 10274, 10275, 10276] {
+        line.push((i, pipe, E | W));
     }
-    edit(&mut f, 0, line);
+    line.push((10277, pipe, W | N));
+    for i in [10213, 10149] {
+        line.push((i, pipe, S | N));
+    }
+    line.push((10085, pipe, S | W));
+    // Both risers gain an upward link; the rest of the main stays as built.
+    line.push((6176, pipe, E | UP | DOWN));
+    line.push((5988, pipe, S | UP | DOWN));
+    let patch = edit(&mut f, 0, line);
+    assert_eq!(patch["edits"].as_array().unwrap().len(), 12);
+    edit(&mut f, 1, vec![(6179, 0, 0)]);
     run(&mut f, 2400);
     let start = count(&f, 2083);
     run(&mut f, 6000);
     assert_eq!(count(&f, 2083) - start, 150);
-    f.edit(Command::Undo { base: 1 }).unwrap();
-    run(&mut f, 2400);
-    let start = count(&f, 2083);
-    run(&mut f, 6000);
-    assert_eq!(count(&f, 2083) - start, 100);
+    f.edit(Command::Undo { base: 2 }).unwrap();
+    f.edit(Command::Undo { base: 3 }).unwrap();
+    assert_eq!(f.status(Some(6176))["links"], E | DOWN);
+    assert!(f.status(Some(10272)).get("mask").is_none());
 }
 #[test]
 fn shared_segment_caps_throughput() {
     let mut s = map();
     s.fixtures = vec![
-        (65, "base:plate_pipe".into()),
-        (66, "base:plate_pipe".into()),
+        (65, "base:item_pipe".into(), E | W | N),
+        (66, "base:item_pipe".into(), E | W),
     ];
     s.nodes.clear();
     for cell in [1, 64, 67] {

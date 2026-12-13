@@ -47,7 +47,7 @@ export function createView(canvas,size,registry,art,models,stats){
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
  const outline=new T.EdgesGeometry(new T.BoxGeometry(.96,.5,.96))
  const frame=new T.LineBasicMaterial({color:0xff5a3c,depthTest:false,transparent:true})
- // cells: [格, 冲突, 机器定义, 连接方向]。
+ // cells: [格, 冲突, 机器定义, 管道的连接状态]。
  function preview(cells){
   ghosts.clear()
   for(const [i,conflict,item,links] of cells){
@@ -88,6 +88,7 @@ export function createView(canvas,size,registry,art,models,stats){
   camera.far=dist*2
   camera.position.set(Math.sin(angle)*.613,.79,Math.cos(angle)*.613).multiplyScalar(dist).add(target)
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  state.moved?.()
   draw()
  }
  // 低分辨率渲染后按整数倍放大：每个画布像素对齐界面的像素网格。
@@ -124,11 +125,21 @@ export function createView(canvas,size,registry,art,models,stats){
   cx=T.MathUtils.clamp(cx+a.x-b.x,0,w-1);cy=T.MathUtils.clamp(cy+a.z-b.z,0,h-1)
   update()
  }
+ // 格子中心在页面上的坐标，给贴着设备弹出的界面定位。
+ function screen(i){
+  const [x,y,z]=chunks.point(i),v=new T.Vector3(x,z*pitch+.5,y).project(camera),rect=canvas.getBoundingClientRect()
+  return [rect.left+(v.x+1)*width/2,rect.top+(1-v.y)*height/2]
+ }
+ // 水平方向 d（东、南、西、北）在屏幕上的朝向，y 向下为正。
+ function heading(d){
+  const c=Math.cos(angle+1e-6),s=Math.sin(angle+1e-6)
+  return [[c,s],[-s,c],[-c,-s],[s,-c]][d]
+ }
  // 键盘平移：按屏幕方向移动若干格。
  function pan(dx,dy){
   const c=Math.cos(angle),s=Math.sin(angle)
   cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
   update()
  }
- return {state,chunks,preview,draw,pick,home,move,pan,rotate(delta){angle+=delta;update()}}
+ return {state,chunks,preview,draw,pick,home,move,pan,screen,heading,rotate(delta){angle+=delta;update()}}
 }

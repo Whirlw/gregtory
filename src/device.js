@@ -51,11 +51,12 @@ export function inspector(reg,send,art){
    status=j.remaining?(s.stopped?'收尾中':'加工中')+' · 剩 '+(j.remaining/20).toFixed(1)+' 秒':s.stopped?'已停机':reason?(reason==='blocked'?'空间不足 · ':'缺少 ')+name(id)+' '+amount(id,n):'准备开工'
    status+=' · '+j.batches+' 批'
   }else if(item.pipe){
-   status=name(item.pipe.resource)+' · '+amount(item.pipe.resource,item.pipe.rate)+'/秒'
-   row($('inventory'),'上次调度',amount(item.pipe.resource,s.flow),art.icon(item.pipe.resource))
+   const fluid=item.pipe.carries==='fluid',show=n=>fluid?n/1000+' L':n+' 件'
+   status=(fluid?'运流体':'运物品')+' · '+show(item.pipe.rate)+'/秒'
+   row($('inventory'),'上次调度',show(s.flow))
   }else if(!Object.keys(s.slots).length)status='展示设施 · 未接入电网'
   $('state').textContent=status
   const links=names.filter((_,i)=>s.mask&(1<<i))
-  $('faces').textContent=links.length?'已连接　'+links.join('　'):'无相容连接'
+  $('faces').textContent=links.length?'已接通　'+links.join('　'):item.pipe?'还没接通任何一面':'无相容连接'
  }
 }

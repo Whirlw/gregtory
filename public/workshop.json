@@ -8,223 +8,173 @@
   "fixtures": [
     [
       2267,
-      "base:generator"
+      "base:generator",
+      0
     ],
     [
       2270,
-      "base:transformer"
+      "base:transformer",
+      0
     ],
     [
       2075,
-      "base:ore_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2076,
-      "base:ore_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2078,
-      "base:crushed_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2079,
-      "base:crushed_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2081,
-      "base:concentrate_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2082,
-      "base:concentrate_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2084,
-      "base:plate_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2085,
-      "base:plate_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       1884,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1885,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1887,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1888,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      7
     ],
     [
       1889,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1890,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1891,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       1952,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      10
     ],
     [
       2016,
-      "base:water_pipe"
+      "base:fluid_pipe",
+      10
     ],
     [
       2144,
-      "base:waste_pipe"
+      "base:item_pipe",
+      10
     ],
     [
       2208,
-      "base:waste_pipe"
+      "base:item_pipe",
+      10
     ],
     [
       2273,
-      "base:brick_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2274,
-      "base:brick_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       2275,
-      "base:brick_pipe"
-    ],
-    [
-      2268,
-      "base:power_pipe"
-    ],
-    [
-      2269,
-      "base:power_pipe"
+      "base:item_pipe",
+      5
     ],
     [
       6176,
-      "base:return_lift"
+      "base:fluid_pipe",
+      33
     ],
     [
       5988,
-      "base:return_lift"
+      "base:fluid_pipe",
+      34
     ],
     [
       6177,
-      "base:return_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       6178,
-      "base:return_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       6179,
-      "base:return_pipe"
+      "base:fluid_pipe",
+      5
     ],
     [
       6180,
-      "base:return_pipe"
+      "base:fluid_pipe",
+      12
     ],
     [
       6116,
-      "base:return_pipe"
+      "base:fluid_pipe",
+      10
     ],
     [
       6052,
-      "base:return_pipe"
-    ],
-    [
-      6366,
-      "base:power_lift"
+      "base:fluid_pipe",
+      10
     ],
     [
       6043,
-      "base:station"
-    ],
-    [
-      6365,
-      "base:power_pipe"
-    ],
-    [
-      6364,
-      "base:power_pipe"
-    ],
-    [
-      6363,
-      "base:power_pipe"
-    ],
-    [
-      6299,
-      "base:power_pipe"
-    ],
-    [
-      6235,
-      "base:power_pipe"
-    ],
-    [
-      6171,
-      "base:power_pipe"
-    ],
-    [
-      6107,
-      "base:power_pipe"
-    ],
-    [
-      10462,
-      "base:power_lift"
+      "base:station",
+      0
     ],
     [
       10148,
-      "base:battery"
-    ],
-    [
-      10398,
-      "base:power_pipe"
-    ],
-    [
-      10334,
-      "base:power_pipe"
-    ],
-    [
-      10270,
-      "base:power_pipe"
-    ],
-    [
-      10206,
-      "base:power_pipe"
-    ],
-    [
-      10142,
-      "base:power_pipe"
-    ],
-    [
-      10143,
-      "base:power_pipe"
-    ],
-    [
-      10144,
-      "base:power_pipe"
-    ],
-    [
-      10145,
-      "base:power_pipe"
-    ],
-    [
-      10146,
-      "base:power_pipe"
-    ],
-    [
-      10147,
-      "base:power_pipe"
+      "base:battery",
+      0
     ]
   ],
   "nodes": [

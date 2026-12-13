@@ -4,7 +4,8 @@ import {hasTile} from './art.js'
 
 // 模型坐标以 1/16 格为单位：x 向东，y 向南（默认镜头看到的正面），h 向上，各取 0–16。
 // 贴图按格内位置投影，1 单位对应 1 个贴图像素；颜色只留给材料色和以后的机器阶位。
-const U=1/16,STEEL=0x9aa1a9,LIGHT=0xc9ced4,DARK=0x565b63,RUBBER=0x33363b,COPPER=0xd9823f,CERAMIC=0xe9e2d0
+// GAP 是层间空隙的一半：层高 1.16 格，格内模型高 16。
+const U=1/16,GAP=1.28,STEEL=0x9aa1a9,LIGHT=0xc9ced4,DARK=0x565b63,RUBBER=0x33363b,COPPER=0xd9823f,CERAMIC=0xe9e2d0
 const faces=['e','w','t','b','s','n']
 const axes=[['z',-1,'y',1],['z',1,'y',1],['x',1,'z',-1],['x',1,'z',1],['x',1,'y',1],['x',-1,'y',1]]
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -99,92 +100,32 @@ export function createModels(art,resources){
   return stock.get(key)
  }
  const unit=id=>resources[id]?.unit
- const kind=item=>item.pipe?unit(item.pipe.resource)==='ml'?'fluid':'item':'cable'
  // 沿方向 d 把 [a0,a1] 这段（从格心向外量）转成横放构件的参数。
  const run=(d,a0,a1)=>{
   const [x,y]=dirs[d],s=x+y
   return {axis:x?'x':'y',span:s>0?[8+a0,8+a1]:[8-a1,8-a0],flip:s<0}
  }
- function arm(b,type,d,from=0){
-  const {axis,span}=run(d,from,8),edge=run(d,7,8)
-  if(type==='fluid'){
-   b.drum([8,4],span,2,'pipe_side',{axis,n:8,tint:STEEL})
-   b.drum([8,4],edge.span,3,{side:'pipe_side',t:'pipe_in'},{axis,n:8,tint:LIGHT})
-  }else if(type==='item'){
-   const [a,c]=span
-   if(axis==='x'){b.box([a,5,1],[c,11,6],{side:'hull',t:'bars',b:'steel_bottom'});b.box([edge.span[0],4,0],[edge.span[1],12,7],{all:'steel',e:'duct_in',w:'duct_in'})}
-   else{b.box([5,a,1],[11,c,6],{side:'hull',t:'bars',b:'steel_bottom'});b.box([4,edge.span[0],0],[12,edge.span[1],7],{all:'steel',s:'duct_in',n:'duct_in'})}
-  }else{
-   b.drum([8,3],span,1.1,{side:'insulation',t:'cable_end'},{axis,n:6,tint:RUBBER})
-   b.drum([8,3],edge.span,1.6,{side:'insulation',t:'wire_end'},{axis,n:6,tint:DARK})
+ // 管道：格子正中心一个方块，按六个方向的连接状态各伸出一段同样粗细的管身，伸到格子边界，端面开口。
+ // 流体管细、物品管粗，贴图也不同。上下两段在层间正中相接；above、below 表示上下邻格是机器，管身多伸一截接到机身。
+ function pipe(b,item,links,above,below){
+  const fluid=item.pipe?.carries!=='item',r=fluid?3:4,lo=8-r,hi=8+r
+  const side=fluid?'pipe_side':'duct_side',end=fluid?'pipe_small_in':'duct_in',o={tint:fluid?0xaab1b9:0x8d939b}
+  b.box([lo,lo,lo],[hi,hi,hi],side,o)
+  for(let d=0;d<4;d++)if(links&1<<d){
+   const {axis,span:[a,c],flip}=run(d,r,8),face=axis==='x'?flip?'w':'e':flip?'n':'s'
+   if(axis==='x')b.box([a,lo,lo],[c,hi,hi],{all:side,side,[face]:end},o)
+   else b.box([lo,a,lo],[hi,c,hi],{all:side,side,[face]:end},o)
   }
- }
- function sign(b,item,h){
-  if(item.pipe)b.decal([8,8],h,5,art.layers(item.pipe.resource))
- }
- function pipe(b,item,links,mark){
-  const type=kind(item),straight=links.length===2&&links[1]-links[0]===2
-  for(const d of links)arm(b,type,d)
-  if(type==='fluid'){
-   if(straight)b.box([7,6.5,0],[9,9.5,2.5],'steel')
-   else{
-    b.drum([8,8],[0,1],3.5,'steel',{n:8})
-    b.drum([8,8],[1,7],3,{side:'pipe_side',t:'pipe_large_in'},{n:8,tint:STEEL,cap:'fit'})
-   }
-   if(!straight||mark)sign(b,item,straight?6.1:7.1)
-  }else if(type==='item'){
-   if(straight)for(const s of [5.5,9.5])b.box(links[0]?[4.5,s,0]:[s,4.5,0],links[0]?[11.5,s+1,1]:[s+1,11.5,1],'steel')
-   else b.box([4,4,0],[12,12,7],{side:'bars',t:'grate',b:'steel_bottom'})
-   if(!straight||mark)sign(b,item,straight?6.1:7.1)
-  }else{
-   b.box([7,7,0],[9,9,2],'steel')
-   if(!straight){
-    b.box([5.5,5.5,2],[10.5,10.5,5.5],{side:'steel',t:'hazard'},{fit:'t'})
-    b.drum([8,8],[5.5,6.5],1.2,'cell_top',{n:6,tint:CERAMIC,cap:'fit'})
-   }
-  }
- }
- function lift(b,item,links){
-  const type=kind(item)
-  for(const d of links)arm(b,type,d,2)
-  if(type==='fluid'){
-   b.drum([8,8],[0,16],2.5,{side:'pipe_side',t:'pipe_large_in'},{n:8,tint:STEEL,cap:'fit'})
-   for(const h of [0,7.5,15])b.drum([8,8],[h,h+1],3.5,{side:'pipe_side',t:'pipe_large_in'},{n:8,tint:LIGHT,cap:'fit'})
-   b.box([6,10.4,9.5],[10,10.6,13.5],'steel')
-   if(item.pipe)b.decal([8,10.6],11.5,4,art.layers(item.pipe.resource),'s')
-  }else if(type==='item'){
-   b.box([5,5,0],[11,11,16],{side:'hull',t:'grate'})
-   for(const h of [0,14.5])b.box([4,4,h],[12,12,h+1.5],{side:'steel',t:'grate',b:'steel_bottom'})
-   b.box([4.6,6,6],[11.4,10,10],'bars');b.box([6,4.6,6],[10,11.4,10],'bars')
-   if(item.pipe)b.decal([8,11.4],8,4,art.layers(item.pipe.resource),'s')
-  }else{
-   b.box([6,6,0],[10,10,1.5],'steel')
-   b.box([7,7,1.5],[9,9,16],'hull')
-   b.box([3,7.25,12],[13,8.75,13],'steel')
-   for(const x of [4,12])for(const h of [13,14.2]){
-    b.drum([x,8],[h,h+.8],1.3,'cell_top',{n:6,tint:CERAMIC,cap:'fit'})
-   }
-   for(const x of [4,12])b.drum([x,8],[13,16],.6,'insulation',{n:6,tint:RUBBER})
-  }
- }
- // 上下层之间的连接段，从本格管道中心向下伸到下层设备顶部。
- function riser(type){
-  return model('riser'+type,b=>{
-   if(type==='fluid'){
-    b.drum([8,8],[-10,4],2,'pipe_side',{n:8,tint:STEEL,fit:true})
-    b.drum([8,8],[-3.2,-2.2],3,'pipe_side',{n:8,tint:LIGHT,fit:true})
-   }else if(type==='item'){
-    b.box([5.5,5.5,-10],[10.5,10.5,1],'hull',{fit:'ewsn'})
-    b.box([4.5,4.5,-3.4],[11.5,11.5,-2.2],'steel',{fit:'ewsn'})
-   }else b.drum([8,8],[-10,3],1.1,'insulation',{n:6,tint:RUBBER,fit:true})
-  })
+  if(links&16)b.box([lo,lo,hi],[hi,hi,above?16+GAP*2:16+GAP],{side,t:end},o)
+  if(links&32)b.box([lo,lo,below?-10:-GAP],[hi,hi,lo],{side,t:end,b:end},o)
  }
  // 机器在已连接的面上露出接口法兰。
  function sockets(b,mask,units=''){
   for(let d=0;d<4;d++)if(mask&1<<d){
    const {axis,span,flip}=run(d,5,8),[a,c]=span,face=axis==='x'?flip?'w':'e':flip?'n':'s',tex={all:'steel',[face]:units.split(',')[d]==='item'?'item_hatch':'fluid_hatch'}
-   if(axis==='x')b.box([a,4.5,.5],[c,11.5,7.5],tex,{fit:face})
-   else b.box([4.5,a,.5],[11.5,c,7.5],tex,{fit:face})
+   // 接口法兰与管道同高，居中在格子半高处。
+   if(axis==='x')b.box([a,4,4],[c,12,12],tex,{fit:face})
+   else b.box([4,a,4],[12,c,12],tex,{fit:face})
   }
  }
  const plinth=(b,a=1,c=15,h=2)=>b.box([a,a,0],[c,c,h],{side:'hull',t:'steel_top',b:'steel_bottom'})
@@ -340,9 +281,9 @@ export function createModels(art,resources){
    b.box([7.5,4.6,13.4],[8.5,11.4,14],'metal',{tint:COPPER})
   },
  }
- function tile(item,{links=[],mask=0,mark=false,port}={}){
-  if(item.type==='pipe')return model(item.id+'|'+links+'|'+mark,b=>pipe(b,item,links,mark))
-  if(item.type==='lift')return model(item.id+'|'+links,b=>lift(b,item,links))
+ // links 是管道自己的六向连接状态；mask 是核心算出的机器各面连通情况，port 是各面端口的资源单位。
+ function tile(item,{links=0,mask=0,above=false,below=false,port}={}){
+  if(item.type==='pipe')return model(item.id+'|'+links+'|'+above+'|'+below,b=>pipe(b,item,links,above,below))
   mask&=15
   return model(item.id+'|'+mask+'|'+(port??''),b=>{
    if(item.parts){
@@ -357,5 +298,5 @@ export function createModels(art,resources){
    sockets(b,mask,port)
   })
  }
- return {material,tile,riser,kind,unit}
+ return {material,tile,unit}
 }

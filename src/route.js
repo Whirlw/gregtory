@@ -1,68 +1,50 @@
 const $=id=>document.getElementById(id)
-// 拖拽铺管：按下处是起点，管线跟到指针所在格，先走先拉动的方向再拐一次弯。
-// 途中可加折点或换层，换层处两端自动换成立管。松手时整批提交。
+const opposite=[2,3,0,1,5,4]
+// 拖拽铺管：按下处是起点，管线跟到指针所在格，先走先拉动的方向再拐一次弯。途中可加折点或换层。
+// 管道不会自动和邻格相连：路径上每一格只朝前后两格打开连接，已有的同种管道在原有连接上追加。
+// 路径两头可以落在机器上，机器不动，紧挨着的那格管道朝它打开连接。松手时整批提交。
 export function planner(view,registry,send,notify){
  const {chunks,state}=view
- let points=null,turns,tip,lead,pipe,lift,edits,errors,blame
+ let points=null,turns,tip,lead,pipe,edits,errors,blame
  const active=()=>points!==null
  function cancel(){
   if(!active())return
   points=null;view.preview([]);$('draft').hidden=true
  }
  function preview(){
-  const plan=new Map(),trail=[],route=[...points],order=[...turns]
+  const trail=[],route=[...points],order=[...turns]
   if(route.at(-1)!==tip){route.push(tip);order.push(lead)}
-  const add=(i,vertical)=>{
-   if(trail.at(-1)!==i)trail.push(i)
-   if(vertical||!plan.has(i))plan.set(i,vertical?lift:pipe)
-  }
+  const add=i=>{if(trail.at(-1)!==i)trail.push(i)}
   for(let k=0;k<route.length;k++){
    const [x,y,z]=chunks.point(route[k])
    let [a,b,c]=chunks.point(route[Math.max(0,k-1)])
-   add(route[Math.max(k-1,0)],false)
-   while(c!==z){
-    add(chunks.index(a,b,c),true)
-    c+=Math.sign(z-c)
-    add(chunks.index(a,b,c),true)
-   }
-   const alongX=()=>{while(a!==x){a+=Math.sign(x-a);add(chunks.index(a,b,c),false)}}
-   const alongY=()=>{while(b!==y){b+=Math.sign(y-b);add(chunks.index(a,b,c),false)}}
+   add(route[Math.max(k-1,0)])
+   while(c!==z){c+=Math.sign(z-c);add(chunks.index(a,b,c))}
+   const alongX=()=>{while(a!==x){a+=Math.sign(x-a);add(chunks.index(a,b,c))}}
+   const alongY=()=>{while(b!==y){b+=Math.sign(y-b);add(chunks.index(a,b,c))}}
    if(order[k]){alongY();alongX()}else{alongX();alongY()}
   }
-  const steps=[1,chunks.w,-1,-chunks.w],near=new Map(trail.map(i=>[i,[]]))
+  const want=new Map(trail.map(i=>[i,0]))
   for(let k=1;k<trail.length;k++){
-   const d=steps.indexOf(trail[k]-trail[k-1])
-   if(d>=0){near.get(trail[k-1]).push(d);near.get(trail[k]).push((d+2)%4)}
+   const d=[0,1,2,3,4,5].find(d=>chunks.neighbor(trail[k-1],d)===trail[k])
+   want.set(trail[k-1],want.get(trail[k-1])|1<<d);want.set(trail[k],want.get(trail[k])|1<<opposite[d])
   }
-  edits=[];const markers=[],layers=new Set()
-  let direction=3
-  errors=0
-  function compatible(i){
-   const start=i===trail[0]
-   if(!start&&i!==trail.at(-1))return false
-   if(trail.length===1)return true
-   const neighbor=start?trail[1]:trail.at(-2)
-   const face=[...steps,chunks.w*chunks.h,-chunks.w*chunks.h].indexOf(neighbor-i)
-   const port=chunks.ports.get(i)?.[face]
-   if(port?.resource!==registry[pipe].pipe.resource)return false
-   direction&=start?port.mode:((port.mode&1)<<1)|(port.mode>>1)
-   return !!direction
-  }
-  const wrong=[]
-  for(const [i,id] of plan){
-   const current=chunks.cells[i],item=registry[current]
-   layers.add(chunks.point(i)[2]+1)
-   const ok=!current||item.pipe?.resource===registry[pipe].pipe.resource&&(id!==lift||item.pipe.vertical)||!item.pipe&&compatible(i)
-   const bad=!ok||id<1
-   if(bad){
-    const [x,y,z]=chunks.point(i)
-    wrong.push('L'+(z+1)+' ('+x+', '+y+') '+(item?item.name+(ok||id!==lift||!item.pipe?'':'（此处要换成立管）'):'缺少立管'))
-    errors++
-   }else if(!current)edits.push([i,id])
-   markers.push([i,bad,!current&&id>0?registry[id]:null,[...new Set(near.get(i))].sort()])
+  edits=[];errors=0
+  const markers=[],layers=new Set(),wrong=[],carries=registry[pipe].pipe.carries
+  let built=0,joined=0
+  for(const [i,links] of want){
+   const current=chunks.cells[i],item=registry[current],[x,y,z]=chunks.point(i)
+   layers.add(z+1)
+   const same=item?.pipe?.carries===carries,end=trail.length>1&&(i===trail[0]||i===trail.at(-1))
+   const bad=!!current&&!same&&(!!item.pipe||!end)
+   const merged=same?chunks.links[i]|links:links
+   if(bad){wrong.push('L'+(z+1)+' ('+x+', '+y+') '+item.name);errors++}
+   else if(!current){edits.push([i,pipe,links]);built++}
+   else if(same&&merged!==chunks.links[i]){edits.push([i,current,merged]);joined++}
+   markers.push([i,bad,bad||current&&!same?null:registry[current||pipe],merged])
   }
   blame=wrong.join('、')
-  $('summary').textContent='L'+[...layers].sort((a,b)=>a-b).join(' / L')+' · 新建 '+edits.length+' 格 · 冲突 '+errors
+  $('summary').textContent='L'+[...layers].sort((a,b)=>a-b).join(' / L')+' · 新建 '+built+' 格 · 改接 '+joined+' 格 · 冲突 '+errors
   $('draft').querySelector('p').textContent=errors?blame:'松手建造 · 空格或右键加折点 · 滚轮换层'
   view.preview(markers)
  }
@@ -73,12 +55,8 @@ export function planner(view,registry,send,notify){
  return {
   active,cancel,anchor,
   begin(id,i){
-   const def=registry[id]?.pipe
-   if(!def||i<0)return false
-   pipe=def.vertical?registry.findIndex(m=>m?.pipe?.resource===def.resource&&!m.pipe.vertical):id
-   lift=def.vertical?id:registry.findIndex(m=>m?.pipe?.resource===def.resource&&m.pipe.vertical)
-   if(pipe<1){notify('此管道缺少水平管定义');return false}
-   points=[i];turns=[false];tip=i;lead=false
+   if(!registry[id]?.pipe||i<0)return false
+   pipe=id;points=[i];turns=[false];tip=i;lead=false
    $('draft').hidden=false;preview()
    return true
   },
@@ -88,7 +66,7 @@ export function planner(view,registry,send,notify){
    if(ox===ax&&oy===ay)lead=Math.abs(y-ay)>Math.abs(x-ax)
    tip=i;preview()
   },
-  // 换层：当前位置落成折点，指针移到新层的同一格，中间补立管。
+  // 换层：当前位置落成折点，指针移到新层的同一格，中间各层补上竖直的管段。
   level(z){
    if(!active())return
    anchor()

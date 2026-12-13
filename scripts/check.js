@@ -25,11 +25,8 @@ try{
  assert.match(await p.locator('#results').innerText(),/铜板 150 件/)
  await snap('m0')
  await p.getByRole('button',{name:'关闭'}).click()
- // 物品栏：先切页签，再按名字点选格子。
- const build=async(tab,name)=>{
-  await p.getByRole('button',{name:tab,exact:true}).click()
-  await p.getByRole('button',{name,exact:true}).click()
- }
+ // 物品栏：按名字点选格子，随即进入建造模式。
+ const build=name=>p.getByRole('button',{name,exact:true}).click()
  const toLayer=n=>p.getByRole('button',{name:'L'+n,exact:true}).click()
  // 地图格（相对中心格的偏移，层号从 1 起）在页面上的坐标，公式与 src/render/view.js 的镜头一致。
  const tile=async(x,y,z,h=0,angle=.32)=>{
@@ -39,7 +36,8 @@ try{
   return [rect.x+rect.width/2+scale*(x*c-y*s),rect.y+rect.height/2+scale*(.79*(x*s+y*c)-.613*((z-2)*1.16+h))]
  }
  await p.click('#rotate')
- await build('设备','缓冲罐')
+ await build('缓冲罐')
+ assert.equal(await p.getAttribute('#build','aria-pressed'),'true')
  assert.equal(await p.getByRole('button',{name:'缓冲罐',exact:true}).getAttribute('aria-pressed'),'true')
  const at=await tile(2,3,3,0,.32+Math.PI/2)
  await p.mouse.click(...at)
@@ -53,7 +51,7 @@ try{
  assert.equal(await info(),'已选 · '+placed)
  assert.equal(await p.locator('#range').textContent(),'L1 – L2')
  await p.keyboard.press('PageUp')
- await p.click('#remove')
+ await p.click('#destroy')
  await p.mouse.click(...at)
  await version(2)
  assert.match(await info(),/空格/)
@@ -63,7 +61,7 @@ try{
  await p.setViewportSize({width:390,height:844})
  await p.getByRole('button',{name:'L1'}).tap()
  await p.tap('#home')
- await p.tap('#inspect')
+ await p.tap('#modify')
  await snap('framework-mobile')
  await p.tap('#openLab')
  await p.getByRole('button',{name:'无回水出口'}).tap()
@@ -74,7 +72,7 @@ try{
  await version(4)
  assert.ok(await p.isDisabled('#undo'))
 
- // Mobile: inspect, edit a vertical port, drag a stack across layers, undo, restore.
+ // 手机：查看设备、改竖直端口、跨三层拖一条管、撤销、读档。
  await p.touchscreen.tap(...await tile(0,0,1,.4))
  await p.locator('#title').filter({hasText:'洗矿机'}).waitFor()
  await snap('m1-mobile')
@@ -85,8 +83,8 @@ try{
  await p.tap('#apply')
  await p.waitForFunction(()=>!document.querySelector('#faces').textContent.includes('上 +Z'))
  await p.tap('#closeDevice')
- await build('管道','回水管线')
- // 从 L1 起手拖拽，途中按层按钮升到 L3，再横向拉两格：三层各补一段立管。
+ await build('流体管道')
+ // 从 L1 起手拖拽，途中按层按钮升到 L3，再横向拉两格：三层各一段竖管，只和上下相连。
  const drag=async(...points)=>{
   for(const point of points)await p.mouse.move(...point,{steps:4})
  }
@@ -96,7 +94,7 @@ try{
  await drag([from[0]+8,from[1]])
  await p.locator('#layers button[value="2"]').dispatchEvent('pointerdown')
  await drag(await tile(-5,4,3),await tile(-3,4,3))
- assert.match(await p.locator('#summary').textContent(),/L1 \/ L2 \/ L3 · 新建 5 格 · 冲突 0/)
+ assert.match(await p.locator('#summary').textContent(),/L1 \/ L2 \/ L3 · 新建 5 格 · 改接 0 格 · 冲突 0/)
  await snap('m1-route')
  await p.mouse.up()
  await version(5)
@@ -104,7 +102,8 @@ try{
  await p.tap('#save')
  await p.getByText('已保存到本机').waitFor()
  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('factory.local.v1')))
- assert.equal(saved.entries.filter(e=>e.id==='base:return_lift').length,5)
+ // 连接状态随存档保存：东 1、南 2、西 4、北 8、上 16、下 32。
+ assert.deepEqual([2331,6427,10523,10524,10525].map(cell=>saved.entries.find(e=>e.cell===cell).links),[16,48,33,5,4])
  await p.tap('#undo')
  await version(6)
  await p.reload()
@@ -115,11 +114,11 @@ try{
  await p.tap('#save')
  await p.getByText('已保存到本机').waitFor()
  const loaded=await p.evaluate(()=>JSON.parse(localStorage.getItem('factory.local.v1')))
- assert.deepEqual(loaded.entries.map(e=>[e.cell,e.id]),saved.entries.map(e=>[e.cell,e.id]))
+ assert.deepEqual(loaded.entries.map(e=>[e.cell,e.id,e.links]),saved.entries.map(e=>[e.cell,e.id,e.links]))
  assert.equal(loaded.entries.find(e=>e.cell===2080).ports[4],null)
  await p.setViewportSize({width:1200,height:800})
  await p.click('#home')
- await p.click('#inspect')
+ await p.click('#modify')
  await p.getByRole('button',{name:'L1'}).click()
  await p.mouse.click(...await tile(0,0,1,.4))
  await p.locator('#title').filter({hasText:'洗矿机'}).waitFor()
@@ -132,8 +131,9 @@ try{
  await p.click('#apply')
  await p.waitForFunction(()=>document.querySelector('#faces').textContent.includes('上 +Z'))
  await p.click('#closeDevice')
- await build('管道','回水管线')
- // 旁路：从 L2 的回水立管拉出，升到 L3，折两次，再降回 L2，一次拖拽整批提交。
+ await build('流体管道')
+ // 旁路：从 L2 洗矿机上方的回水管拉出，升到 L3，折两次，再降回 L2 接到净水机上方，一次拖拽整批提交。
+ // 新建的十格只和路径前后相连，两头的旧管各多开一个向上的连接。
  await toLayer(2)
  const start=await tile(0,0,2,.48)
  await p.mouse.move(...start)
@@ -145,7 +145,7 @@ try{
  await drag(await tile(5,-3,3),await tile(4,-3,3))
  await p.mouse.wheel(0,100)
  await snap('m1-bypass')
- assert.match(await p.locator('#summary').textContent(),/L2 \/ L3 · 新建 10 格 · 冲突 0/)
+ assert.match(await p.locator('#summary').textContent(),/L2 \/ L3 · 新建 10 格 · 改接 2 格 · 冲突 0/)
  await p.mouse.up()
  await version(1)
  // 拖进占用格时不提交，松手后给出冲突位置。
@@ -156,11 +156,37 @@ try{
  assert.match(await p.locator('#summary').textContent(),/冲突 [1-9]/)
  await p.mouse.up()
  await p.getByText(/^无法铺设：/).waitFor()
- // 右键取消建造工具，回到查看。
+ // 右键退出建造，回到修改模式。
  await p.mouse.click(...await tile(-6,2,1),{button:'right'})
- assert.equal(await p.getAttribute('#inspect','aria-pressed'),'true')
- await p.click('#undo')
+ assert.equal(await p.getAttribute('#modify','aria-pressed'),'true')
+ // 修改模式：点 L3 的旁路管弹出圆盘，从圆心朝东（默认镜头下是右下）拖出去松手，断开这一面。
+ await toLayer(3)
+ const node=await tile(2,0,3,.5)
+ await p.mouse.click(...node)
+ await p.locator('#disc').waitFor()
+ assert.equal(await p.locator('#faces').textContent(),'已接通　东 +X　西 −X')
+ await p.mouse.move(...node)
+ await p.mouse.down()
+ await drag([node[0]+40,node[1]+23])
+ await p.mouse.up()
  await version(2)
+ await p.locator('#faces').filter({hasText:/^已接通　西 −X$/}).waitFor()
+ await snap('m1-disc')
+ // 不经圆盘、直接从相邻的管道上往西拖：对面那一头也跟着重新接上。
+ await p.keyboard.press('Escape')
+ const next=await tile(3,0,3,.5)
+ await p.mouse.move(...next)
+ await p.mouse.down()
+ await drag([next[0]-40,next[1]-23])
+ await p.mouse.up()
+ await version(3)
+ await p.locator('#faces').filter({hasText:/^已接通　东 \+X　西 −X$/}).waitFor()
+ await p.click('#undo')
+ await version(4)
+ await p.click('#undo')
+ await version(5)
+ await p.click('#undo')
+ await version(6)
  assert.deepEqual(errors,[])
- console.log('Validation, WASM, hotbar, edit, conflict, rotate, layers, drag routing, touch and undo passed')
+ console.log('Validation, WASM, hotbar, modes, edit, conflict, rotate, layers, drag routing, pipe links, touch and undo passed')
 }finally{await browser.close();server.httpServer.close()}

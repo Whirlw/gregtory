@@ -12,9 +12,9 @@ pub struct Port {
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Pipe {
-    resource: String,
+    /// "fluid" carries resources measured in ml, "item" carries the rest.
+    carries: String,
     rate: u32,
-    vertical: bool,
 }
 
 use serde::{Deserialize, Serialize};
@@ -112,7 +112,8 @@ pub struct Recipe {
 pub struct Scenario {
     pub monitor: Option<String>,
     pub size: [u32; 3],
-    pub fixtures: Vec<(u32, String)>,
+    /// Cell, machine id, link mask (pipes only).
+    pub fixtures: Vec<(u32, String, u8)>,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
     pub cases: Vec<Case>,
@@ -221,7 +222,6 @@ impl Registry {
                                 | "station"
                                 | "battery"
                                 | "pipe"
-                                | "lift"
                         ) && rgb(m.tint)
                     }
                     (None, Some(parts)) => {
@@ -251,9 +251,9 @@ impl Registry {
                 }
                 if let Some(pipe) = &m.pipe {
                     if !m.slots.is_empty()
+                        || !m.ports.is_empty()
                         || pipe.rate == 0
-                        || !allowed(&pipe.resource)
-                        || !reg.resources.contains_key(&pipe.resource)
+                        || !matches!(pipe.carries.as_str(), "fluid" | "item")
                     {
                         return Err(format!("{} invalid pipe", m.id));
                     }

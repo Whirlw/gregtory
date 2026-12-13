@@ -28,7 +28,7 @@ for(const copies of [1,16,160]){
  for(let n=0;n<copies;n++){
   const cell=i=>i%64-24+16*(n%16)+width*(Math.floor(i/64)%64-26+12*Math.floor(n/16)+height*Math.floor(i/4096))
   for(const node of workshop.nodes)scenario.nodes.push({...node,cell:cell(node.cell),key:n+'.'+node.key})
-  for(const [i,id] of workshop.fixtures)scenario.fixtures.push([cell(i),id])
+  for(const [i,id,links] of workshop.fixtures)scenario.fixtures.push([cell(i),id,links])
  }
  const begin=performance.now()
  call({op:'init',scenario,packs})
@@ -38,7 +38,7 @@ for(const copies of [1,16,160]){
  const cycle=sample(500,step)
  let max=0
  const edit=sample(100,base=>{
-  const data=call(base%2?{op:'undo',base}:{op:'edit',base,edits:[[width*(height+6)+8,0]]})
+  const data=call(base%2?{op:'undo',base}:{op:'edit',base,edits:[[width*(height+6)+8,0,0]]})
   max=Math.max(max,data.visited)
  })
  assert.ok(max<25)

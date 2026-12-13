@@ -21,13 +21,13 @@ function dispatch(command){
 for(const count of [100,1000,10000]){
  const chunks=new Chunks(new Scene(),base.size,base.catalog,models)
  const start=performance.now()
- const edits=Array.from({length:count},(_,i)=>[i,1+i%12])
+ const edits=Array.from({length:count},(_,i)=>[i,1+i%12,0])
  chunks.patch(dispatch({op:'init',size:base.size,kinds:base.catalog.length-1,edits}))
  const load=performance.now()-start
  const samples=[]
  for(let base=0;base<220;base++){
   const t=performance.now()
-  const delta=dispatch({op:'edit',base,edits:[[65,base%2?6:0]]})
+  const delta=dispatch({op:'edit',base,edits:[[65,base%2?6:0,0]]})
   assert.equal(delta.edits.length,1)
   assert.equal(chunks.patch(delta),1)
   if(base>=20)samples.push(performance.now()-t)

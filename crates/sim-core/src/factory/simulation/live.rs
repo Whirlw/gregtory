@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Command, Update, World};
+use crate::{Command, Edit, Update, World};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 
@@ -26,6 +26,9 @@ struct Unit {
     faces: [End; 6],
     mask: u8,
     pipe: bool,
+    // 0 for machines, 1 item pipe, 2 fluid pipe.
+    carrier: u8,
+    rate: u32,
     credit: u64,
     flow: u32,
     stopped: bool,
@@ -58,6 +61,7 @@ pub struct Live {
     keys: Vec<String>,
     recipes: Map<String, String>,
     resources: Vec<String>,
+    fluid: Vec<bool>,
     cells: Vec<Option<Box<Unit>>>,
     active: Set<usize>,
     pipes: Set<usize>,
@@ -92,6 +96,7 @@ impl Live {
         let mut keys = vec![String::new()];
         keys.extend(reg.machines.keys().cloned());
         let resources = reg.resources.keys().cloned().collect();
+        let fluid = reg.resources.values().map(|r| r.unit == "ml").collect();
         let mut recipes = Map::new();
         for r in reg.recipes.values() {
             recipes
@@ -122,8 +127,15 @@ impl Live {
             .transpose()
             .map_err(|_| "save")?;
         let mut edits = vec![];
-        let mut add = |i: u32, k: &String| -> Result<()> {
-            edits.push((i, keys.binary_search(k).map_err(|_| "unknown")? as u16));
+        let mut add = |i: u32, k: &String, links: u8| -> Result<()> {
+            if links != 0 && reg.machines.get(k).is_none_or(|m| m.pipe.is_none()) {
+                return Err("links".into());
+            }
+            edits.push((
+                i,
+                keys.binary_search(k).map_err(|_| "unknown")? as u16,
+                links,
+            ));
             Ok(())
         };
         if let Some(save) = &backup {
@@ -135,14 +147,14 @@ impl Live {
                 return Err("save".into());
             }
             for entry in &save.entries {
-                add(entry.cell, &entry.id)?
+                add(entry.cell, &entry.id, entry.links)?
             }
         } else {
-            for (i, k) in &scenario.fixtures {
-                add(*i, k)?
+            for (i, k, links) in &scenario.fixtures {
+                add(*i, k, *links)?
             }
             for n in &scenario.nodes {
-                add(n.cell, &n.machine)?
+                add(n.cell, &n.machine, 0)?
             }
         }
         let mut world = World::default();
@@ -159,6 +171,7 @@ impl Live {
             keys,
             recipes,
             resources,
+            fluid,
             cells,
             active: Set::new(),
             pipes: Set::new(),
@@ -167,7 +180,7 @@ impl Live {
             tick: 0,
             visited: 0,
         };
-        for &(i, k) in &update.edits {
+        for &(i, k, _) in &update.edits {
             sim.install(i as usize, k, None)
         }
         if let Some(save) = backup {
@@ -237,15 +250,10 @@ impl Live {
             }
         });
         let mut faces = [End::default(); 6];
+        let (mut carrier, mut rate) = (0, 0);
         if let Some(p) = &m.pipe {
-            let len = if p.vertical { 6 } else { 4 };
-            faces[..len].fill(End {
-                resource: self.resources.binary_search(&p.resource).unwrap(),
-                slot: 0,
-                mode: 3,
-                rate: p.rate,
-                credit: 0,
-            });
+            carrier = if p.carries == "fluid" { 2 } else { 1 };
+            rate = p.rate;
             self.pipes.insert(i);
         } else {
             if !slots.is_empty() {
@@ -268,6 +276,8 @@ impl Live {
             job,
             faces,
             pipe: m.pipe.is_some(),
+            carrier,
+            rate,
             mask: 0,
             credit: 0,
             flow: 0,
@@ -281,7 +291,17 @@ impl Live {
             Command::Snapshot => return self.snapshot(),
             _ => return Err("command".into()),
         };
-        for &(i, k) in edits {
+        for &(i, k, links) in edits {
+            // Only pipes carry links; machines connect through their ports.
+            if links != 0
+                && self
+                    .keys
+                    .get(k as usize)
+                    .and_then(|key| self.reg.machines.get(key))
+                    .is_none_or(|m| m.pipe.is_none())
+            {
+                return Err("links".into());
+            }
             if k == 0 {
                 if let Some(Some(u)) = self.cells.get(i as usize) {
                     if u.job.as_ref().is_some_and(|j| j.remaining != 0) {
@@ -306,7 +326,7 @@ impl Live {
             }
         } else {
             let mut removed = vec![];
-            for &(i, k) in &update.edits {
+            for &(i, k, _) in &update.edits {
                 if k == 0 {
                     removed.push((i as usize, self.cells[i as usize].take().unwrap()))
                 }
@@ -316,7 +336,7 @@ impl Live {
                 self.removed.pop_front();
             }
         }
-        for &(i, k) in &update.edits {
+        for &(i, k, _) in &update.edits {
             if !undo || k == 0 {
                 self.install(i as usize, k, None)
             }
@@ -326,7 +346,7 @@ impl Live {
     }
     pub fn snapshot(&mut self) -> Result<Value> {
         let u = self.world.execute(Command::Snapshot)?;
-        let changed = u.edits.iter().map(|&(i, _)| i as usize).collect();
+        let changed = u.edits.iter().map(|&(i, ..)| i as usize).collect();
         Ok(self.patch(u, changed))
     }
     fn patch(&self, update: Update, changed: Set<usize>) -> Value {
@@ -345,12 +365,31 @@ impl Live {
         v["visited"] = json!(self.visited);
         v
     }
+    // Pipes never connect by adjacency alone. Two pipes join when both carry the same
+    // kind and each has its link towards the other; a pipe reaches a machine face when
+    // its link points there and the port moves a resource the pipe can carry.
+    // Machines side by side still connect through compatible ports.
+    fn linked(&self, i: usize, d: usize, j: usize) -> bool {
+        let (u, v) = (self.unit(i), self.unit(j));
+        let has = |c: usize, d: usize| self.world.links[c] & (1 << d) != 0;
+        let class = |e: End| match e.mode {
+            0 => 0,
+            _ if self.fluid[e.resource] => 2,
+            _ => 1,
+        };
+        match (u.pipe, v.pipe) {
+            (true, true) => u.carrier == v.carrier && has(i, d) && has(j, OPP[d]),
+            (true, false) => has(i, d) && class(v.faces[OPP[d]]) == u.carrier,
+            (false, true) => has(j, OPP[d]) && class(u.faces[d]) == v.carrier,
+            (false, false) => u.faces[d].compatible(v.faces[OPP[d]]),
+        }
+    }
     // Only recalculate contact masks on the changed cells and their six neighbors.
     // Start on both sides of a cut so caches in both resulting components expire.
-    fn repair(&mut self, edits: &[(u32, u16)]) -> Set<usize> {
+    fn repair(&mut self, edits: &[Edit]) -> Set<usize> {
         let size = self.world.size;
         let mut touched = Set::new();
-        for &(i, _) in edits {
+        for &(i, ..) in edits {
             touched.insert(i as usize);
             for d in 0..6 {
                 if let Some(n) = neighbor(size, i as usize, d) {
@@ -359,11 +398,11 @@ impl Live {
             }
         }
         for &i in &touched {
-            if let Some(u) = &self.cells[i] {
+            if self.cells[i].is_some() {
                 let mut mask = 0;
                 for d in 0..6 {
-                    if let Some(v) = neighbor(size, i, d).and_then(|j| self.cells[j].as_ref()) {
-                        if u.faces[d].compatible(v.faces[OPP[d]]) {
+                    if let Some(j) = neighbor(size, i, d).filter(|&j| self.cells[j].is_some()) {
+                        if self.linked(i, d, j) {
                             mask |= 1 << d
                         }
                     }
@@ -432,6 +471,7 @@ impl Live {
         routes
     }
     fn walk(&self, start: usize, face: usize, routes: &mut Routes, skip: &Set<usize>) -> bool {
+        let resource = self.unit(start).faces[face].resource;
         let mut queue = VecDeque::from([(start, face, usize::MAX)]);
         let mut seen = Set::new();
         let mut cycle = false;
@@ -453,7 +493,7 @@ impl Live {
                         queue.push_back((n, j, next))
                     }
                 }
-            } else if v.faces[OPP[d]].mode & 1 != 0 {
+            } else if v.faces[OPP[d]].mode & 1 != 0 && v.faces[OPP[d]].resource == resource {
                 routes.paths.push(Path {
                     to: n,
                     face: OPP[d],
@@ -479,7 +519,7 @@ impl Live {
         }
         for &i in &self.pipes {
             let u = self.cells[i].as_mut().unwrap();
-            let rate = u.faces[0].rate as u64;
+            let rate = u.rate as u64;
             u.credit = (u.credit + rate).min(rate * 5);
             u.flow = 0;
         }
@@ -590,6 +630,7 @@ impl Live {
             v["slots"] = json!(slots);
             v["ports"] = json!(self.ports(u));
             v["mask"] = json!(u.mask);
+            v["links"] = json!(self.world.links[i]);
             v["flow"] = json!(u.flow);
             v["stopped"] = json!(u.stopped);
         }
@@ -642,7 +683,7 @@ impl Live {
         };
         e.credit = 0;
         self.cells[i].as_mut().unwrap().faces[d] = e;
-        let changed = self.repair(&[(i as u32, 0)]);
+        let changed = self.repair(&[(i as u32, 0, 0)]);
         let mut v = self.patch(
             Update {
                 size: self.world.size,
@@ -678,6 +719,8 @@ pub struct Config {
 struct Entry {
     cell: u32,
     id: String,
+    #[serde(default)]
+    links: u8,
     recipe: Option<String>,
     stock: Amounts,
     produced: Map<String, u64>,
@@ -705,6 +748,7 @@ impl Live {
                 entries.push(Entry {
                     cell: i as u32,
                     id: self.keys[self.world.cells[i] as usize].clone(),
+                    links: self.world.links[i],
                     recipe: u.recipe.clone(),
                     stock: u
                         .slots
@@ -742,10 +786,7 @@ impl Live {
             self.install(i, self.world.cells[i], Some(id))
         }
         let u = self.unit(i);
-        if u.recipe != e.recipe
-            || u.slots.len() != e.stock.len()
-            || e.credit > u.faces[0].rate as u64 * 5
-        {
+        if u.recipe != e.recipe || u.slots.len() != e.stock.len() || e.credit > u.rate as u64 * 5 {
             return Err("save".into());
         }
         let mut faces = u.faces;

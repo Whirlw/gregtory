@@ -75,7 +75,7 @@ impl Factory {
             .try_fold(1u32, |n, x| n.checked_mul(*x))
             .filter(|n| (1..=16777216).contains(n))
             .ok_or("size")?;
-        for (i, m) in &s.fixtures {
+        for (i, m, _) in &s.fixtures {
             if *i >= count || !occupied.insert(*i) || !reg.machines.contains_key(m) {
                 return Err(format!("fixture {i}: {m}"));
             }
