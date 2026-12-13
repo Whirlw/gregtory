@@ -1,0 +1,86 @@
+*{box-sizing:border-box}
+body{margin:0;background:#111b25;color:#e2edf3;font:14px system-ui;display:flex;flex-direction:column;height:100dvh}
+header,footer{display:flex;align-items:center;padding:12px 20px;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid #415260}
+strong,b{color:#64e6cd;letter-spacing:1px}
+small{font:12px monospace;color:#a2b7c7}
+#revision,footer small{margin-left:auto}
+main{flex:1;position:relative;min-height:0}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}
+aside,section,#layers{display:grid;gap:6px}
+aside,section,output{position:absolute;right:14px;padding:8px;background:#101a24ed;border:1px solid #435866;border-radius:10px;text-align:center}
+aside{top:14px}
+section{bottom:14px}
+output{bottom:16px;left:50%;right:auto;transform:translateX(-50%);color:#ffb552}
+output:empty{display:none}
+button,select{background:#203242;color:inherit;border:1px solid #42586a;border-radius:5px;font:inherit;min-height:42px;padding:0 14px;cursor:pointer}
+button:disabled{opacity:.4}
+button:hover,select:hover{border-color:#70e7ce}
+[aria-pressed=true]{color:#102530;background:#62e0c5;font-weight:bold}
+footer{border-top:1px solid #405668}
+@media(max-width:840px){
+ header,footer{gap:8px;padding:9px}
+ footer small,header span:not(#time){display:none}
+ #info{font-size:12px}
+ aside,section{right:6px;padding:4px}
+ aside{top:6px}section{bottom:6px}
+ button,select{padding:0 9px}
+}
+@media(max-height:490px){aside,#layers,section{display:flex;align-items:center}aside{left:6px;right:auto}}
+
+#openLab{min-height:30px;color:#74e4cf;font-size:13px}
+dialog{width:min(940px,96vw);background:#142331;color:#dceaf4;border:1px solid #436778;border-radius:12px;padding:20px}
+dialog::backdrop{background:#06121bba}
+dialog form,#cases{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+dialog form{justify-content:space-between}
+dialog p{color:#a6becf;font-size:13px}
+dialog strong{font-size:18px}
+#results,#recipes{overflow:auto}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;font-variant-numeric:tabular-nums}
+td{padding:9px 8px;border-bottom:1px solid #2d4354;min-width:65px}
+tr:first-child{background:#203445;color:#95b8ce}
+td:nth-child(3){color:#82ecd5}
+.wait{color:#ffc068}
+summary{cursor:pointer;color:#8ad9e9;padding:8px}
+@media(max-width:600px){dialog{padding:10px}#cases button{font-size:12px;padding:0 6px}td{font-size:12px;padding:6px 3px;min-width:44px}header{gap:5px}header small{font-size:10px}}
+
+header button{min-height:32px;padding:0 10px}
+#time{font:13px monospace;color:#9bc4ca}
+article{position:absolute;top:14px;left:14px;padding:14px;width:248px;background:#101c27f5;border:1px solid #385467;border-radius:9px;box-shadow:0 6px 24px #0004;font-size:13px;max-height:calc(100% - 28px);overflow:auto}
+.row{display:flex;align-items:center;gap:6px;justify-content:space-between}
+article p{margin:7px 0;color:#ffcd84}
+article button{min-height:34px;padding:0 9px}
+#closeDevice{background:none;border:none;font-size:20px;color:#a9bdcb}
+progress{width:100%;accent-color:#50e3cb;height:7px}
+#inventory>div,#portList>div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #294151;font-variant-numeric:tabular-nums}
+#inventory span{color:#b4d4dd}
+#faces{color:#90b3c7;line-height:1.7;margin:8px 0}
+#config{max-width:410px}
+#config label{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+#config select,input{width:48%;color:white;background:#203242;border:1px solid #42586a;padding:8px}
+#apply,#commit{background:#69e4c9;color:#10212e}
+#draft{width:315px}
+#draft p{color:#bed0da}
+[hidden],output:empty{display:none!important}
+@media(max-width:1000px){footer small,#calls{display:none}header{gap:6px;padding:8px}header button{padding:0 7px}}
+@media(max-width:650px){
+ header strong,#revision{display:none}
+ header{justify-content:space-between;gap:3px}
+ header button,#openLab{font-size:12px;padding:0 6px;min-height:36px}
+ #time{font-size:11px}
+ article{top:auto;bottom:6px;left:6px;width:min(270px,calc(100% - 76px));padding:9px;max-height:46%}
+ #draft{width:calc(100% - 76px)}
+ #draft button{padding:0 4px;font-size:12px}
+ #info{flex-basis:100%}
+ #tool{max-width:45%}
+ output{width:max-content;max-width:90%;bottom:4px;z-index:5}
+}
+
+#tracked{font-size:13px;white-space:nowrap}
+@media(max-width:650px){
+ #tracked{font-size:11px;letter-spacing:0}
+ #device{max-height:52%}
+ #draft{width:calc(100% - 85px)}
+ #draft .row{flex-wrap:wrap}
+}
+@media(max-width:360px){#tracked{display:none}}

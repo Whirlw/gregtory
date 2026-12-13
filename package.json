@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "pixi.js": "^8.23.0",
+    "three": "^0.180.0",
+    "vite": "^7.3.8"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/core.js && vite --port 5180",
+    "build": "node scripts/core.js && vite build",
+    "test": "node scripts/core.js test && npm run build && node scripts/parity.js && node scripts/check.js",
+    "prototype:build": "node build.js",
+    "prototype:test": "node check.js",
+    "bench": "node scripts/core.js && node scripts/bench.js",
+    "prototype:bench": "node bench.js",
+    "m0": "node scripts/core.js run --release --example m0 -- public",
+    "bench:m0": "node scripts/core.js run --release --example m0 -- public bench",
+    "bench:m1": "node scripts/core.js && node scripts/bench-live.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.7",
+    "playwright": "^1.66.0"
+  }
+}

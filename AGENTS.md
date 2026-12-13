@@ -1,0 +1,57 @@
+# AGENTS.md
+
+## 项目概况
+
+「分层工厂」：浏览器里的分层工厂自动化沙盒。Rust 模拟核心编译为 WASM，经 Web Worker 运行，由 Three.js 渲染。
+
+- README.md、GAME_DESIGN.md、界面文案、错误提示和浏览器测试里的断言都是中文。新增的界面文字也用中文，措辞对齐现有文案。
+- GAME_DESIGN.md 是设计规格（里程碑、Mod 协议、模拟规则）。改玩法规则前先读。
+
+## 常用命令
+
+需要 Node 22.12+、Rust 1.90 和 `wasm32-unknown-unknown` 目标。所有 cargo 调用都走 `node scripts/core.js`：项目内有 `.tools/cargo/bin/cargo.exe` 时，它会把 CARGO_HOME、RUSTUP_HOME、RUSTUP_TOOLCHAIN 指向 `.tools`（Windows GNU 1.90.0），否则用 PATH 上的 `cargo`。存在 `.tools` 工具链时不要直接调用 `cargo`。
+
+- `npm run dev`：先构建 `public/core.wasm`，再在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新页面即可。
+- `npm run build`：重建 WASM，再 `vite build` 输出到 `dist/`。
+- `npm test` 依次运行原生 `cargo test`、构建、`scripts/parity.js` 和 `scripts/check.js`。最后一项是 Playwright 集成测试，需要本机 Chrome（`channel:'chrome'`），会覆盖 `previews/` 下的截图。
+- `node scripts/core.js <cargo 参数>` 可执行任意 cargo 命令，例如：
+  - `node scripts/core.js test -p sim-core --test live bypass_across_three_layers` 运行单个 Rust 测试。
+  - `node scripts/core.js test -p sim-core --test production` 运行一个测试文件。
+  - `node scripts/core.js clippy` / `node scripts/core.js fmt`
+- `node scripts/parity.js` 和 `node scripts/check.js` 可以单独跑，但分别读取现有的 `public/core.wasm` 和 `dist/`，先执行 `npm run build`。
+- `npm run m0` 运行无界面的原生 M0 示例并输出 JSON 报告。`npm run bench:m0`、`npm run bench:m1` 分别测量原生 Tick 和实时 WASM 的编辑与步进。`npm run bench` 比较 100、1000、10000 台设备下的单格更新耗时。
+- `prototype:*` 脚本构建、测试和测量旧的 M-1 三方案原型，即根目录的 `main.js`、`world.js`、`stress.js` 和 `prototype.html`，产物是 `M-1.html` 和 `M-1-benchmark.html`。这是遗留代码，不要把根目录的 `main.js` 和 `src/main.js` 混淆。
+
+## 架构
+
+### Rust 工作区（`crates/`）
+
+- `sim-core/src/lib.rs` 的 `World` 是权威体素网格。线性索引为 `x + w*(y + h*z)`，`0` 表示空格。批量编辑整体验证通过后才提交，保留最近 64 批逆操作供撤销。`version` 只在成功编辑或撤销后推进。
+- `sim-core/src/factory/mod.rs` 定义内容格式：`Pack`、`Resource`、`Machine`、`Recipe`、`Scenario`、端口和管道。`Registry::load` 校验数据包并按依赖和 ID 排序，因此加载顺序不能影响结果。
+- `factory/simulation.rs` 是 **M0** 固定地图实验。物流按显式 `links` 走，每 4 Tick 结算一次。`run()` 对 `cases` 的每一项返回一份报告。
+- `factory/simulation/live.rs` 是 **M1** 实时沙盒（`Live`）。它读取 `nodes` 和 `fixtures`，不读 `links`。拓扑来自六面端口和管段，编辑后只重算受影响的管网分量。也负责 `snapshot`、`status`、`configure`（端口）、`stop` 以及本地存档的保存和载入。
+- `runtime-wasm` 是很薄的 cdylib，输入输出缓冲区放在 thread-local。JS 调用 `reserve(len)`，把 JSON 写到返回的指针，再调用 `dispatch` / `experiment` / `live` 之一，按返回长度读取 `output()`。指针在下一次调用后失效。
+
+### JS 客户端（`src/`，Vite，无框架）
+
+- `runtime/worker.js` 持有 WASM 实例。每 200 ms 把到期的 Tick（20 Tick/秒 × 倍速，最多补算 1 秒）合成一次 `step` 调用，并发回状态。
+- `runtime/client.js` 实现协议 v1。**同一时间只允许一个未完成请求**（忙时 `send` 返回 false），每个请求带序号和 `base` 版本。遇到 `stale` 或版本错位时用 `snapshot` 重新同步。`select` 和 `speed` 不受忙碌限制。
+- `lab.js` 读取 `pack.json`、`mods/*.json` 和 `workshop.json`，在一次性 Worker 里跑 M0 实验，返回启动实时视图所需的注册表。
+- `render/`：`view.js` 负责镜头和拾取，`chunks.js` 按 16×16×1 区块合批并在变更时刷新相邻管段和立管，`models.js` 是单格几何。`route.js` 是多段铺管规划器，整条路径作为一批编辑提交。`device.js` 是设备检查和六面端口编辑。
+- `content/validate.js` 校验自定义机器的 `parts` 模型，单元测试在 `scripts/check.js` 里。
+
+### 数据（`public/`）
+
+`pack.json` 列出启用的数据包。`mods/<id>.json` 是纯数据包：`base` 是默认内容，`demo` 是编写模板。`workshop.json` 是场景，包含网格尺寸、nodes、links、fixtures 和 cases。定义使用 `包名:本地名`（小写英文、数字、`-`、`_`），只能引用本包或直接依赖中的定义。数据包和单格模型的编写规则见 README.md。
+
+## 测试依赖的不变量
+
+- **原生与 WASM 一致**：`scripts/parity.js` 断言 WASM `experiment` 的输出与原生 `m0` 示例完全相等，数据包倒序加载时也一样。模拟必须保持确定性，输出不能依赖浮点误差或哈希顺序。
+- `public/` 中的默认数值是回归基准。`crates/sim-core/tests/*`、`parity.js`（如 `press` 批次 = 75）和 `check.js`（如 `铜板 150 件`、`新建 10 格`）的断言都依赖它们。有意调整平衡时，在同一次改动中更新这些断言。
+- `scripts/check.js` 通过元素 id、中文按钮名和按镜头公式算出的画布坐标操作界面。改镜头、布局或 `index.html` / `src/` 中的文案，通常要同步修改它。
+- 本地存档键是 `factory.local.v1`。存档保存稳定内容 ID 和内容指纹，暂无迁移。
+
+## 约定
+
+- **代码风格**：JS 刻意写得紧凑，单空格缩进，非必要不加分号，标识符短，空白少。沿用周围风格，不要重新格式化整个文件。Rust 使用 rustfmt 格式。
+- **输出量大的机械活**交给 `digest` 子代理：跑 `npm test`、`npm run build` 或 cargo 并报告失败，扫长日志，跨文件搜索，概括大文件。它只返回结论。需要失败细节来修代码时，再自己读相关位置。三家的定义分别在 `.claude/agents/digest.md`、`.codex/agents/digest.toml` 和 `.agents/agents/digest.md`，改其中一份时同步另外两份。

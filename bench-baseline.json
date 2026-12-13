@@ -1,0 +1,11 @@
+{
+ "viewport":[1440,900],
+ "framesPerCase":90,
+ "results":[
+ {"objects":65,"wide":true,"fps":120,"frame95":8.8,"calls":160},
+ {"objects":585,"wide":true,"fps":116,"frame95":8.9,"calls":1440},
+ {"objects":3185,"wide":true,"fps":21,"frame95":155.6,"calls":7840},
+ {"objects":10985,"wide":false,"fps":2,"frame95":1016.1,"calls":1193},
+ {"objects":10985,"wide":true,"error":"Overall 180 second timeout before final sample completed"}
+ ]
+}

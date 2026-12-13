@@ -1,0 +1,395 @@
+{
+  "monitor": "plates",
+  "size": [
+    64,
+    64,
+    3
+  ],
+  "fixtures": [
+    [
+      2267,
+      "base:generator"
+    ],
+    [
+      2270,
+      "base:transformer"
+    ],
+    [
+      2075,
+      "base:ore_pipe"
+    ],
+    [
+      2076,
+      "base:ore_pipe"
+    ],
+    [
+      2078,
+      "base:crushed_pipe"
+    ],
+    [
+      2079,
+      "base:crushed_pipe"
+    ],
+    [
+      2081,
+      "base:concentrate_pipe"
+    ],
+    [
+      2082,
+      "base:concentrate_pipe"
+    ],
+    [
+      2084,
+      "base:plate_pipe"
+    ],
+    [
+      2085,
+      "base:plate_pipe"
+    ],
+    [
+      1884,
+      "base:water_pipe"
+    ],
+    [
+      1885,
+      "base:water_pipe"
+    ],
+    [
+      1887,
+      "base:water_pipe"
+    ],
+    [
+      1888,
+      "base:water_pipe"
+    ],
+    [
+      1889,
+      "base:water_pipe"
+    ],
+    [
+      1890,
+      "base:water_pipe"
+    ],
+    [
+      1891,
+      "base:water_pipe"
+    ],
+    [
+      1952,
+      "base:water_pipe"
+    ],
+    [
+      2016,
+      "base:water_pipe"
+    ],
+    [
+      2144,
+      "base:waste_pipe"
+    ],
+    [
+      2208,
+      "base:waste_pipe"
+    ],
+    [
+      2273,
+      "base:brick_pipe"
+    ],
+    [
+      2274,
+      "base:brick_pipe"
+    ],
+    [
+      2275,
+      "base:brick_pipe"
+    ],
+    [
+      2268,
+      "base:power_pipe"
+    ],
+    [
+      2269,
+      "base:power_pipe"
+    ],
+    [
+      6176,
+      "base:return_lift"
+    ],
+    [
+      5988,
+      "base:return_lift"
+    ],
+    [
+      6177,
+      "base:return_pipe"
+    ],
+    [
+      6178,
+      "base:return_pipe"
+    ],
+    [
+      6179,
+      "base:return_pipe"
+    ],
+    [
+      6180,
+      "base:return_pipe"
+    ],
+    [
+      6116,
+      "base:return_pipe"
+    ],
+    [
+      6052,
+      "base:return_pipe"
+    ],
+    [
+      6366,
+      "base:power_lift"
+    ],
+    [
+      6043,
+      "base:station"
+    ],
+    [
+      6365,
+      "base:power_pipe"
+    ],
+    [
+      6364,
+      "base:power_pipe"
+    ],
+    [
+      6363,
+      "base:power_pipe"
+    ],
+    [
+      6299,
+      "base:power_pipe"
+    ],
+    [
+      6235,
+      "base:power_pipe"
+    ],
+    [
+      6171,
+      "base:power_pipe"
+    ],
+    [
+      6107,
+      "base:power_pipe"
+    ],
+    [
+      10462,
+      "base:power_lift"
+    ],
+    [
+      10148,
+      "base:battery"
+    ],
+    [
+      10398,
+      "base:power_pipe"
+    ],
+    [
+      10334,
+      "base:power_pipe"
+    ],
+    [
+      10270,
+      "base:power_pipe"
+    ],
+    [
+      10206,
+      "base:power_pipe"
+    ],
+    [
+      10142,
+      "base:power_pipe"
+    ],
+    [
+      10143,
+      "base:power_pipe"
+    ],
+    [
+      10144,
+      "base:power_pipe"
+    ],
+    [
+      10145,
+      "base:power_pipe"
+    ],
+    [
+      10146,
+      "base:power_pipe"
+    ],
+    [
+      10147,
+      "base:power_pipe"
+    ]
+  ],
+  "nodes": [
+    {
+      "key": "miner",
+      "cell": 2074,
+      "machine": "base:miner",
+      "recipe": "base:run_miner",
+      "initial": {}
+    },
+    {
+      "key": "crusher",
+      "cell": 2077,
+      "machine": "base:crusher",
+      "recipe": "base:run_crusher",
+      "initial": {}
+    },
+    {
+      "key": "washer",
+      "cell": 2080,
+      "machine": "base:washer",
+      "recipe": "base:run_washer",
+      "initial": {}
+    },
+    {
+      "key": "press",
+      "cell": 2083,
+      "machine": "base:press",
+      "recipe": "base:run_press",
+      "initial": {}
+    },
+    {
+      "key": "plates",
+      "cell": 2086,
+      "machine": "base:plates",
+      "initial": {}
+    },
+    {
+      "key": "pump",
+      "cell": 1883,
+      "machine": "base:pump",
+      "recipe": "base:run_pump",
+      "initial": {}
+    },
+    {
+      "key": "tank",
+      "cell": 1886,
+      "machine": "base:tank",
+      "initial": {
+        "base:water": 40000
+      }
+    },
+    {
+      "key": "purifier",
+      "cell": 1892,
+      "machine": "base:purifier",
+      "recipe": "base:run_purifier",
+      "initial": {}
+    },
+    {
+      "key": "kiln",
+      "cell": 2272,
+      "machine": "base:kiln",
+      "recipe": "base:run_kiln",
+      "initial": {}
+    },
+    {
+      "key": "bricks",
+      "cell": 2276,
+      "machine": "base:bricks",
+      "initial": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "miner",
+      "to": "crusher",
+      "resource": "base:ore",
+      "rate": 8
+    },
+    {
+      "from": "crusher",
+      "to": "washer",
+      "resource": "base:crushed",
+      "rate": 8
+    },
+    {
+      "from": "washer",
+      "to": "press",
+      "resource": "base:concentrate",
+      "rate": 8
+    },
+    {
+      "from": "press",
+      "to": "plates",
+      "resource": "base:plate",
+      "rate": 8
+    },
+    {
+      "from": "washer",
+      "to": "purifier",
+      "resource": "base:return",
+      "rate": 1000,
+      "control": "return"
+    },
+    {
+      "from": "washer",
+      "to": "kiln",
+      "resource": "base:waste",
+      "rate": 8,
+      "control": "tailings"
+    },
+    {
+      "from": "kiln",
+      "to": "bricks",
+      "resource": "base:brick",
+      "rate": 8
+    },
+    {
+      "from": "purifier",
+      "to": "tank",
+      "resource": "base:water",
+      "rate": 3000
+    },
+    {
+      "from": "pump",
+      "to": "tank",
+      "resource": "base:water",
+      "rate": 500
+    },
+    {
+      "from": "tank",
+      "to": "washer",
+      "resource": "base:water",
+      "rate": 4000
+    }
+  ],
+  "cases": [
+    {
+      "name": "无回水出口",
+      "rates": {
+        "return": 0,
+        "tailings": 0
+      }
+    },
+    {
+      "name": "仅回收",
+      "rates": {
+        "return": 1000,
+        "tailings": 0
+      }
+    },
+    {
+      "name": "主管限流",
+      "rates": {
+        "return": 1000,
+        "tailings": 8
+      }
+    },
+    {
+      "name": "主管扩容",
+      "rates": {
+        "return": 1500,
+        "tailings": 8
+      }
+    }
+  ]
+}

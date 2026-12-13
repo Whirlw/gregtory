@@ -1,0 +1,75 @@
+import {validateModel} from './content/validate.js'
+const $=id=>document.getElementById(id)
+async function read(path){
+ const response=await fetch(path,{cache:'no-store'})
+ if(!response.ok)throw Error(path+' '+response.status)
+ try{return await response.json()}catch(e){throw Error(path+' '+e.message)}
+}
+async function experiment(args){
+ const worker=new Worker(new URL('./runtime/worker.js',import.meta.url),{type:'module'})
+ try{
+  return await new Promise((resolve,reject)=>{
+   worker.onerror=e=>reject(Error(e.message))
+   worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.result)
+   worker.postMessage({protocol:1,id:1,command:{op:'experiment',args}})
+  })
+ }finally{worker.terminate()}
+}
+export async function loadLab(){
+ const [ids,scenario]=await Promise.all([read('/pack.json'),read('/workshop.json')])
+ const packs=await Promise.all(ids.map(async id=>{
+  if(!/^[a-z0-9_-]+$/.test(id))throw Error('invalid pack '+id)
+  const pack=await read('/mods/'+id+'.json')
+  if(pack.id!==id)throw Error(id+' invalid id')
+  return pack
+ }))
+ const [reg,reports]=await experiment([packs,scenario,2400,6000])
+ const registry=[null,...Object.values(reg.machines)]
+ for(const m of registry)if(m?.parts)validateModel(m)
+ showReports(reg,scenario,reports)
+ return {registry,reg,packs,scenario,size:scenario.size}
+}
+function showReports(reg,scenario,reports){
+ function amount(id,n){
+  const r=reg.resources[id]
+  return r.name+' '+(r.unit==='ml'?n/1000+' L':n+' 件')
+ }
+ const amounts=a=>Object.entries(a).map(([id,n])=>amount(id,n)).join('、')||'采集'
+ function row(root,...cells){
+  const tr=root.insertRow()
+  for(const cell of cells)tr.insertCell().textContent=cell
+ }
+ const recipes=document.createElement('table')
+ row(recipes,'机器','投入','产出','周期','能量 / Tick')
+ for(const r of Object.values(reg.recipes)){
+  row(recipes,reg.machines[r.machine].name,amounts(r.inputs),amounts(r.outputs),r.duration_ticks/20+' 秒',r.energy_per_tick)
+ }
+ $('recipes').append(recipes)
+ function select(i){
+  for(const [j,button] of [...$('cases').children].entries())button.setAttribute('aria-pressed',i===j)
+  const table=document.createElement('table')
+  row(table,'设备','批次','产出','期末库存','等待原因')
+  for(const node of scenario.nodes){
+   const d=reports[i].devices[node.key]
+   const output=[],stock=[],wait=[]
+   for(const [id,s] of Object.entries(d.slots)){
+    if(s.produced)output.push(amount(id,s.produced))
+    if(s.stock)stock.push(amount(id,s.stock))
+    const name=reg.resources[id].name
+    if(s.blocked)wait.push(name+' 空间不足 '+s.blocked/20+' 秒')
+    if(s.missing)wait.push('缺'+name+' '+s.missing/20+' 秒')
+   }
+   row(table,reg.machines[node.machine].name,node.recipe?d.batches:'—',output.join(' · ')||'—',stock.join(' · ')||'—',wait.join(' · ')||'—')
+   if(wait.length)table.rows[table.rows.length-1].lastChild.className='wait'
+  }
+  $('results').replaceChildren(table)
+ }
+ reports.forEach((report,i)=>{
+  const b=document.createElement('button')
+  b.textContent=report.name;b.onclick=()=>select(i)
+  $('cases').append(b)
+ })
+ select(Math.max(0,reports.length-2))
+ $('openLab').disabled=false
+ $('openLab').onclick=()=>$('lab').showModal()
+}

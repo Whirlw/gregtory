@@ -1,0 +1,115 @@
+use serde_json::json;
+use sim_core::World;
+use std::cell::RefCell;
+
+// A single worker owns both buffers. Pointers expire on the next call.
+thread_local! {
+ static WORLD:RefCell<World>=RefCell::new(World::default());
+ static INPUT:RefCell<Vec<u8>>=RefCell::new(Vec::new());
+ static OUTPUT:RefCell<Vec<u8>>=RefCell::new(Vec::new());
+}
+#[no_mangle]
+pub extern "C" fn reserve(len: usize) -> *mut u8 {
+    INPUT.with_borrow_mut(|buf| {
+        buf.resize(len, 0);
+        buf.as_mut_ptr()
+    })
+}
+#[no_mangle]
+pub extern "C" fn dispatch() -> usize {
+    let result = INPUT
+        .with_borrow(|buf| serde_json::from_slice(buf))
+        .map_err(|_| "format")
+        .and_then(|cmd| WORLD.with_borrow_mut(|w| w.execute(cmd)));
+    OUTPUT.with_borrow_mut(|buf| {
+        buf.clear();
+        match result {
+            Ok(update) => serde_json::to_writer(&mut *buf, &update),
+            Err(error) => serde_json::to_writer(&mut *buf, &json!({"error":error})),
+        }
+        .unwrap();
+        buf.len()
+    })
+}
+#[no_mangle]
+pub extern "C" fn output() -> *const u8 {
+    OUTPUT.with_borrow(|buf| buf.as_ptr())
+}
+
+use sim_core::factory::{run, Pack, Registry, Scenario};
+
+#[no_mangle]
+pub extern "C" fn experiment() -> usize {
+    let result = INPUT.with_borrow(|buf| -> Result<_, String> {
+        let (packs, scenario, warm, ticks): (Vec<Pack>, Scenario, u32, u32) =
+            serde_json::from_slice(buf).map_err(|e| e.to_string())?;
+        let reg = Registry::load(packs)?;
+        let reports = run(&reg, &scenario, warm, ticks)?;
+        Ok((reg, reports))
+    });
+    OUTPUT.with_borrow_mut(|buf| {
+        buf.clear();
+        match result {
+            Ok(data) => serde_json::to_writer(&mut *buf, &data),
+            Err(error) => serde_json::to_writer(&mut *buf, &json!({"error":error})),
+        }
+        .unwrap();
+        buf.len()
+    })
+}
+
+use serde_json::Value;
+use sim_core::factory::live::Live;
+thread_local! { static LIVE:RefCell<Option<Live>>=const{RefCell::new(None)}; }
+fn request(mut cmd: Value) -> Result<Value, String> {
+    let op = cmd["op"].as_str().ok_or("command")?.to_owned();
+    let parse = |e: serde_json::Error| e.to_string();
+    LIVE.with_borrow_mut(|state| {
+        if op == "init" {
+            let reg = Registry::load(serde_json::from_value(cmd["packs"].take()).map_err(parse)?)?;
+            let scenario = serde_json::from_value(cmd["scenario"].take()).map_err(parse)?;
+            let save = serde_json::from_value(cmd["save"].take()).map_err(parse)?;
+            let mut sim = Live::new(reg, scenario, save)?;
+            let data = sim.snapshot()?;
+            *state = Some(sim);
+            return Ok(data);
+        }
+        let sim = state.as_mut().ok_or("uninitialized")?;
+        let index = cmd["index"].as_u64().map(|i| i as usize);
+        match op.as_str() {
+            "step" => {
+                for _ in 0..cmd["ticks"].as_u64().unwrap_or(0).min(1200) {
+                    sim.step()
+                }
+                let mut status = sim.status(index);
+                if let Some(i) = cmd["monitor"].as_u64() {
+                    status["inventory"] = sim.inventory(i as usize)
+                }
+                Ok(status)
+            }
+            "save" => Ok(json!({"save":sim.save()})),
+            "port" => sim.configure(
+                index.ok_or("port")?,
+                cmd["face"].as_u64().ok_or("port")? as usize,
+                serde_json::from_value(cmd["config"].take()).map_err(parse)?,
+            ),
+            "stop" => {
+                sim.stop(index.ok_or("empty")?)?;
+                Ok(json!({"stopped":true}))
+            }
+            _ => sim.edit(serde_json::from_value(cmd).map_err(parse)?),
+        }
+    })
+}
+#[no_mangle]
+pub extern "C" fn live() -> usize {
+    let data = INPUT
+        .with_borrow(|buf| serde_json::from_slice(buf).map_err(|e| e.to_string()))
+        .and_then(request)
+        .unwrap_or_else(|error| json!({"error":error}));
+    OUTPUT.with_borrow_mut(|buf| {
+        buf.clear();
+        serde_json::to_writer(&mut *buf, &data).unwrap();
+        buf.len()
+    })
+}

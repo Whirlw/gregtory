@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分层工厂 · 回水车间</title>
+<header><strong>◩　分层工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><small id="revision">载入核心…</small><small id="calls"></small></header>
+<main>
+ <canvas id="map"></canvas>
+ <aside><b id="range"></b><div id="layers"></div><button id="screen">隔板</button></aside>
+ <section><button id="rotate">转向 ↻</button><button id="home">复位</button></section>
+ 
+ <article id="device" hidden>
+  <div class="row"><strong id="title"></strong><button id="closeDevice">×</button></div>
+  <p id="state"></p><progress id="progress" max="1"></progress>
+  <div id="inventory"></div><div id="faces"></div>
+  <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
+ </article>
+ <article id="draft" hidden><b id="summary"></b><p>点地图增加折点，切层后可沿原位升降</p>
+ <div class="row"><button id="vertical">同位延伸</button><button id="back">退一段</button><button id="commit">确认</button><button id="cancel">取消</button></div></article>
+ <output id="message"></output>
+</main>
+<footer>
+ <select id="tool" aria-label="工具"><option value="inspect">查看设备</option><option value="0">拆除</option></select>
+ <button id="route" hidden>连续铺管</button><button id="undo" disabled>撤销</button><span id="info"></span>
+ <small>拖动平移　滚轮缩放　右键旋转　PgUp / PgDn 切层</small>
+</footer>
+<dialog id="config">
+ <form method="dialog"><strong>六面端口</strong><button>关闭</button></form>
+ <p>方向以世界坐标为准。双向端口共享收发额度。</p>
+ <div id="portList"></div>
+ <label>方向<select id="face"></select></label>
+ <label>资源<select id="resource"></select></label>
+ <label>模式<select id="mode"><option value="0">关闭</option><option value="1">输入</option><option value="2">输出</option><option value="3">双向</option></select></label>
+ <label>每秒额度（件或毫升）<input id="rate" type="number" min="1" max="4294967295"></label>
+ <button id="apply">应用到此面</button>
+</dialog>
+<dialog id="lab">
+ <form method="dialog"><strong>回水车间 · M0</strong><button>关闭</button></form>
+ <p>固定测试地图 · 预热 2 分钟，统计随后 5 分钟。沙盒建拆不改变实验。</p>
+ <div id="cases"></div>
+ <div id="results"></div>
+ <details><summary>已加载配方</summary><div id="recipes"></div></details>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</html>

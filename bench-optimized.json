@@ -1,0 +1,65 @@
+{
+  "device": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 Ti Laptop GPU (0x000024E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "results": [
+    {
+      "n": 1,
+      "wide": true,
+      "objects": 65,
+      "machines": 14,
+      "fps": 120,
+      "frame95": 8.6,
+      "js": 0.3,
+      "js95": 0.4,
+      "calls": 32,
+      "tri": 23648
+    },
+    {
+      "n": 3,
+      "wide": true,
+      "objects": 585,
+      "machines": 126,
+      "fps": 120,
+      "frame95": 8.6,
+      "js": 0.3,
+      "js95": 0.4,
+      "calls": 32,
+      "tri": 212832
+    },
+    {
+      "n": 7,
+      "wide": true,
+      "objects": 3185,
+      "machines": 686,
+      "fps": 120,
+      "frame95": 8.5,
+      "js": 0.9,
+      "js95": 1.6,
+      "calls": 288,
+      "tri": 1158752
+    },
+    {
+      "n": 13,
+      "wide": false,
+      "objects": 10985,
+      "machines": 2366,
+      "fps": 120,
+      "frame95": 8.5,
+      "js": 0.8,
+      "js95": 1.1,
+      "calls": 194,
+      "tri": 1336044
+    },
+    {
+      "n": 13,
+      "wide": true,
+      "objects": 10985,
+      "machines": 2366,
+      "fps": 120,
+      "frame95": 8.5,
+      "js": 1.9,
+      "js95": 2.5,
+      "calls": 800,
+      "tri": 3996512
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "id": "demo",
+  "version": "0.1.0",
+  "api": 1,
+  "requires": {
+    "base": "0.1.0"
+  },
+  "resources": [
+    {
+      "id": "demo:steam",
+      "name": "蒸汽",
+      "unit": "ml"
+    }
+  ],
+  "machines": [
+    {
+      "id": "demo:reservoir",
+      "name": "缓冲罐",
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.08
+          ],
+          "size": [
+            0.94,
+            0.94,
+            0.16
+          ],
+          "color": "#192938"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.18
+          ],
+          "size": [
+            0.88,
+            0.88,
+            0.08
+          ],
+          "color": "#9db4c4"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.5
+          ],
+          "size": [
+            0.72,
+            0.72,
+            0.56
+          ],
+          "color": "#197784"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.3
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.09
+          ],
+          "color": "#50e8cf"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.73
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.1
+          ],
+          "color": "#50e8cf"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.82
+          ],
+          "size": [
+            0.56,
+            0.56,
+            0.08
+          ],
+          "color": "#142832"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.91
+          ],
+          "size": [
+            0.38,
+            0.12,
+            0.1
+          ],
+          "color": "#ffad45"
+        }
+      ],
+      "slots": {
+        "base:water": 50000,
+        "demo:steam": 5000
+      },
+      "ports": [
+        {
+          "face": "west",
+          "mode": "in",
+          "resource": "base:water",
+          "rate": 2000
+        },
+        {
+          "face": "east",
+          "mode": "out",
+          "resource": "demo:steam",
+          "rate": 2000
+        }
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "id": "demo:boil",
+      "machine": "demo:reservoir",
+      "duration_ticks": 60,
+      "energy_per_tick": 6,
+      "inputs": {
+        "base:water": 1000
+      },
+      "outputs": {
+        "demo:steam": 1000
+      }
+    }
+  ]
+}

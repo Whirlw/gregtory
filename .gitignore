@@ -1,0 +1,10 @@
+node_modules/
+
+.tools/
+target/
+dist/
+public/core.wasm
+
+# Claude Code 的本机配置只留在本机；项目说明 AGENTS.md、子代理定义 .claude/agents/ 进仓库。
+/.claude/*
+!/.claude/agents/

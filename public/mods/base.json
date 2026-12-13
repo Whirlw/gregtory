@@ -1,0 +1,698 @@
+{
+  "id": "base",
+  "version": "0.1.0",
+  "api": 1,
+  "requires": {},
+  "resources": [
+    {
+      "id": "base:ore",
+      "name": "铜矿",
+      "unit": "item"
+    },
+    {
+      "id": "base:crushed",
+      "name": "碎矿",
+      "unit": "item"
+    },
+    {
+      "id": "base:concentrate",
+      "name": "精矿",
+      "unit": "item"
+    },
+    {
+      "id": "base:plate",
+      "name": "铜板",
+      "unit": "item"
+    },
+    {
+      "id": "base:waste",
+      "name": "尾砂",
+      "unit": "item"
+    },
+    {
+      "id": "base:brick",
+      "name": "建材",
+      "unit": "item"
+    },
+    {
+      "id": "base:pump_part",
+      "name": "泵组件",
+      "unit": "item"
+    },
+    {
+      "id": "base:water",
+      "name": "清水",
+      "unit": "ml"
+    },
+    {
+      "id": "base:return",
+      "name": "回水",
+      "unit": "ml"
+    }
+  ],
+  "machines": [
+    {
+      "id": "base:miner",
+      "name": "采矿机",
+      "type": "motor",
+      "tint": 16755776,
+      "slots": {
+        "base:ore": 8
+      },
+      "ports": [
+        {
+          "face": "east",
+          "resource": "base:ore",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:crusher",
+      "name": "粉碎机",
+      "type": "fan",
+      "tint": 14907459,
+      "slots": {
+        "base:ore": 8,
+        "base:crushed": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:ore",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:crushed",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:washer",
+      "name": "洗矿机",
+      "type": "wash",
+      "tint": 16755776,
+      "slots": {
+        "base:crushed": 16,
+        "base:water": 12000,
+        "base:return": 12000,
+        "base:waste": 8,
+        "base:concentrate": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:crushed",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "north",
+          "resource": "base:water",
+          "mode": "in",
+          "rate": 5000
+        },
+        {
+          "face": "east",
+          "resource": "base:concentrate",
+          "mode": "out",
+          "rate": 16
+        },
+        {
+          "face": "south",
+          "resource": "base:waste",
+          "mode": "out",
+          "rate": 16
+        },
+        {
+          "face": "up",
+          "resource": "base:return",
+          "mode": "out",
+          "rate": 5000
+        }
+      ]
+    },
+    {
+      "id": "base:press",
+      "name": "压板机",
+      "type": "press",
+      "tint": 14907459,
+      "slots": {
+        "base:concentrate": 16,
+        "base:plate": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:concentrate",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:plate",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:plates",
+      "name": "铜板仓",
+      "type": "crate",
+      "tint": 14056263,
+      "slots": {
+        "base:plate": 100000
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:plate",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:plate",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:pump",
+      "name": "补水泵",
+      "type": "fan",
+      "tint": 4955391,
+      "slots": {
+        "base:water": 2000
+      },
+      "ports": [
+        {
+          "face": "east",
+          "resource": "base:water",
+          "mode": "out",
+          "rate": 5000
+        }
+      ]
+    },
+    {
+      "id": "base:tank",
+      "name": "清水箱",
+      "type": "tank",
+      "tint": 4955391,
+      "slots": {
+        "base:water": 100000
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:water",
+          "mode": "in",
+          "rate": 5000
+        },
+        {
+          "face": "east",
+          "resource": "base:water",
+          "mode": "both",
+          "rate": 5000
+        }
+      ]
+    },
+    {
+      "id": "base:purifier",
+      "name": "净水机",
+      "type": "tank",
+      "tint": 3659981,
+      "slots": {
+        "base:return": 12000,
+        "base:water": 12000
+      },
+      "ports": [
+        {
+          "face": "up",
+          "resource": "base:return",
+          "mode": "in",
+          "rate": 5000
+        },
+        {
+          "face": "west",
+          "resource": "base:water",
+          "mode": "out",
+          "rate": 5000
+        }
+      ]
+    },
+    {
+      "id": "base:kiln",
+      "name": "制砖机",
+      "type": "motor",
+      "tint": 16755776,
+      "slots": {
+        "base:waste": 8,
+        "base:brick": 8
+      },
+      "ports": [
+        {
+          "face": "north",
+          "resource": "base:waste",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:brick",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:bricks",
+      "name": "建材仓",
+      "type": "crate",
+      "tint": 16755776,
+      "slots": {
+        "base:brick": 100000
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:brick",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:brick",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:generator",
+      "name": "发电机",
+      "type": "motor",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:transformer",
+      "name": "配电站",
+      "type": "press",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:ore_pipe",
+      "name": "矿石管线",
+      "type": "pipe",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:ore",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:concentrate_pipe",
+      "name": "精矿管线",
+      "type": "pipe",
+      "tint": 15904099,
+      "slots": {},
+      "pipe": {
+        "resource": "base:concentrate",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:water_pipe",
+      "name": "清水管线",
+      "type": "pipe",
+      "tint": 5811711,
+      "slots": {},
+      "pipe": {
+        "resource": "base:water",
+        "rate": 4000,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:waste_pipe",
+      "name": "尾砂管线",
+      "type": "pipe",
+      "tint": 14859875,
+      "slots": {},
+      "pipe": {
+        "resource": "base:waste",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:power_pipe",
+      "name": "电力管线",
+      "type": "pipe",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:return_lift",
+      "name": "回水立管",
+      "type": "lift",
+      "tint": 3659981,
+      "slots": {},
+      "pipe": {
+        "resource": "base:return",
+        "rate": 3000,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:return_pipe",
+      "name": "回水管线",
+      "type": "pipe",
+      "tint": 3659981,
+      "slots": {},
+      "pipe": {
+        "resource": "base:return",
+        "rate": 1000,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:power_lift",
+      "name": "供电立管",
+      "type": "lift",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:station",
+      "name": "变电站",
+      "type": "press",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:battery",
+      "name": "储能站",
+      "type": "motor",
+      "tint": 11637503,
+      "slots": {}
+    },
+    {
+      "id": "base:assembler",
+      "name": "组装机",
+      "type": "press",
+      "tint": 5380542,
+      "slots": {
+        "base:plate": 30,
+        "base:brick": 10,
+        "base:pump_part": 10
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:plate",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "south",
+          "resource": "base:brick",
+          "mode": "in",
+          "rate": 16
+        },
+        {
+          "face": "east",
+          "resource": "base:pump_part",
+          "mode": "out",
+          "rate": 16
+        }
+      ]
+    },
+    {
+      "id": "base:ore_lift",
+      "name": "铜矿立管",
+      "type": "lift",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:ore",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:crushed_pipe",
+      "name": "碎矿管线",
+      "type": "pipe",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:crushed",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:crushed_lift",
+      "name": "碎矿立管",
+      "type": "lift",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:crushed",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:concentrate_lift",
+      "name": "精矿立管",
+      "type": "lift",
+      "tint": 15904099,
+      "slots": {},
+      "pipe": {
+        "resource": "base:concentrate",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:plate_pipe",
+      "name": "铜板管线",
+      "type": "pipe",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:plate",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:plate_lift",
+      "name": "铜板立管",
+      "type": "lift",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:plate",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:waste_lift",
+      "name": "尾砂立管",
+      "type": "lift",
+      "tint": 14859875,
+      "slots": {},
+      "pipe": {
+        "resource": "base:waste",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:brick_pipe",
+      "name": "建材管线",
+      "type": "pipe",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:brick",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:brick_lift",
+      "name": "建材立管",
+      "type": "lift",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:brick",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:pump_part_pipe",
+      "name": "泵组件管线",
+      "type": "pipe",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:pump_part",
+        "rate": 8,
+        "vertical": false
+      }
+    },
+    {
+      "id": "base:pump_part_lift",
+      "name": "泵组件立管",
+      "type": "lift",
+      "tint": 14125910,
+      "slots": {},
+      "pipe": {
+        "resource": "base:pump_part",
+        "rate": 8,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:water_lift",
+      "name": "清水立管",
+      "type": "lift",
+      "tint": 5811711,
+      "slots": {},
+      "pipe": {
+        "resource": "base:water",
+        "rate": 4000,
+        "vertical": true
+      }
+    },
+    {
+      "id": "base:return_fast",
+      "name": "扩容回水管",
+      "type": "pipe",
+      "tint": 4784077,
+      "slots": {},
+      "pipe": {
+        "resource": "base:return",
+        "rate": 1500,
+        "vertical": false
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "base:run_miner",
+      "machine": "base:miner",
+      "duration_ticks": 40,
+      "energy_per_tick": 4,
+      "inputs": {},
+      "outputs": {
+        "base:ore": 1
+      }
+    },
+    {
+      "id": "base:run_crusher",
+      "machine": "base:crusher",
+      "duration_ticks": 40,
+      "energy_per_tick": 4,
+      "inputs": {
+        "base:ore": 1
+      },
+      "outputs": {
+        "base:crushed": 2
+      }
+    },
+    {
+      "id": "base:run_washer",
+      "machine": "base:washer",
+      "duration_ticks": 40,
+      "energy_per_tick": 8,
+      "inputs": {
+        "base:crushed": 2,
+        "base:water": 4000
+      },
+      "outputs": {
+        "base:concentrate": 2,
+        "base:return": 3000,
+        "base:waste": 1
+      }
+    },
+    {
+      "id": "base:run_press",
+      "machine": "base:press",
+      "duration_ticks": 40,
+      "energy_per_tick": 4,
+      "inputs": {
+        "base:concentrate": 2
+      },
+      "outputs": {
+        "base:plate": 1
+      }
+    },
+    {
+      "id": "base:run_pump",
+      "machine": "base:pump",
+      "duration_ticks": 40,
+      "energy_per_tick": 4,
+      "inputs": {},
+      "outputs": {
+        "base:water": 1000
+      }
+    },
+    {
+      "id": "base:run_purifier",
+      "machine": "base:purifier",
+      "duration_ticks": 40,
+      "energy_per_tick": 4,
+      "inputs": {
+        "base:return": 3000
+      },
+      "outputs": {
+        "base:water": 3000
+      }
+    },
+    {
+      "id": "base:run_kiln",
+      "machine": "base:kiln",
+      "duration_ticks": 80,
+      "energy_per_tick": 4,
+      "inputs": {
+        "base:waste": 2
+      },
+      "outputs": {
+        "base:brick": 1
+      }
+    },
+    {
+      "id": "base:run_assembler",
+      "machine": "base:assembler",
+      "duration_ticks": 80,
+      "energy_per_tick": 4,
+      "inputs": {
+        "base:plate": 3,
+        "base:brick": 1
+      },
+      "outputs": {
+        "base:pump_part": 1
+      }
+    }
+  ]
+}

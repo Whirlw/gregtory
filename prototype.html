@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>分层工厂 · 回水车间</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171d;color:#e5edf0;font:14px system-ui,"Microsoft YaHei";user-select:none;overflow:hidden;--mint:#70f0c0}
+button{background:transparent;color:#aabac4;border:0;font:inherit;font-weight:600;border-radius:7px;cursor:pointer;padding:10px 14px;white-space:nowrap}
+button:disabled{opacity:.35;cursor:default}button:hover{background:#313e48;color:white}button.on{background:var(--mint);color:#102620}
+header,nav,.row,.bar{display:flex;align-items:center;gap:6px}
+header{height:72px;padding:0 22px;justify-content:space-between;background:#10161cf5;border-bottom:1px solid #30404b;position:relative;z-index:2}
+strong{font-size:18px;letter-spacing:1px}small,code{font:12px monospace;color:#90a4af}small{border:1px solid #34444e;border-radius:4px;padding:3px 6px}
+nav,.bar,article{background:#131c24f5;border:1px solid #35444f;padding:5px;border-radius:12px;box-shadow:0 5px 18px #0004}
+nav b{font: bold 12px monospace;margin-right:8px;opacity:.72}nav{position:absolute;left:50%;transform:translateX(-50%)}
+#map{position:absolute;inset:72px 0 0;touch-action:none;cursor:grab;background:radial-gradient(ellipse,#263743,#10171e 80%);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#hud{z-index:1;pointer-events:none}
+.bar,article,#caption{position:absolute;z-index:1}
+#caption{left:24px;top:94px;line-height:1.9;color:#acc0ca;pointer-events:none}#caption b{color:#f1f6f7;font-size:16px}
+#layers{right:20px;top:45%;flex-direction:column;transform:translateY(-50%)}
+#zoom{right:20px;bottom:20px}#zoom button,header .tools button{font-size:19px;min-width:40px;padding:7px}
+article{bottom:20px;left:20px;width:310px;padding:15px 17px}
+#state{margin-left:auto;font-size:12px}#info{margin:9px 0 14px;color:#b5c5cf;font-size:13px}
+#trace,#jump{background:#23333e;color:var(--mint);flex:1;padding:8px}#trace.on{background:#184c40}
+dialog{background:#17212b;color:white;border:1px solid #465865;border-radius:14px;max-width:min(440px,92vw);line-height:1.8}dialog::backdrop{background:#03070aaa}
+p{color:#c1d1da} [hidden]{display:none!important}
+@media(max-width:920px){header{height:108px;align-items:flex-start;padding:10px 12px}nav{bottom:6px;width:max-content;gap:1px}nav button{padding:9px 10px;font-size:13px}nav b{margin-right:4px}#map{top:108px}#caption{top:116px;left:12px;font-size:12px}#layers{right:8px;top:190px;flex-direction:row;transform:none}#layers button{padding:10px}article{left:10px;bottom:10px;width:min(305px,calc(100% - 20px));padding:12px}#zoom{bottom:148px;right:8px}#zoom button{min-width:33px}#name{font-size:16px}}
+@media(max-height:540px){header{height:54px;align-items:center}header strong,header small,#caption{display:none}nav{bottom:auto}#map{top:54px}article{width:244px;font-size:12px}#zoom{bottom:10px}#layers{top:48%;flex-direction:column;transform:translateY(-50%)}}
+</style>
+<header><div class="row"><svg width="32" height="32" viewBox="0 0 32 32" fill="#70f0c0"><path d="M1 9 16 1 31 9 16 17Z M1 14 5 12 16 18 27 12 31 14 16 22Z M1 20 5 18 16 24 27 18 31 20 16 28Z"/></svg><strong>分层工厂</strong> <small>M-1</small></div>
+<nav><button><b>A</b>正俯伪 3D</button><button><b>B</b>实时 3D</button><button><b>C</b>斜视伪 3D</button></nav>
+<div class="row tools"><button id="pause" title="暂停动画">Ⅱ</button><button id="help" title="操作说明">?</button></div></header>
+<div id="map"><canvas id="hud"></canvas></div>
+<div id="caption"><b>回水车间</b>　/　<span id="floor"></span><br><code id="engine"></code></div>
+<div class="bar" id="layers"><button>L3</button><button>L2</button><button>L1</button><button id="screenOn" title="在当前层底部插入不透明隔板">隔板</button></div>
+<div class="bar" id="zoom"><button id="rotate" title="旋转 3D 镜头">↻</button><button id="minus">−</button><code id="percent"></code><button id="plus">＋</button><button id="home" title="复位镜头">⌖</button></div>
+<article><div class="row"><strong id="name"></strong><code id="pos"></code><span id="state"></span></div><div id="info"></div><div class="row"><button id="trace">追踪回水</button><button id="jump"></button></div></article>
+<dialog><strong>M-1　视角对比</strong><p>A / B / C 切换视角，B 模式可按 R 或按住右键拖动旋转。拖动平移，滚轮或双指缩放，⌖ 复位。点选设备或管线查看详情。</p><p>数字 1–3 设置可见的最高层。点选当前层的设备。开启隔板可遮住下方所有层。点击「追踪回水」查看跨层路线，点击层号标记跳转。空格暂停动画。</p><p>三种视角共用一份车间布局。产量与故障是演示数据，暂不模拟生产和建造。</p><button class="on">返回车间</button></dialog>
+<script type="module" src="./main.js"></script></html>
