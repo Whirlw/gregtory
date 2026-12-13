@@ -1,12 +1,12 @@
 import * as T from 'three'
-import {tile} from './models.js'
 const span=16,dirs=[[1,0],[0,1],[-1,0],[0,-1]]
 export const pitch=1.16
 export class Chunks{
- constructor(scene,[w,h,n],registry){
+ constructor(scene,[w,h,n],registry,models){
   this.layers=Array.from({length:n},()=>new T.Group())
   scene.add(...this.layers)
   this.registry=registry
+  this.models=models
   this.w=w;this.h=h
   this.cells=new Uint16Array(w*h*n)
   this.groups=new Map()
@@ -59,7 +59,8 @@ export class Chunks{
    old.removeFromParent()
    this.groups.delete(key)
   }
-  const batches=new Map(),risers=new Set()
+  const batches=new Map(),{models}=this
+  const cable=v=>v&&(v.type==='pipe'||v.type==='lift')&&!v.pipe
   function add(model,i){
    if(!batches.has(model))batches.set(model,[])
    batches.get(model).push(i)
@@ -67,20 +68,18 @@ export class Chunks{
   for(let y=top;y<Math.min(top+span,this.h);y++)for(let x=left;x<Math.min(left+span,this.w);x++){
    const i=this.index(x,y,z),id=this.cells[i]
    if(!id)continue
-   let item=this.registry[id]
-   if(item.type==='pipe'){
-    const links=[]
-    dirs.forEach(([dx,dy],j)=>{
-     const other=this.cells[this.index(x+dx,y+dy,z)]
-     if(item.pipe?(this.masks[i]&(1<<j)):other&&(other===id||this.registry[other].type!=='pipe'))links.push(j)
-    })
-    item={...item,links}
-   }
-   add(tile(item),i)
+   const item=this.registry[id],links=[],port=this.ports.get(i)
+   if(item.type==='pipe'||item.type==='lift')dirs.forEach(([dx,dy],j)=>{
+    const other=this.registry[this.cells[this.index(x+dx,y+dy,z)]]
+    // 有资源定义的管段按核心给出的连接掩码画，电缆只作展示，按邻格外观相连。
+    if(item.pipe?this.masks[i]&(1<<j):other&&(item.type==='lift'?cable(other):other.id===item.id||other.type!=='pipe'))links.push(j)
+   })
+   // 机器接口的外观跟随该面端口的资源单位。
+   const face=port&&[0,1,2,3].map(j=>this.masks[i]&1<<j&&port[j]?models.unit(port[j].resource):'').join()
+   add(models.tile(item,{links,mask:this.masks[i],mark:(x+y)%3===0,port:face}),i)
    if(z>0&&(item.pipe||item.ports?.length?this.masks[i]&32:item.type==='lift'&&this.cells[this.index(x,y,z-1)])){
-    const model=tile({type:'riser',tint:item.tint})
-    risers.add(model)
-    add(model,i)
+    const piping=item.type==='pipe'||item.type==='lift'
+    add(models.riser(piping?models.kind(item):port?.[5]&&models.unit(port[5].resource)==='item'?'item':'fluid'),i)
    }
   }
   if(!batches.size)return
@@ -91,7 +90,7 @@ export class Chunks{
    mesh.userData.indices=indices
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
-    mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch-(risers.has(model)?.62:0),y))
+    mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch,y))
    })
    mesh.computeBoundingSphere()
    group.add(mesh)

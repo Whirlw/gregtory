@@ -1,22 +1,31 @@
-export function bind(canvas,view,click){
+// 画布输入。on 提供 click、hover、begin（返回 true 表示当前工具接管拖拽）、drag、end、cancel、anchor、wheel、menu。
+export function bind(canvas,view,on){
  const points=new Map()
- let start
+ let start,menu,drawing=false,scroll=0
  const distance=()=>{
   const [a,b]=points.values()
   return b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0
  }
+ const stop=()=>{if(drawing){drawing=false;on.cancel()}}
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
+  stop()
   points.set(e.pointerId,e)
   start=points.size===1&&e.button===0?e:null
+  menu=points.size===1&&e.button===2?e:null
  }
  canvas.onpointermove=e=>{
   const p=points.get(e.pointerId)
-  if(!p)return
   const {clientX:x,clientY:y}=e
-  if(start&&Math.hypot(x-start.clientX,y-start.clientY)<5)return
-  start=null
+  if(!p)return on.hover(x,y)
+  // 拖拽铺管时再按下右键：在当前位置加一个折点。
+  if(drawing&&e.button===2&&e.buttons&2)return on.anchor()
+  const origin=start??menu
+  if(origin&&Math.hypot(x-origin.clientX,y-origin.clientY)<5)return
+  if(start&&points.size===1)drawing=on.begin(start.clientX,start.clientY)
+  start=menu=null
+  if(drawing)return on.drag(x,y)
   const before=distance()
   points.set(e.pointerId,e)
   if(before){
@@ -26,12 +35,19 @@ export function bind(canvas,view,click){
   else view.move(x,y,x-p.clientX,y-p.clientY)
  }
  canvas.onpointerup=e=>{
-  if(start&&start.pointerId===e.pointerId)click(e.clientX,e.clientY)
-  start=null;points.delete(e.pointerId)
+  if(start&&start.pointerId===e.pointerId)click(e)
+  else if(menu&&menu.pointerId===e.pointerId)on.menu()
+  else if(drawing){drawing=false;on.end()}
+  start=menu=null;points.delete(e.pointerId)
  }
- canvas.onpointercancel=e=>{points.delete(e.pointerId);start=null}
+ function click(e){on.click(e.clientX,e.clientY)}
+ canvas.onpointercancel=e=>{points.delete(e.pointerId);start=menu=null;stop()}
+ canvas.onpointerleave=()=>on.hover()
  canvas.onwheel=e=>{
   e.preventDefault()
-  view.move(e.clientX,e.clientY,0,0,Math.exp(-e.deltaY*.0013))
+  if(!drawing)return view.move(e.clientX,e.clientY,0,0,Math.exp(-e.deltaY*.0013))
+  // 铺管途中滚轮换层，触控板的小步长累计到一格再触发。
+  scroll+=e.deltaY
+  if(Math.abs(scroll)>=50){on.wheel(scroll<0?1:-1);scroll=0}
  }
 }

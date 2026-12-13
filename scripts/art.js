@@ -1,0 +1,100 @@
+// 把 art/gtr 下的 GregTechRefreshed 贴图合成 public/art/atlas.png 和 src/render/atlas.json。
+// 用法：node scripts/art.js [GregTechRefreshed 检出目录]。给出目录时先把清单里的源文件拷进 art/gtr。
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync,existsSync} from 'node:fs'
+import {dirname} from 'node:path'
+import {decode,encode} from './png.js'
+const B='block/',C=B+'casings/',M=B+'machines/',O=B+'overlay/machine/',I='item/',D=I+'material_sets/dull/'
+const side=C+'voltage/lv/side'
+// 每块贴图由若干图层自下而上叠成。图层是路径、[路径, 染色] 或 '#rrggbb' 底色。
+const tiles={
+ steel:[side],steel_top:[C+'voltage/lv/top'],steel_bottom:[C+'voltage/lv/bottom'],
+ hull:[C+'steam/steel/side'],hull_top:[C+'steam/steel/top'],rust:[C+'voltage/ulv/side'],
+ bars:[C+'solid/machine_casing_solid_steel'],stainless:[C+'solid/machine_casing_clean_stainless_steel'],
+ bricks:[C+'solid/machine_primitive_bricks'],firebricks:[C+'solid/machine_coke_bricks'],bricked:[C+'steam/bricked_steel/side'],
+ gearbox:[C+'gearbox/machine_casing_gearbox_steel'],pipe_casing:[C+'pipe/machine_casing_pipe_steel'],grate:[C+'pipe/machine_casing_grate'],
+ firebox:[C+'firebox/machine_casing_firebox_steel'],control:[C+'mechanic/machine_casing_assembly_control'],line:[C+'mechanic/machine_casing_assembly_line'],
+ coil:[C+'coils/machine_coil_cupronickel'],cell_side:[C+'battery/empty_tier_i/side'],cell_top:[C+'battery/empty_tier_i/top'],
+ stripes:[C+'signs/machine_casing_stripes_a'],hazard:[C+'signs/machine_casing_highvoltagehazard'],
+ wheels:[C+'unique/crushing_wheels'],heat_vent:[C+'unique/heat_vent'],fins:[C+'hpca/computer_heat_vent_side'],filter:[C+'cleanroom/filter_casing'],
+ water:['#2b5fae',[C+'transparent/tempered_glass','#9fd0ff']],window:['#1b2026',C+'transparent/tempered_glass'],
+ pipe_side:[B+'pipe/pipe_side'],pipe_in:[B+'pipe/pipe_normal_in'],pipe_large_in:[B+'pipe/pipe_large_in'],pipe_small_in:[B+'pipe/pipe_small_in'],
+ duct_side:[B+'pipe/pipe_duct_side'],duct_in:[B+'pipe/pipe_duct_in'],drill:[B+'pipe/miner_pipe'],
+ insulation:[B+'cable/insulation_5'],cable_end:[B+'cable/insulation_2'],wire_side:[B+'material_sets/dull/wire_side'],wire_end:[B+'material_sets/dull/wire_end'],
+ frame:[B+'material_sets/dull/frame_gt'],metal:[B+'material_sets/dull/block'],
+ crate:[B+'storage/crates/metal_crate'],drum_side:[B+'storage/drums/drum/side'],drum_top:[B+'storage/drums/drum/top'],
+ floor:[B+'stones/light_concrete/tiled'],
+ crusher_front:[side,M+'macerator/overlay_front'],crusher_top:[C+'voltage/lv/top',M+'macerator/overlay_top'],
+ washer_front:[side,M+'ore_washer/overlay_front'],washer_side:[side,M+'ore_washer/overlay_side'],
+ bender_front:[side,M+'bender/overlay_front'],press_front:[side,M+'forming_press/overlay_front'],press_top:[C+'voltage/lv/top',M+'forming_press/overlay_top'],
+ assembler_front:[side,M+'assembler/overlay_front'],assembler_top:[C+'voltage/lv/top',M+'assembler/overlay_top'],
+ miner_front:[side,M+'miner/overlay_front'],miner_side:[side,M+'miner/overlay_side'],
+ kiln_front:[C+'solid/machine_primitive_bricks',M+'furnace/overlay_front'],boiler_front:[C+'steam/bricked_steel/side',B+'generators/boiler/coal/overlay_front'],
+ pump_face:[side,O+'overlay_adv_pump'],screen:[side,O+'overlay_screen'],vent:[side,O+'overlay_air_vent'],fan:[side,O+'overlay_blower'],muffler:[side,O+'overlay_muffler'],
+ rotor:[side,O+'overlay_rotor_holder'],turbine:[side,B+'generators/steam_turbine/overlay_side'],engine_top:[C+'voltage/lv/top',B+'generators/combustion/overlay_top'],
+ energy_out:[side,O+'overlay_energy_out'],energy_in:[side,O+'overlay_energy_in'],energy_multi:[side,O+'overlay_energy_out_multi'],
+ port_out:[side,O+'overlay_pipe_out'],port_in:[side,O+'overlay_pipe_in'],fluid_hatch:[side,O+'overlay_fluid_hatch'],item_hatch:[side,O+'overlay_item_hatch'],
+ tank_face:[side,O+'overlay_qtank'],chest_face:[side,O+'overlay_qchest'],
+ i_raw_ore:[D+'raw_ore'],i_raw_ore_secondary:[D+'raw_ore_secondary'],
+ i_crushed:[D+'crushed'],i_crushed_overlay:[D+'crushed_overlay'],
+ i_purified:[D+'crushed_purified'],i_purified_secondary:[D+'crushed_purified_secondary'],
+ i_plate:[D+'plate'],i_plate_secondary:[D+'plate_secondary'],i_plate_overlay:[D+'plate_overlay'],
+ i_ingot:[D+'ingot'],i_ingot_secondary:[D+'ingot_secondary'],i_ingot_overlay:[D+'ingot_overlay'],
+ i_dust:[D+'dust'],i_dust_secondary:[D+'dust_secondary'],
+ i_gear:[D+'gear'],i_gear_secondary:[D+'gear_secondary'],i_gear_overlay:[D+'gear_overlay'],
+ i_brick:[I+'firebrick'],i_pump:[I+'lv_electric_pump'],i_motor:[I+'lv_electric_motor'],i_arm:[I+'lv_robot_arm'],
+ i_cell:[I+'fluid_cell/base'],i_cell_fluid:[I+'fluid_cell/overlay'],
+}
+// 物品图标：图层 [贴图, 模式]，0 原色，1 主色，2 主色压暗。
+const icons={
+ raw_ore:[['i_raw_ore',1],['i_raw_ore_secondary',2]],
+ crushed:[['i_crushed',1],['i_crushed_overlay',0]],
+ purified:[['i_purified',1],['i_purified_secondary',2]],
+ plate:[['i_plate',1],['i_plate_secondary',2],['i_plate_overlay',0]],
+ ingot:[['i_ingot',1],['i_ingot_secondary',2],['i_ingot_overlay',0]],
+ dust:[['i_dust',1],['i_dust_secondary',2]],
+ gear:[['i_gear',1],['i_gear_secondary',2],['i_gear_overlay',0]],
+ brick:[['i_brick',0]],pump:[['i_pump',0]],motor:[['i_motor',0]],arm:[['i_arm',0]],
+ cell:[['i_cell',0],['i_cell_fluid',1]],
+}
+const root='art/gtr/',from=process.argv[2]
+const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>l[0]!=='#')
+if(from){
+ for(const path of new Set(layers)){
+  mkdirSync(dirname(root+path),{recursive:true})
+  copyFileSync(from+'/assets/gtceu/textures/'+path+'.png',root+path+'.png')
+ }
+ copyFileSync(from+'/LICENSE',root+'LICENSE')
+}
+const cell=32,pad=8,names=Object.keys(tiles),cols=16,rows=Math.ceil(names.length/cols)
+const size=2**Math.ceil(Math.log2(Math.max(cols,rows)*cell)),data=new Uint8Array(size*size*4)
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
+names.forEach((name,n)=>{
+ const tile=new Float64Array(16*16*4)
+ for(let layer of tiles[name]){
+  if(typeof layer==='string'&&layer[0]==='#'){
+   const c=hex(layer)
+   for(let i=0;i<256;i++)tile.set([...c,255],i*4)
+   continue
+  }
+  const [path,tint]=Array.isArray(layer)?layer:[layer]
+  if(!existsSync(root+path+'.png'))throw Error('缺少贴图 '+path+'，先运行 node scripts/art.js <GregTechRefreshed 目录>')
+  const img=decode(readFileSync(root+path+'.png')),c=tint?hex(tint):[255,255,255]
+  if(img.w<16||img.h<16)throw Error(path+' 尺寸 '+img.w+'×'+img.h)
+  // 取左上角 16×16：动画条只用首帧。
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+   const s=(y*img.w+x)*4,d=(y*16+x)*4,a=img.data[s+3]/255,b=tile[d+3]/255,o=a+b*(1-a)
+   for(let k=0;k<3;k++)tile[d+k]=o?(img.data[s+k]*c[k]/255*a+tile[d+k]*b*(1-a))/o:0
+   tile[d+3]=o*255
+  }
+ }
+ const ox=n%cols*cell,oy=Math.floor(n/cols)*cell
+ // 向四周各外扩 8 像素，缩小采样和多级纹理不会串到邻格。
+ for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
+  const sx=Math.min(15,Math.max(0,x-pad)),sy=Math.min(15,Math.max(0,y-pad)),s=(sy*16+sx)*4,d=((oy+y)*size+ox+x)*4
+  for(let k=0;k<4;k++)data[d+k]=Math.round(tile[s+k])
+ }
+})
+mkdirSync('public/art',{recursive:true})
+writeFileSync('public/art/atlas.png',encode({w:size,h:size,data}))
+writeFileSync('src/render/atlas.json',JSON.stringify({size,cell,pad,cols,tiles:names,icons})+'\n')
+console.log(names.length+' 块贴图 → public/art/atlas.png '+size+'×'+size)

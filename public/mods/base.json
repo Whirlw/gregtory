@@ -7,55 +7,70 @@
     {
       "id": "base:ore",
       "name": "铜矿",
-      "unit": "item"
+      "unit": "item",
+      "icon": "raw_ore",
+      "tint": 14711356
     },
     {
       "id": "base:crushed",
       "name": "碎矿",
-      "unit": "item"
+      "unit": "item",
+      "icon": "crushed",
+      "tint": 14711356
     },
     {
       "id": "base:concentrate",
       "name": "精矿",
-      "unit": "item"
+      "unit": "item",
+      "icon": "purified",
+      "tint": 15769680
     },
     {
       "id": "base:plate",
       "name": "铜板",
-      "unit": "item"
+      "unit": "item",
+      "icon": "plate",
+      "tint": 14711356
     },
     {
       "id": "base:waste",
       "name": "尾砂",
-      "unit": "item"
+      "unit": "item",
+      "icon": "dust",
+      "tint": 10194812
     },
     {
       "id": "base:brick",
       "name": "建材",
-      "unit": "item"
+      "unit": "item",
+      "icon": "brick"
     },
     {
       "id": "base:pump_part",
       "name": "泵组件",
-      "unit": "item"
+      "unit": "item",
+      "icon": "pump"
     },
     {
       "id": "base:water",
       "name": "清水",
-      "unit": "ml"
+      "unit": "ml",
+      "icon": "cell",
+      "tint": 4161512
     },
     {
       "id": "base:return",
       "name": "回水",
-      "unit": "ml"
+      "unit": "ml",
+      "icon": "cell",
+      "tint": 6263940
     }
   ],
   "machines": [
     {
       "id": "base:miner",
       "name": "采矿机",
-      "type": "motor",
-      "tint": 16755776,
+      "type": "miner",
       "slots": {
         "base:ore": 8
       },
@@ -71,8 +86,7 @@
     {
       "id": "base:crusher",
       "name": "粉碎机",
-      "type": "fan",
-      "tint": 14907459,
+      "type": "crusher",
       "slots": {
         "base:ore": 8,
         "base:crushed": 16
@@ -95,8 +109,7 @@
     {
       "id": "base:washer",
       "name": "洗矿机",
-      "type": "wash",
-      "tint": 16755776,
+      "type": "washer",
       "slots": {
         "base:crushed": 16,
         "base:water": 12000,
@@ -141,7 +154,6 @@
       "id": "base:press",
       "name": "压板机",
       "type": "press",
-      "tint": 14907459,
       "slots": {
         "base:concentrate": 16,
         "base:plate": 16
@@ -165,7 +177,6 @@
       "id": "base:plates",
       "name": "铜板仓",
       "type": "crate",
-      "tint": 14056263,
       "slots": {
         "base:plate": 100000
       },
@@ -187,8 +198,7 @@
     {
       "id": "base:pump",
       "name": "补水泵",
-      "type": "fan",
-      "tint": 4955391,
+      "type": "pump",
       "slots": {
         "base:water": 2000
       },
@@ -205,7 +215,6 @@
       "id": "base:tank",
       "name": "清水箱",
       "type": "tank",
-      "tint": 4955391,
       "slots": {
         "base:water": 100000
       },
@@ -227,8 +236,7 @@
     {
       "id": "base:purifier",
       "name": "净水机",
-      "type": "tank",
-      "tint": 3659981,
+      "type": "purifier",
       "slots": {
         "base:return": 12000,
         "base:water": 12000
@@ -251,8 +259,7 @@
     {
       "id": "base:kiln",
       "name": "制砖机",
-      "type": "motor",
-      "tint": 16755776,
+      "type": "kiln",
       "slots": {
         "base:waste": 8,
         "base:brick": 8
@@ -276,7 +283,6 @@
       "id": "base:bricks",
       "name": "建材仓",
       "type": "crate",
-      "tint": 16755776,
       "slots": {
         "base:brick": 100000
       },
@@ -298,22 +304,19 @@
     {
       "id": "base:generator",
       "name": "发电机",
-      "type": "motor",
-      "tint": 11637503,
+      "type": "generator",
       "slots": {}
     },
     {
       "id": "base:transformer",
       "name": "配电站",
-      "type": "press",
-      "tint": 11637503,
+      "type": "transformer",
       "slots": {}
     },
     {
       "id": "base:ore_pipe",
       "name": "矿石管线",
       "type": "pipe",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:ore",
@@ -325,7 +328,6 @@
       "id": "base:concentrate_pipe",
       "name": "精矿管线",
       "type": "pipe",
-      "tint": 15904099,
       "slots": {},
       "pipe": {
         "resource": "base:concentrate",
@@ -337,7 +339,6 @@
       "id": "base:water_pipe",
       "name": "清水管线",
       "type": "pipe",
-      "tint": 5811711,
       "slots": {},
       "pipe": {
         "resource": "base:water",
@@ -349,7 +350,6 @@
       "id": "base:waste_pipe",
       "name": "尾砂管线",
       "type": "pipe",
-      "tint": 14859875,
       "slots": {},
       "pipe": {
         "resource": "base:waste",
@@ -361,14 +361,12 @@
       "id": "base:power_pipe",
       "name": "电力管线",
       "type": "pipe",
-      "tint": 11637503,
       "slots": {}
     },
     {
       "id": "base:return_lift",
       "name": "回水立管",
       "type": "lift",
-      "tint": 3659981,
       "slots": {},
       "pipe": {
         "resource": "base:return",
@@ -380,7 +378,6 @@
       "id": "base:return_pipe",
       "name": "回水管线",
       "type": "pipe",
-      "tint": 3659981,
       "slots": {},
       "pipe": {
         "resource": "base:return",
@@ -392,28 +389,24 @@
       "id": "base:power_lift",
       "name": "供电立管",
       "type": "lift",
-      "tint": 11637503,
       "slots": {}
     },
     {
       "id": "base:station",
       "name": "变电站",
-      "type": "press",
-      "tint": 11637503,
+      "type": "station",
       "slots": {}
     },
     {
       "id": "base:battery",
       "name": "储能站",
-      "type": "motor",
-      "tint": 11637503,
+      "type": "battery",
       "slots": {}
     },
     {
       "id": "base:assembler",
       "name": "组装机",
-      "type": "press",
-      "tint": 5380542,
+      "type": "assembler",
       "slots": {
         "base:plate": 30,
         "base:brick": 10,
@@ -444,7 +437,6 @@
       "id": "base:ore_lift",
       "name": "铜矿立管",
       "type": "lift",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:ore",
@@ -456,7 +448,6 @@
       "id": "base:crushed_pipe",
       "name": "碎矿管线",
       "type": "pipe",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:crushed",
@@ -468,7 +459,6 @@
       "id": "base:crushed_lift",
       "name": "碎矿立管",
       "type": "lift",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:crushed",
@@ -480,7 +470,6 @@
       "id": "base:concentrate_lift",
       "name": "精矿立管",
       "type": "lift",
-      "tint": 15904099,
       "slots": {},
       "pipe": {
         "resource": "base:concentrate",
@@ -492,7 +481,6 @@
       "id": "base:plate_pipe",
       "name": "铜板管线",
       "type": "pipe",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:plate",
@@ -504,7 +492,6 @@
       "id": "base:plate_lift",
       "name": "铜板立管",
       "type": "lift",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:plate",
@@ -516,7 +503,6 @@
       "id": "base:waste_lift",
       "name": "尾砂立管",
       "type": "lift",
-      "tint": 14859875,
       "slots": {},
       "pipe": {
         "resource": "base:waste",
@@ -528,7 +514,6 @@
       "id": "base:brick_pipe",
       "name": "建材管线",
       "type": "pipe",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:brick",
@@ -540,7 +525,6 @@
       "id": "base:brick_lift",
       "name": "建材立管",
       "type": "lift",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:brick",
@@ -552,7 +536,6 @@
       "id": "base:pump_part_pipe",
       "name": "泵组件管线",
       "type": "pipe",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:pump_part",
@@ -564,7 +547,6 @@
       "id": "base:pump_part_lift",
       "name": "泵组件立管",
       "type": "lift",
-      "tint": 14125910,
       "slots": {},
       "pipe": {
         "resource": "base:pump_part",
@@ -576,7 +558,6 @@
       "id": "base:water_lift",
       "name": "清水立管",
       "type": "lift",
-      "tint": 5811711,
       "slots": {},
       "pipe": {
         "resource": "base:water",
@@ -588,7 +569,6 @@
       "id": "base:return_fast",
       "name": "扩容回水管",
       "type": "pipe",
-      "tint": 4784077,
       "slots": {},
       "pipe": {
         "resource": "base:return",

@@ -9,7 +9,9 @@
     {
       "id": "demo:steam",
       "name": "蒸汽",
-      "unit": "ml"
+      "unit": "ml",
+      "icon": "cell",
+      "tint": 14674158
     }
   ],
   "machines": [
@@ -29,7 +31,8 @@
             0.94,
             0.16
           ],
-          "color": "#192938"
+          "color": "#ffffff",
+          "texture": "hull"
         },
         {
           "shape": "box",
@@ -43,7 +46,8 @@
             0.88,
             0.08
           ],
-          "color": "#9db4c4"
+          "color": "#ffffff",
+          "texture": "steel_top"
         },
         {
           "shape": "drum",
@@ -57,7 +61,8 @@
             0.72,
             0.56
           ],
-          "color": "#197784"
+          "color": "#ffffff",
+          "texture": "drum_side"
         },
         {
           "shape": "drum",
@@ -71,7 +76,8 @@
             0.8,
             0.09
           ],
-          "color": "#50e8cf"
+          "color": "#c9ced4",
+          "texture": "pipe_side"
         },
         {
           "shape": "drum",
@@ -85,7 +91,8 @@
             0.8,
             0.1
           ],
-          "color": "#50e8cf"
+          "color": "#c9ced4",
+          "texture": "pipe_side"
         },
         {
           "shape": "drum",
@@ -99,7 +106,8 @@
             0.56,
             0.08
           ],
-          "color": "#142832"
+          "color": "#ffffff",
+          "texture": "drum_top"
         },
         {
           "shape": "box",
@@ -113,7 +121,8 @@
             0.12,
             0.1
           ],
-          "color": "#ffad45"
+          "color": "#d9823f",
+          "texture": "metal"
         }
       ],
       "slots": {

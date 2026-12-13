@@ -1,11 +1,11 @@
 const $=id=>document.getElementById(id)
 const names=['东 +X','南 +Y','西 −X','北 −Y','上 +Z','下 −Z']
 const modes=['关闭','输入','输出','双向']
-function row(parent,title,value){
+function row(parent,title,value,icon){
  const div=document.createElement('div'),span=document.createElement('span')
- span.textContent=value;div.append(title,span);parent.append(div)
+ span.textContent=value;div.append(...icon?[icon]:[],title,span);parent.append(div)
 }
-export function inspector(reg,send){
+export function inspector(reg,send,art){
  let latest
  const name=r=>reg.resources[r].name
  const amount=(id,n)=>reg.resources[id].unit==='ml'?n/1000+' L':n+' 件'
@@ -18,7 +18,7 @@ export function inspector(reg,send){
  }
  $('ports').onclick=()=>{
   $('portList').replaceChildren()
-  latest.ports.forEach((p,i)=>row($('portList'),names[i],p?name(p.resource)+' · '+modes[p.mode]+' · '+amount(p.resource,p.rate)+'/秒':'关闭'))
+  latest.ports.forEach((p,i)=>row($('portList'),names[i],p?name(p.resource)+' · '+modes[p.mode]+' · '+amount(p.resource,p.rate)+'/秒':'关闭',p&&art.icon(p.resource)))
   $('resource').replaceChildren(...Object.keys(latest.slots).map(r=>new Option(name(r),r)))
   face();$('config').showModal()
  }
@@ -42,7 +42,7 @@ export function inspector(reg,send){
   $('stop').textContent=s.stopped?'恢复生产':'本批后停机'
   $('inventory').replaceChildren()
   for(const [id,slot] of Object.entries(s.slots)){
-   row($('inventory'),name(id),amount(id,slot.stock)+' / '+amount(id,slot.cap)+(slot.reserved?' · 预留 '+amount(id,slot.reserved):''))
+   row($('inventory'),name(id),amount(id,slot.stock)+' / '+amount(id,slot.cap)+(slot.reserved?' · 预留 '+amount(id,slot.reserved):''),art.icon(id))
   }
   let status='库存'
   if(j){
@@ -52,7 +52,7 @@ export function inspector(reg,send){
    status+=' · '+j.batches+' 批'
   }else if(item.pipe){
    status=name(item.pipe.resource)+' · '+amount(item.pipe.resource,item.pipe.rate)+'/秒'
-   row($('inventory'),'上次调度',amount(item.pipe.resource,s.flow))
+   row($('inventory'),'上次调度',amount(item.pipe.resource,s.flow),art.icon(item.pipe.resource))
   }else if(!Object.keys(s.slots).length)status='展示设施 · 未接入电网'
   $('state').textContent=status
   const links=names.filter((_,i)=>s.mask&(1<<i))

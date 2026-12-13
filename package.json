@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node scripts/core.js && vite --port 5180",
     "build": "node scripts/core.js && vite build",
+    "art": "node scripts/art.js",
     "test": "node scripts/core.js test && npm run build && node scripts/parity.js && node scripts/check.js",
     "prototype:build": "node build.js",
     "prototype:test": "node check.js",

@@ -20,6 +20,7 @@
   - `node scripts/core.js clippy` / `node scripts/core.js fmt`
 - `node scripts/parity.js` 和 `node scripts/check.js` 可以单独跑，但分别读取现有的 `public/core.wasm` 和 `dist/`，先执行 `npm run build`。
 - `npm run m0` 运行无界面的原生 M0 示例并输出 JSON 报告。`npm run bench:m0`、`npm run bench:m1` 分别测量原生 Tick 和实时 WASM 的编辑与步进。`npm run bench` 比较 100、1000、10000 台设备下的单格更新耗时。
+- `npm run art`：把 `art/gtr` 的贴图合成 `public/art/atlas.png` 和 `src/render/atlas.json`（两者都进仓库）。改 `scripts/art.js` 的贴图清单后要重跑。
 - `prototype:*` 脚本构建、测试和测量旧的 M-1 三方案原型，即根目录的 `main.js`、`world.js`、`stress.js` 和 `prototype.html`，产物是 `M-1.html` 和 `M-1-benchmark.html`。这是遗留代码，不要把根目录的 `main.js` 和 `src/main.js` 混淆。
 
 ## 架构
@@ -37,18 +38,20 @@
 - `runtime/worker.js` 持有 WASM 实例。每 200 ms 把到期的 Tick（20 Tick/秒 × 倍速，最多补算 1 秒）合成一次 `step` 调用，并发回状态。
 - `runtime/client.js` 实现协议 v1。**同一时间只允许一个未完成请求**（忙时 `send` 返回 false），每个请求带序号和 `base` 版本。遇到 `stale` 或版本错位时用 `snapshot` 重新同步。`select` 和 `speed` 不受忙碌限制。
 - `lab.js` 读取 `pack.json`、`mods/*.json` 和 `workshop.json`，在一次性 Worker 里跑 M0 实验，返回启动实时视图所需的注册表。
-- `render/`：`view.js` 负责镜头和拾取，`chunks.js` 按 16×16×1 区块合批并在变更时刷新相邻管段和立管，`models.js` 是单格几何。`route.js` 是多段铺管规划器，整条路径作为一批编辑提交。`device.js` 是设备检查和六面端口编辑。
+- `render/`：`view.js` 负责镜头、拾取、当前层的半透明网格板和建造虚影，`chunks.js` 按 16×16×1 区块合批并在变更时刷新相邻管段和立管，`models.js` 是单格几何，`art.js` 加载图集并生成界面用的物品图标，`thumb.js` 渲染物品栏缩略图。所有模型共用一个带图集的材质，模型坐标以 1/16 格为单位，贴图按格内位置投影。
+- `pixel.js` 决定界面像素的大小并把页面裁到整数个界面像素，`view.js` 按它设置画布分辨率。`hotbar.js` 是底部物品栏（页签、格子、悬停说明），`input.js` 把指针事件分成点击、悬停、平移和拖拽铺管。`route.js` 是拖拽铺管规划器：起点到指针走一次折线，可加折点和换层，整条路径作为一批编辑提交。`device.js` 是设备检查和六面端口编辑。
 - `content/validate.js` 校验自定义机器的 `parts` 模型，单元测试在 `scripts/check.js` 里。
 
 ### 数据（`public/`）
 
-`pack.json` 列出启用的数据包。`mods/<id>.json` 是纯数据包：`base` 是默认内容，`demo` 是编写模板。`workshop.json` 是场景，包含网格尺寸、nodes、links、fixtures 和 cases。定义使用 `包名:本地名`（小写英文、数字、`-`、`_`），只能引用本包或直接依赖中的定义。数据包和单格模型的编写规则见 README.md。
+`pack.json` 列出启用的数据包。`mods/<id>.json` 是纯数据包：`base` 是默认内容，`demo` 是编写模板。`workshop.json` 是场景，包含网格尺寸、nodes、links、fixtures 和 cases。`art/atlas.png` 是贴图图集，`fonts/` 是像素字体。定义使用 `包名:本地名`（小写英文、数字、`-`、`_`），只能引用本包或直接依赖中的定义。数据包和单格模型的编写规则见 README.md。
 
 ## 测试依赖的不变量
 
 - **原生与 WASM 一致**：`scripts/parity.js` 断言 WASM `experiment` 的输出与原生 `m0` 示例完全相等，数据包倒序加载时也一样。模拟必须保持确定性，输出不能依赖浮点误差或哈希顺序。
 - `public/` 中的默认数值是回归基准。`crates/sim-core/tests/*`、`parity.js`（如 `press` 批次 = 75）和 `check.js`（如 `铜板 150 件`、`新建 10 格`）的断言都依赖它们。有意调整平衡时，在同一次改动中更新这些断言。
-- `scripts/check.js` 通过元素 id、中文按钮名和按镜头公式算出的画布坐标操作界面。改镜头、布局或 `index.html` / `src/` 中的文案，通常要同步修改它。
+- `scripts/check.js` 通过元素 id、中文按钮名（含物品栏格子的 aria-label，即机器名）和按镜头公式算出的画布坐标操作界面，铺管用鼠标拖拽加键盘、滚轮模拟。改镜头、布局或 `index.html` / `src/` 中的文案，通常要同步修改它。
+- 美术约定：机器靠造型区分，不用颜色区分种类；`tint` 只留给机器阶位。贴图现阶段只取 GregTechRefreshed（MIT），源文件和许可证在 `art/gtr`。画布关闭抗锯齿、低分辨率渲染后最近邻放大；界面按同一倍率放大，一个界面像素等于整数个物理像素（`src/pixel.js`）。样式以界面像素为单位，取 4px 的整数倍，行高取偶数，元素靠边排、不居中，只用 `public/fonts` 里的像素字体，不加 CSS 圆角、模糊和渐变（圆角用台阶状的 `clip-path`）。界面配色是深蓝底加青、琥珀、绿的点缀，不用灰色斜面。
 - 本地存档键是 `factory.local.v1`。存档保存稳定内容 ID 和内容指纹，暂无迁移。
 
 ## 约定

@@ -40,6 +40,21 @@ pub struct Resource {
     pub id: String,
     name: String,
     unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tint: Option<u32>,
+}
+/// Atlas names are short lowercase identifiers; the client decides whether one exists.
+fn art(name: &Option<String>) -> bool {
+    name.as_ref().is_none_or(|s| {
+        (1..=32).contains(&s.len())
+            && s.bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    })
+}
+fn rgb(tint: Option<u32>) -> bool {
+    tint.is_none_or(|v| v <= 0xffffff)
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -65,10 +80,13 @@ struct Part {
     center: [f64; 3],
     size: [f64; 3],
     color: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    texture: Option<String>,
 }
 impl Part {
     fn valid(&self) -> bool {
         (self.shape == "box" || self.shape == "drum" && self.size[0] == self.size[1])
+            && art(&self.texture)
             && self.color.len() == 7
             && self.color.starts_with('#')
             && self.color[1..].bytes().all(|b| b.is_ascii_hexdigit())
@@ -173,7 +191,11 @@ impl Registry {
             };
             for r in p.resources {
                 check(&r.id)?;
-                if !matches!(r.unit.as_str(), "item" | "ml") || r.name.trim().is_empty() {
+                if !matches!(r.unit.as_str(), "item" | "ml")
+                    || r.name.trim().is_empty()
+                    || !art(&r.icon)
+                    || !rgb(r.tint)
+                {
                     return Err(format!("{} unit/name", r.id));
                 }
                 reg.resources.insert(r.id.clone(), r);
@@ -184,8 +206,23 @@ impl Registry {
                     (Some(t), None) => {
                         matches!(
                             t.as_str(),
-                            "motor" | "fan" | "wash" | "press" | "crate" | "tank" | "pipe" | "lift"
-                        ) && m.tint.is_some_and(|v| v <= 0xffffff)
+                            "miner"
+                                | "crusher"
+                                | "washer"
+                                | "press"
+                                | "kiln"
+                                | "assembler"
+                                | "crate"
+                                | "pump"
+                                | "tank"
+                                | "purifier"
+                                | "generator"
+                                | "transformer"
+                                | "station"
+                                | "battery"
+                                | "pipe"
+                                | "lift"
+                        ) && rgb(m.tint)
                     }
                     (None, Some(parts)) => {
                         (1..=32).contains(&parts.len()) && parts.iter().all(Part::valid)

@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import {performance} from 'node:perf_hooks'
 import {Scene} from 'three'
 import {Chunks} from '../src/render/chunks.js'
+import {createModels} from '../src/render/models.js'
 import pack from '../public/mods/base.json' with {type:'json'}
 const base={size:[64,64,3],catalog:[null,...pack.machines]}
+// 只测几何合批，不加载贴图：给模型一个占位的图集。
+const models=createModels({uv:()=>[0,0,1,1],layers:()=>[]},Object.fromEntries(pack.resources.map(r=>[r.id,r])))
 
 const {instance:{exports:core}}=await WebAssembly.instantiate(readFileSync('public/core.wasm'))
 function dispatch(command){
@@ -16,7 +19,7 @@ function dispatch(command){
  return result
 }
 for(const count of [100,1000,10000]){
- const chunks=new Chunks(new Scene(),base.size,base.catalog)
+ const chunks=new Chunks(new Scene(),base.size,base.catalog,models)
  const start=performance.now()
  const edits=Array.from({length:count},(_,i)=>[i,1+i%12])
  chunks.patch(dispatch({op:'init',size:base.size,kinds:base.catalog.length-1,edits}))
