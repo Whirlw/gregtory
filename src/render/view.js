@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
 import {texel} from '../pixel.js'
+import {LEVEL,BAYER} from './models.js'
 
 // stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
 // 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
@@ -137,24 +138,29 @@ void main(){
  // 邻像素属于另一个更靠前的物体时，这个像素涂黑，所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
  // 相连的管段编号不同但表面连续，只在深度跳变时才画线。选中的物体改用彩色描边，与相连管段之间也画。
  // 编号缓冲同时用来拾取：指针下的像素是哪一格就选哪一格。
- const ids=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
+ // 第二个颜色附件是发光缓冲：发光件写自己的颜色乘亮度，其余写黑，泛光拿它去模糊。和编号同一遍画出来，不多画一遍场景，遮挡也是对的。
+ const ids=new T.WebGLRenderTarget(1,1,{count:2,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
  const tag=pipe=>new T.ShaderMaterial({
-  side:T.DoubleSide,
-  uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch}},
-  vertexShader:`uniform vec2 size;uniform float pitch;attribute vec3 mat;varying vec2 vUv;varying float vKind;flat varying vec3 vId;
+  side:T.DoubleSide,vertexColors:true,
+  uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch},uTick:models.tick},
+  vertexShader:`uniform vec2 size;uniform float pitch;uniform float uTick;attribute vec3 mat;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;
+`+LEVEL+`
 void main(){
- vUv=uv;vKind=mat.x;
+ vUv=uv;
+ // 发光件：颜色乘当前亮度。暗下去的那一拍（慢闪的暗、火光的低档）泛光收得更多，亮暗才分得开。
+ vEmit=vec3(0.);
+ if(mat.x>5.5&&mat.x<6.5){float b=level(mat.y,uTick,fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453));vEmit=color*b*smoothstep(.4,1.,b);}
  vec3 o=instanceMatrix[3].xyz;
  float id=o.x+size.x*(o.z+size.y*floor(o.y/pitch+.5))+1.;
  vId=vec3(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.))/255.;
  #include <begin_vertex>
  #include <project_vertex>
 }`,
-  fragmentShader:`uniform sampler2D map;varying vec2 vUv;varying float vKind;flat varying vec3 vId;
+  fragmentShader:`uniform sampler2D map;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;layout(location=1) out highp vec4 gEmit;
 void main(){
- // 光晕壳不进编号缓冲：它不是实体，不该有描边、分界线和接触压暗，也不挡拾取。
- if(vKind>6.5||texture2D(map,vUv).a<.5)discard;
+ if(texture2D(map,vUv).a<.5)discard;
  gl_FragColor=vec4(vId,${pipe?'.5':'1.'});
+ gEmit=vec4(vEmit,1.);
 }`,
  })
  const tags=[tag(false),tag(true)]
@@ -245,12 +251,37 @@ void main(){
  gl_FragColor=vec4(.02,.03,.06,v*.5);
 }`,
  })
+ // 泛光：把发光缓冲横竖各做一遍高斯模糊（先横着画进 haze，再竖着直接加到画面上），发光件周围就有一圈同色的光。
+ // 画布本来就是低分辨率，模糊的结果按画布像素放大后自然是像素化的；亮度再取成几档，档与档之间按有序抖动过渡（和玻璃同一张拜耳矩阵），光晕的边是参差的点阵，不是平滑渐变也不是光滑的圆环。
+ // 模糊半径按世界长度定（sigma 是 0.1 格），最多取 8 个像素；镜头拉远到不足半个像素时不画。视野里没有发光件时两遍都跳过。
+ const haze=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:false})
+ const blur=(src,last)=>new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,transparent:last,blending:last?T.AdditiveBlending:T.NoBlending,
+  uniforms:{src:{value:src},sigma:{value:1}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D src;uniform float sigma;
+`+BAYER+`
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(src,0)-1;
+ vec3 c=vec3(0.);float n=0.;
+ for(int i=-8;i<=8;i++){
+  float g=exp(-float(i*i)/(2.*sigma*sigma));
+  c+=texelFetch(src,clamp(p+ivec2(${last?'0,i':'i,0'}),ivec2(0),top),0).rgb*g;n+=g;
+ }
+ c/=n;
+ ${last?`float v=max(c.r,max(c.g,c.b))*3.,q=min(floor(v*5.+bayer(gl_FragCoord.xy))/5.,1.);
+ if(q<=0.)discard;
+ gl_FragColor=vec4(c/max(v/3.,1e-4)*q*.75,1.);`:'gl_FragColor=vec4(c,1.);'}
+}`,
+ })
+ const smear=new T.Mesh(new T.PlaneGeometry(2,2),blur(ids.textures[1],false)),bloom=new T.Mesh(smear.geometry,blur(haze.texture,true))
+ smear.frustumCulled=bloom.frustumCulled=false;bloom.renderOrder=3
  // 边线最后画，叠红和提亮不盖住黑线。
  edges.transparent=true
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows),red=new T.Mesh(quad.geometry,reds),soot=new T.Mesh(quad.geometry,dims)
  quad.frustumCulled=shine.frustumCulled=red.frustumCulled=soot.frustumCulled=false
  soot.renderOrder=-1;red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
- const rim=new T.Scene().add(soot,red,shine,quad)
+ const rim=new T.Scene().add(soot,red,shine,quad,bloom)
  const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）；motion：是否播放流体和发光的动画（用 animate 改）。
@@ -322,8 +353,15 @@ void main(){
   sheet.material.uniforms.step.value=step
   // 管段之间的深度阈值：约 4 个画布像素宽的世界距离，换算到深度缓冲的 0–1。
   edges.uniforms.gap.value=4/unit/(camera.far-camera.near)
+  const sigma=unit*.1
+  bloom.visible=sigma>=.5&&list.some(m=>m.geometry.userData.glow)
+  meter?.begin(3)
+  if(bloom.visible){
+   smear.material.uniforms.sigma.value=bloom.material.uniforms.sigma.value=Math.min(sigma,3.2)
+   renderer.setRenderTarget(haze);renderer.render(smear,camera);renderer.setRenderTarget(null)
+  }
   renderer.autoClear=false
-  meter?.begin(3);renderer.render(rim,camera);meter?.end(3)
+  renderer.render(rim,camera);meter?.end(3)
   meter?.begin(4);renderer.render(front,camera);meter?.end(4)
   renderer.autoClear=true
   meter?.done(info.calls,info.triangles)
@@ -357,7 +395,7 @@ void main(){
   const rw=Math.max(1,Math.ceil(rect.width/px-.01)),rh=Math.max(1,Math.ceil(rect.height/px-.01))
   width=rw*px;height=rh*px
   canvas.style.width=width+'px';canvas.style.height=height+'px'
-  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);stale=true
+  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);haze.setSize(rw,rh);stale=true
   update()
  }
  // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。

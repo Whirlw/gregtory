@@ -15,7 +15,7 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
-// 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光（7 是发光件外面的光晕壳，由 lamp 自动加，不进材质表）；c 是底色。w、g 两个参数的意思按类别分：
+// 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光；c 是底色。w、g 两个参数的意思按类别分：
 // 金属、漆面、橡胶：w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
 // 光洁度是同一类里拉开差别用的：铸铁和不锈钢都是金属，只靠底色深浅分不开；粗的反射弱、颗粒重、没有拉丝，亮的反过来。
 // 玻璃：w 是留下的像素比例（其余按有序抖动挖掉，透出后面），g 不用。
@@ -32,7 +32,7 @@ export const M={
  lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
 }
 // 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
-const moving=(k,w)=>k===5||k>=6&&w>0
+const moving=(k,w)=>k===5||k===6&&w>0
 // 材质着色：接在通用材质后面，类别不为 0 的零件改用这里算出的颜色，贴图零件照旧。
 // 每个面先按受光定三档底亮度（阴影里一律落到暗档），再叠上面内的明暗落差、横纹和颗粒，合起来量化成几档；
 // 档与档的交界因此是参差的硬边，不是直线。高光在量化之后叠加，自己也分档。法线用零件自己的面法线，不用屏幕导数，免得整面正好卡在阈值上时出噪点。
@@ -43,6 +43,21 @@ const moving=(k,w)=>k===5||k>=6&&w>0
 // 只有测试场景给材质加 LAB 宏，它们才是 uniform；平时是字面量 1 和 0，编译时折掉，画面和没有这些量时逐位相同。
 // 不能平时也用值为 1 的 uniform：D3D 下乘一个 uniform 会挡住常数折叠、改变乘加的合并方式，实测几万个像素差最低一位。
 const knobs={uBend:{value:1},uRows:{value:1},uGrain:{value:1},uWorn:{value:1},uEnv:{value:1},uSpec:{value:1},uSteps:{value:0},uQuant:{value:1}}
+// 发光件的亮度：按闪法 w、时间 t 和每台机器自己的相位 ph 取。主画面和泛光用的发光缓冲（view.js 的编号那一遍）各算一次，必须同一个式子。
+const HASH='float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'
+export const LEVEL=HASH+`
+float level(float w,float t,float ph){
+ if(w>.75){float h=hash(vec2(t,floor(ph*997.)));return h<.34?.62:h<.67?.8:1.;}
+ if(w>.25)return mod(floor((t+floor(ph*20.))/10.),2.)<.5?1.:.38;
+ return 1.;
+}`
+// 4×4 拜耳矩阵，按画布像素取抖动阈值：玻璃的透明和泛光的分档过渡（view.js）共用。
+export const BAYER=`float bayer(vec2 p){
+ ivec2 i=ivec2(mod(p,4.));
+ int k=i.x+i.y*4;
+ float v=k==0?0.:k==1?8.:k==2?2.:k==3?10.:k==4?12.:k==5?4.:k==6?14.:k==7?6.:k==8?3.:k==9?11.:k==10?1.:k==11?9.:k==12?15.:k==13?7.:k==14?13.:5.;
+ return (v+.5)/16.;
+}`
 const SURFACE=`
 #ifdef LAB
 uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
@@ -57,7 +72,7 @@ uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
 #define uQuant 1.
 #endif
 uniform float uTick;
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+`+LEVEL+`
 // 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
  float sky=mix(.52,.78,smoothstep(-.4,.65,r.y));
@@ -129,26 +144,12 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
 // 下面三类（玻璃、流体、发光）单独成一个函数，不并进 surface：surface 的写法一动，D3D 编出来的指令就可能变，前三类的像素跟着差最低一位。
 // 半透明一律用有序抖动：4×4 拜耳矩阵按画布像素取阈值，比例 a 以下的像素留下，其余丢弃。深度、阴影、描边、编号缓冲都不用改。
 // 0.5 时正好是棋盘格。
-float bayer(vec2 p){
- ivec2 i=ivec2(mod(p,4.));
- int k=i.x+i.y*4;
- float v=k==0?0.:k==1?8.:k==2?2.:k==3?10.:k==4?12.:k==5?4.:k==6?14.:k==7?6.:k==8?3.:k==9?11.:k==10?1.:k==11?9.:k==12?15.:k==13?7.:k==14?13.:5.;
- return (v+.5)/16.;
-}
+`+BAYER+`
 // uTick 是整数的时间（每秒 10 跳，见 view.js 的 paint），流动和闪烁都按它一格一格跳，不做平滑过渡。vPhase 是每台机器自己的相位，一排同样的灯不一齐闪。
 vec3 extra(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  // 发光：不受光、不受影、不分档，只按闪法调亮度。
  if(m.x>5.5){
-  float b=1.;
-  if(m.y>.75){float h=hash(vec2(uTick,floor(vPhase*997.)));b=h<.34?.62:h<.67?.8:1.;}
-  else if(m.y>.25)b=mod(floor((uTick+floor(vPhase*20.))/10.),2.)<.5?1.:.38;
-  // 光晕（类别 7）：罩在灯外面的一层薄壳，颜色同灯，按离面心的远近抖动挖空，中心密、边上稀，是像素画里常见的抖动光晕，不做混合和模糊。
-  // 灯暗下去时光晕跟着收掉。只画朝镜头的面，背面再叠一层会把花纹填实。
-  if(m.x>6.5){
-   if(!gl_FrontFacing)discard;
-   float r=length((f.xy/max(f.zw,vec2(1e-3))-.5)*2.);
-   if(bayer(gl_FragCoord.xy)>=pow(clamp(1.-r,0.,1.),1.5)*smoothstep(.4,1.,b))discard;
-  }
+  float b=level(m.y,uTick,vPhase);
   return base*b;
  }
  if(dot(N,L)<.02)s=0.;
@@ -231,7 +232,7 @@ vPhase=0.;
  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
  depth.onBeforeCompile=sh=>{
   sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec3 mat;varying float vKind;\nvoid main() {\nvKind=mat.x;')
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying float vKind;\nvoid main() {\nif(vKind>3.5&&vKind<4.5||vKind>6.5)discard;')
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying float vKind;\nvoid main() {\nif(vKind>3.5&&vKind<4.5)discard;')
  }
  const stock=new Map()
  function builder(parts){
@@ -396,12 +397,7 @@ vPhase=0.;
    g.setAttribute('face',new T.Float32BufferAttribute(fc,4))
    finish(g,c,tint.k?{...o,mat:tint}:{...o,tint})
   }
-  // 灯：一个发光的小块，外面罩一层光晕壳。spread 是光晕在三个方向上各伸出多少，贴墙的灯在垂直墙面的方向上只伸一点，光晕才不会离开墙面飘在前面。
-  function lamp(a,b,m,spread=[2,2,2]){
-   solid(a,b,m,{bevel:0})
-   solid(a.map((v,i)=>v-spread[i]),b.map((v,i)=>v+spread[i]),{...m,k:7},{bevel:0})
-  }
-  return {box,drum,decal,plate,solid,lamp}
+  return {box,drum,decal,plate,solid}
  }
  // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
  // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。
@@ -417,7 +413,7 @@ vPhase=0.;
    if(fixed.length)geometry=mergeGeometries([geometry,...fixed])
    // 建模时记下有没有随时间变的材质，重画时只查这个标记，不扫顶点。
    const k=geometry.attributes.mat.array
-   for(let i=0;i<k.length&&!geometry.userData.moving;i+=3)geometry.userData.moving=moving(k[i],k[i+1])
+   for(let i=0;i<k.length;i+=3){if(moving(k[i],k[i+1]))geometry.userData.moving=true;if(k[i]===6)geometry.userData.glow=true}
    stock.set(key,{geometry,material})
   }
   return stock.get(key)
@@ -711,7 +707,7 @@ vPhase=0.;
    pipe([44,9],[19,29],3.6,M.blue,{axis:'y'})
    for(const y of [21,24,27])pipe([44,9],[y,y+1],4.1,M.iron,{axis:'y'})
    pipe([44,9],[16,19],1.4,M.bright,{axis:'y',n:8})
-   b.lamp([2,18,14],[4,20,15],M.lampBusy,[2.5,2.5,.3])
+   b.solid([2,18,14],[4,20,15],M.lampBusy,{bevel:0})
   }],
   // 补水泵 2×1×1：卧式电机带蜗壳。吸水管从蜗壳正面弯下去插进井口，出水管从蜗壳顶上拐进东头的出水箱。
   pump:['2,1,1',b=>{
@@ -744,8 +740,8 @@ vPhase=0.;
    basin(b,[1,18,15,31],2,8,6.5,M.grey,muddy)
    pipe([8,10.5],[16,19],1.4,M.steel,{axis:'x',n:6})
    // 集水箱朝南的墙上两盏灯：绿灯常亮，黄灯慢闪。
-   b.lamp([3,16,11],[5,16.6,13],M.lampOk,[2.5,.3,2.5])
-   b.lamp([9,16,11],[11,16.6,13],M.lampBusy,[2.5,.3,2.5])
+   b.solid([3,16,11],[5,16.6,13],M.lampOk,{bevel:0})
+   b.solid([9,16,11],[11,16.6,13],M.lampBusy,{bevel:0})
   }],
   // 组装机 3×2×2：一整块工作台，背后一面两层高的控制柜墙；台前立两根柱子托一条导轨，桥架一头搭在柜墙上、一头搭在导轨上，
   // 桥上吊着工具头，正对台面装配板上的半成品。三面进出料都开在台身上。
