@@ -165,12 +165,14 @@ void main(){
  bool fold=false;
  bool own=a.a>0.&&id(a)==sel;
  for(int k=0;k<4;k++){
-  ivec2 q=clamp(p+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0),ivec2(0),top);
+  ivec2 o=ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0),q=clamp(p+o,ivec2(0),top);
   vec4 b=texelFetch(ids,q,0);
   if(b.a==0.)continue;
   float db=texelFetch(depth,q,0).r;
   // 同一个物体内部：前面的零件挡住后面的零件、深度明显跳变的地方，在后面一侧画一条淡线，把零件分开。
-  if(b==a){if(a.a>.75&&da-db>gap)fold=true;continue;}
+  // 斜着看的面本身每个像素深度就差很多，不能直接比相邻两点：先减掉这个面自己的坡度（用背向那一侧的邻点估），剩下的才是断层。
+  // 否则整个斜面都被当成断层盖上一层暗色，镜头转过某个角度又整面消失。
+  if(b==a){if(a.a>.75&&da-db-max(0.,texelFetch(depth,clamp(p-o,ivec2(0),top),0).r-da)>gap)fold=true;continue;}
   // 背景旁一律画线；物体之间只画在后面的一侧；两段管道之间还要有明显的深度跳变。
   if(a.a==0.||db<da&&(a.a>.75||b.a>.75||da-db>gap))near=min(near,db);
   // 选中物体的外缘：与相连管段之间不论前后都画。
@@ -380,5 +382,10 @@ void main(){
  }
  return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
+  // 调试用：读出或还原镜头。依次是转角、俯角、缩放、镜头中心的格坐标；画面还取决于画布的宽高，一并读出但不能设。
+  pose(p){
+   if(p){[angle,tilt,zoom,cx,cy]=p;resize()}
+   return [angle,tilt,zoom,cx,cy,width,height]
+  },
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
 }

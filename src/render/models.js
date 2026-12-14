@@ -34,11 +34,13 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // 金属映出的环境，按世界方向取亮度：头顶的天往上渐暗，地平线最亮，地平线以下先是一条暗带再回到中灰。
 // 天和地上各有一些明暗块（像云、厂房、别的机器），平的面上才有东西可映，转镜头时这些块在面上滑过去。
 float env(vec3 r){
- float e=r.y>0.?mix(1.1,.68,smoothstep(0.,.7,r.y)):mix(.2,.6,smoothstep(0.,-.3,r.y)),a=atan(r.z,r.x);
+ float e=r.y>0.?mix(1.1,.68,smoothstep(0.,.7,r.y)):mix(.6,.2,smoothstep(-.3,0.,r.y)),a=atan(r.z,r.x);
  return e+(hash(floor(vec2(a*2.4+r.y*1.5,r.y*5.)))-.5)*.3;
 }
 vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
- float lit=dot(N,L)*s,h=dot(N,normalize(L+vec3(0.,0.,1.)));
+ // 背着太阳的面一律算在阴影里。阴影图在这种面上正好落在明暗交界，查出来时有时无，镜头稍微一动就翻，整面跟着跳。
+ if(dot(N,L)<.02)s=0.;
+ float lit=dot(N,L)*s;
  vec2 w=fwidth(f.xy);
  float q=max(w.x,w.y),cell=q<=1.?1.:q<=2.?2.:0.,e=1e3;
  bool tube=f.z>0.&&f.w<0.,metal=m.x<1.5,paint=m.x>1.5&&m.x<2.5,sun=lit>.16;
@@ -46,7 +48,7 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
  if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
  // 每类材质：三档底亮度、面内明暗的落差、横纹和颗粒的强弱、高光的宽窄和强弱、亮边的强弱、量化的档数。
  vec3 lv=paint?vec3(.5,.77,1.):vec3(.46,.6,.82);
- float fall=paint?.16:.1,rows=metal?.2:paint?.03:0.,grain=metal?.04:paint?.03:.12,wide=paint?.17:.3,shine=paint?.11:.04,steps=metal?7.:paint?10.:7.;
+ float fall=paint?.1:.1,rows=metal?.2:paint?.05:0.,grain=metal?.04:paint?.012:.12,steps=metal?7.:paint?12.:7.;
  float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,k=0.,row=0.,worn=0.;
  vec2 n=vec2(.5);
  if(cell>0.){
@@ -56,32 +58,36 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
   // 磨损沿着面的边，和颗粒落在同一套纹理格上。
   if(e<cell&&min(abs(f.z),abs(f.w))>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=1.;
  }
+ // 法线沿面内位置略微弯一点，金属和漆面共用：正交镜头下平面只有一个反射方向，不弯的话反射和高光整面同亮同暗。
+ vec3 nn=N,H=normalize(L+vec3(0.,0.,1.));
+ if(cell>0.&&m.x<2.5){
+  vec3 p1=dFdx(P),p2=dFdy(P);
+  vec2 u1=dFdx(f.xy),u2=dFdy(f.xy);
+  vec3 T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
+  float tl=length(T),bl=length(B);
+  if(tl>0.&&bl>0.)nn=normalize(N+T/tl*(n.x-.5)*(tube?0.:.6)+B/bl*((n.y-.5)*.6+row*rows));
+ }
+ vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
+ // 高光只出在朝着太阳的面上：半角高光本身不管面是否背光，镜头转到合适的角度，背光面也会整面亮起来。
+ float face=s*smoothstep(0.,.2,dot(N,L));
  if(metal){
   // 金属不用面内的假明暗：亮度来自真的反射。镜头是正交的，一个平面上视线和法线都不变，整面会同亮同暗，
   // 所以让法线沿面内位置略微弯一点（像一块微微鼓起的板），再按横纹抖一下，反射就会在面上扫过去，转镜头时是一条带子在移动，不是整面跳变。
   // 圆柱本身的法线就绕着轴变，不再沿轴弯：沿轴一弯，高光的边就成了斜线，量化后是一排三角形锯齿。
-  vec3 nn=N;
-  if(cell>0.){
-   vec3 p1=dFdx(P),p2=dFdy(P);
-   vec2 u1=dFdx(f.xy),u2=dFdy(f.xy);
-   vec3 T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
-   float tl=length(T),bl=length(B);
-   if(tl>0.&&bl>0.)nn=normalize(N+T/tl*(n.x-.5)*(tube?0.:.6)+B/bl*((n.y-.5)*.6+row*rows));
-  }
-  vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
   b=.2+.32*max(dot(nn,L),0.)*s+.66*env(R)*(s>.5?1.:.6)+k*grain+worn*(sun?.14:0.);
-  spec=pow(max(dot(nn,normalize(L+vec3(0.,0.,1.))),0.),18.)*s*1.7;
+  spec=pow(max(dot(nn,H),0.),18.)*face*1.7;
  }else{
+  // 漆面：底下是平整的漫反射，面内只有很缓的落差和极细的颗粒；上面一层清漆，淡淡映出环境，带一道宽而软的真高光。橡胶只有颗粒。
   float d=(n.x-.5)*.82+(n.y-.5)*.57;
-  if(s>.5&&paint&&h>.93)b+=.14;
-  if(cell>0.){
-   b+=-d*fall*(sun?1.:.4)+row*rows+k*grain-worn*.22;
-   if(!tube&&sun)spec=exp(-pow((d+.18)/wide,2.))*shine;
+  if(cell>0.)b+=-d*fall*(sun?1.:.4)+k*grain-worn*.22;
+  if(paint){
+   b+=(env(R)-.66)*.14*(s>.5?1.:.5);
+   spec=pow(max(dot(nn,H),0.),26.)*face*.95;
   }
  }
  b=floor(b*steps+.5)/steps;
  vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
- return c+floor(min(spec,1.)*3.+.5)/3.*(metal?.7*mix(base,vec3(1.),.85):.36*mix(base,vec3(1.),.55));
+ return c+floor(min(spec,1.)*3.+.5)/3.*(metal?.7*mix(base,vec3(1.),.85):.3*mix(base,vec3(1.),.7));
 }`
 export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})

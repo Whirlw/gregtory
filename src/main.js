@@ -17,7 +17,20 @@ const fail=e=>{$('message').textContent=e.message;throw e}
 const {size,registry,packs,scenario,reg}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
-const view=createView($('map'),size,registry,art,models,calls=>$('calls').textContent=calls+' 次绘制')
+// 网址带 ?debug 时在右下角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
+const query=new URLSearchParams(location.search),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
+if(debug){
+ debug.style.cssText='position:fixed;left:16px;top:152px;z-index:9;padding:8px;font:inherit;font-size:16px;line-height:20px;color:#9fe8ff;background:#0b0e17;border:2px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
+ debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
+}
+const view=createView($('map'),size,registry,art,models,calls=>{
+ $('calls').textContent=calls+' 次绘制'
+ if(!debug||!view)return
+ const [a,t,z,x,y,w,h]=view.pose()
+ debug.dataset.pose='pose='+[a,t,z,x,y].map(v=>+v.toFixed(5)).join()+' 画布='+w+'x'+h+' dpr='+devicePixelRatio
+ debug.textContent='转角 '+a.toFixed(4)+'  俯角 '+t.toFixed(4)+'\n缩放 '+(+z.toFixed(4))+'  中心 '+x.toFixed(2)+','+y.toFixed(2)+'\n画布 '+w+'×'+h+'  dpr '+devicePixelRatio
+})
+if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
 const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
