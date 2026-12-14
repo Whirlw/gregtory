@@ -210,6 +210,14 @@ fn shared_segment_caps_throughput() {
     assert_eq!(stock(67), 480);
     assert!(stock(1) < 1000 && stock(64) < 1000);
     assert_eq!(stock(1) + stock(64) + stock(67), 2000);
+    // Both pipe cells carry all the pipe allows, so they report the full level.
+    let list: Vec<u64> = serde_json::from_value(f.flows().unwrap()).unwrap();
+    assert_eq!(
+        list.chunks(2)
+            .map(|e| (e[0], e[1] >> 12 & 3))
+            .collect::<Vec<_>>(),
+        [(65, 2), (66, 2)]
+    );
 }
 #[test]
 fn flows_report_per_window() {

@@ -756,7 +756,7 @@ impl Live {
     }
     // Once per window: a flat list of cell and code for every pipe that moved
     // something in the last SPAN finished windows. The code packs the entry sides, the exit sides shifted by 6, a level
-    // from 1 to 3 (thirds of the pipe's capacity) shifted by 12, and bit 14 for fluids.
+    // (1 below capacity, 2 at capacity) shifted by 12, and bit 14 for fluids.
     pub fn flows(&mut self) -> Option<Value> {
         if !std::mem::take(&mut self.fresh) {
             return None;
@@ -780,7 +780,8 @@ impl Live {
                 continue;
             }
             let full = u.rate as u64 * WINDOW * SPAN as u64;
-            let level = 1 + (f.qty as u64 * 15 / full.max(1)).min(2);
+            // Level 2 is a pipe at capacity, give or take one transfer of rounding.
+            let level = 1 + (f.qty as u64 * 5 + u.rate as u64 >= full) as u64;
             let code =
                 f.ins as u64 | (f.outs as u64) << 6 | level << 12 | ((u.carrier == 2) as u64) << 14;
             list.extend([i as u64, code]);
