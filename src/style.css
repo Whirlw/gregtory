@@ -17,7 +17,7 @@ p{margin:0}
 [hidden],output:empty{display:none!important}
 
 /* 面板、按钮和格子共用的像素外形：1px 描边加台阶圆角，四个内角各补一个描边色的点，顶部一条亮线，底部两行暗线。 */
-button,aside,article,output,dialog,#tip,#levelTip,#tracked{--edge:var(--ink);--face:var(--bg1);--hi:var(--bg3);--lo:var(--face);border:1px solid var(--edge);border-radius:0;clip-path:var(--round);background-color:var(--face);background-origin:border-box;background-repeat:no-repeat;
+button,aside,article,output,dialog,#tip,#levelTip,#gesture,#tracked{--edge:var(--ink);--face:var(--bg1);--hi:var(--bg3);--lo:var(--face);border:1px solid var(--edge);border-radius:0;clip-path:var(--round);background-color:var(--face);background-origin:border-box;background-repeat:no-repeat;
  background-image:linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--hi),var(--hi)),linear-gradient(var(--lo),var(--lo));
  background-size:1px 1px,1px 1px,1px 1px,1px 1px,100% 1px,100% 2px;
  background-position:1px 1px,right 1px top 1px,1px calc(100% - 1px),right 1px bottom 1px,0 1px,0 calc(100% - 1px)}
@@ -75,6 +75,12 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 #levelTip kbd{margin:0;padding:0 4px;border:1px solid var(--dim);line-height:14px;color:var(--text)}
 #levelTip span{display:block;color:var(--dim)}
 #levelTip em{font-style:normal;color:var(--text)}
+/* 镜头手势图标：拖动镜头时贴在地图右下角，平移青、旋转缩放绿、俯角琥珀。 */
+#gesture{position:absolute;right:8px;bottom:8px;width:24px;height:24px;padding:3px;pointer-events:none}
+#gesture svg{display:block}
+#gesture[data-kind=pan]{color:var(--cyan)}
+#gesture[data-kind=turn]{color:var(--green)}
+#gesture[data-kind=lean]{color:var(--amber)}
 hr{width:100%;height:2px;margin:0;border:0;background:var(--bg2)}
 
 article{padding:7px}
@@ -148,6 +154,7 @@ details[open] summary{margin-bottom:4px}
 .narrow header{padding:4px 4px 3px}
 .narrow :is(header strong,#revision,#calls,#status small){display:none}
 .narrow #levels{top:4px;right:4px}
+.narrow #gesture{right:4px;bottom:4px}
 .narrow #left{inset:4px 56px 4px 4px}
 .narrow :is(output,#draft){margin-left:4px}
 .narrow #dock{padding:3px 4px 4px}

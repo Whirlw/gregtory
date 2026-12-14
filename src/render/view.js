@@ -144,7 +144,7 @@ void main(){
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）。
  const state={layer:n-1,selected:-1,above:false,grid:false}
- let width,height,angle,zoom,cx,cy,queued=false
+ let width,height,angle,tilt,zoom,cx,cy,queued=false
  function draw(){
   if(queued)return
   queued=true
@@ -201,7 +201,8 @@ void main(){
   const target=new T.Vector3(cx,(n-1)*pitch/2,cy)
   const dist=Math.max(w,h,n*pitch)*3
   camera.far=dist*2
-  camera.position.set(Math.sin(angle)*.613,.79,Math.cos(angle)*.613).multiplyScalar(dist).add(target)
+  const r=Math.cos(tilt)
+  camera.position.set(Math.sin(angle)*r,Math.sin(tilt),Math.cos(angle)*r).multiplyScalar(dist).add(target)
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   state.moved?.()
   draw()
@@ -215,7 +216,9 @@ void main(){
   renderer.setSize(rw,rh,false);ids.setSize(rw,rh)
   update()
  }
- function home(){angle=.32;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize()}
+ // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。
+ const rest=Math.atan2(.79,.613)
+ function home(){angle=.32;tilt=rest;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize()}
  home()
  new ResizeObserver(resize).observe(canvas.parentElement)
  function project(x,y){
@@ -248,9 +251,10 @@ void main(){
   if(lit>=0)trail.set(lit,performance.now())
   trail.delete(i);lit=i;draw()
  }
- function move(x,y,dx=0,dy=0,factor=1){
+ // 平移、缩放并转过 turn 弧度，(x,y) 下的地面点跟着指针走：缩放和转向都以它为中心。
+ function move(x,y,dx=0,dy=0,factor=1,turn=0){
   const a=project(x-dx,y-dy)
-  zoom=T.MathUtils.clamp(zoom*factor,.2,6)
+  zoom=T.MathUtils.clamp(zoom*factor,.2,6);angle+=turn
   update()
   const b=project(x,y)
   cx=T.MathUtils.clamp(cx+a.x-b.x,0,w-1);cy=T.MathUtils.clamp(cy+a.z-b.z,0,h-1)
@@ -261,10 +265,11 @@ void main(){
   const [x,y,z]=chunks.point(i),v=new T.Vector3(x,z*pitch+.5,y).project(camera),rect=canvas.getBoundingClientRect()
   return [rect.left+(v.x+1)*width/2,rect.top+(1-v.y)*height/2]
  }
- // 水平方向 d（东、南、西、北）在屏幕上的朝向，y 向下为正。
+ // 水平方向 d（东、南、西、北）在屏幕上的朝向，y 向下为正，长度为 1。
+ const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
  function heading(d){
-  const c=Math.cos(angle+1e-6),s=Math.sin(angle+1e-6)
-  return [[c,s],[-s,c],[-c,-s],[s,-c]][d]
+  const v=new T.Vector3(dirs[d][0],0,dirs[d][1]).transformDirection(camera.matrixWorldInverse),l=Math.hypot(v.x,v.y)
+  return [v.x/l,-v.y/l]
  }
  // 键盘平移：按屏幕方向移动若干格。
  function pan(dx,dy){
@@ -272,5 +277,7 @@ void main(){
   cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
   update()
  }
- return {state,chunks,preview,draw,pick,glow,home,move,pan,screen,heading,rotate(delta){angle+=delta;update()}}
+ return {state,chunks,preview,draw,pick,glow,home,move,pan,screen,heading,
+  rotate(delta){angle+=delta;update()},
+  lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
 }

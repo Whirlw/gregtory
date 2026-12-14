@@ -212,5 +212,12 @@ bind($('map'),view,{
  anchor:()=>plan.anchor(),
  wheel:step=>{if(!dialing)layer(state.layer+step)},
  menu:()=>pick('modify',0),
+ // 正在做的镜头手势：pan、turn、lean，或 null 表示没有。
+ camera(kind){
+  const g=$('gesture')
+  if(g.dataset.kind===(kind??''))return
+  g.dataset.kind=kind??'';g.hidden=!kind
+  if(kind)g.innerHTML=icons.camera[kind]
+ },
 })
 sync()

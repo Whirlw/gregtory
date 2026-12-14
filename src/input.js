@@ -1,17 +1,18 @@
-// 画布输入。on 提供 click、hover、begin（返回 true 表示当前工具接管拖拽）、drag、end、cancel、anchor、wheel、menu。
+// 画布输入。on 提供 click、hover、begin（返回 true 表示当前工具接管拖拽）、drag、end、cancel、anchor、wheel、menu，
+// 以及 camera：镜头手势变化时传 pan、turn、lean 或 null。
 export function bind(canvas,view,on){
  const points=new Map()
- let start,menu,drawing=false,scroll=0
- const distance=()=>{
-  const [a,b]=points.values()
-  return b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0
- }
+ let start,menu,drawing=false,scroll=0,pair
  const stop=()=>{if(drawing){drawing=false;on.cancel()}}
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   stop()
   points.set(e.pointerId,e)
+  clearTimeout(pair?.timer)
+  pair=points.size===2?{start:[...points.values()],time:performance.now()}:null
+  // 两指停够时间还没拖：先亮出俯角图标，提示现在拖是调俯角。
+  if(pair){const p=pair;p.timer=setTimeout(()=>{if(pair===p&&!p.mode)on.camera('lean')},300)}
   view.glow(e.clientX,e.clientY)
   start=points.size===1&&e.button===0?e:null
   menu=points.size===1&&e.button===2?e:null
@@ -29,23 +30,52 @@ export function bind(canvas,view,on){
   if(start&&points.size===1)drawing=on.begin(start.clientX,start.clientY,start.pointerType)
   start=menu=null
   if(drawing)return on.drag(x,y)
-  const before=distance()
-  points.set(e.pointerId,e)
-  if(before){
+  if(points.size>1){
    const [a,b]=points.values()
-   view.move((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,(x-p.clientX)/2,(y-p.clientY)/2,distance()/before)
-  }else if(e.buttons===2)view.rotate((x-p.clientX)*.012)
-  else view.move(x,y,x-p.clientX,y-p.clientY)
+   points.set(e.pointerId,e)
+   return twin(a,b,...points.values())
+  }
+  points.set(e.pointerId,e)
+  if(e.buttons===2){on.camera('turn');view.rotate((x-p.clientX)*.012)}
+  else{on.camera('pan');view.move(x,y,x-p.clientX,y-p.clientY)}
  }
  canvas.onpointerup=e=>{
   if(start&&start.pointerId===e.pointerId)click(e)
   else if(menu&&menu.pointerId===e.pointerId)on.menu()
   else if(drawing){drawing=false;on.end()}
-  start=menu=null;points.delete(e.pointerId)
+  start=menu=null;points.delete(e.pointerId);end()
   if(e.pointerType!=='mouse')view.glow()
  }
+ // 双指：两指按下后停 300 毫秒再拖是调俯角（上推放平、下拉俯视），这一下只调俯角；
+ // 按下就拖则平移、捏合缩放和拧转同时进行，都以两指中点为中心。任一指移动 8 像素时定下是哪种。
+ function twin(a0,b0,a,b){
+  if(!pair)return
+  const vx=b.clientX-a.clientX,vy=b.clientY-a.clientY,d=Math.hypot(vx,vy)
+  const mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2
+  const ay=a.clientY-a0.clientY,by=b.clientY-b0.clientY
+  // 从 a0、b0 两指位置到现在的平移、缩放和拧转，都以中点为中心。
+  const gesture=(a0,b0)=>{
+   const ux=b0.clientX-a0.clientX,uy=b0.clientY-a0.clientY,d0=Math.hypot(ux,uy)
+   let turn=Math.atan2(vy,vx)-Math.atan2(uy,ux)
+   turn-=Math.round(turn/(2*Math.PI))*2*Math.PI
+   view.move(mx,my,mx-(a0.clientX+b0.clientX)/2,my-(a0.clientY+b0.clientY)/2,d0?d/d0:1,turn)
+  }
+  if(!pair.mode){
+   const [s,t]=pair.start
+   if(Math.max(Math.hypot(a.clientX-s.clientX,a.clientY-s.clientY),Math.hypot(b.clientX-t.clientX,b.clientY-t.clientY))<8)return
+   pair.mode=performance.now()-pair.time>=300?'lean':'map'
+   on.camera(pair.mode==='lean'?'lean':'turn')
+   // 补上定方式前那几步。
+   if(pair.mode==='lean')return view.lean((a.clientY-s.clientY+b.clientY-t.clientY)/2*.006)
+   return gesture(s,t)
+  }
+  if(pair.mode==='lean')view.lean((ay+by)/2*.006)
+  else gesture(a0,b0)
+ }
+ // 手势结束：抬起任一指都重新开始，剩下的手指再拖时重新判定。
+ function end(){clearTimeout(pair?.timer);pair=null;on.camera(null)}
  function click(e){on.click(e.clientX,e.clientY,e.pointerType)}
- canvas.onpointercancel=e=>{points.delete(e.pointerId);start=menu=null;stop();view.glow()}
+ canvas.onpointercancel=e=>{points.delete(e.pointerId);end();start=menu=null;stop();view.glow()}
  canvas.onpointerleave=()=>{on.hover();view.glow()}
  canvas.onwheel=e=>{
   e.preventDefault()
