@@ -41,9 +41,9 @@ const DOWN: u8 = 32;
 fn live_chain() {
     let mut f = sim();
     run(&mut f, 2400);
-    let start = count(&f, 2083);
+    let start = count(&f, 2084);
     run(&mut f, 6000);
-    assert_eq!(count(&f, 2083) - start, 150);
+    assert_eq!(count(&f, 2084) - start, 150);
 }
 #[test]
 fn cut_rejoin_and_save() {
@@ -62,7 +62,7 @@ fn cut_rejoin_and_save() {
     assert!(f
         .edit(Command::Edit {
             base: 2,
-            edits: vec![(2086, 0, 0), (6176, 0, 0)]
+            edits: vec![(2087, 0, 0), (6176, 0, 0)]
         })
         .is_err());
     assert_eq!(f.status(Some(6176))["mask"], 33);
@@ -164,9 +164,9 @@ fn bypass_across_three_layers() {
     assert_eq!(patch["edits"].as_array().unwrap().len(), 12);
     edit(&mut f, 1, vec![(6114, 0, 0)]);
     run(&mut f, 2400);
-    let start = count(&f, 2083);
+    let start = count(&f, 2084);
     run(&mut f, 6000);
-    assert_eq!(count(&f, 2083) - start, 150);
+    assert_eq!(count(&f, 2084) - start, 150);
     f.edit(Command::Undo { base: 2 }).unwrap();
     f.edit(Command::Undo { base: 3 }).unwrap();
     assert_eq!(f.status(Some(6176))["links"], E | DOWN);

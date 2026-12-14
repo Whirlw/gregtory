@@ -212,7 +212,7 @@ try{
  // 舱室：压板机南面的舱位起初空着；拿着输出总线点那一面（泛绿光），装上后舱室面板里能看到。
  const south=p.locator('#portList div').filter({hasText:'南 +Y'})
  const panel=async text=>{
-  await p.mouse.click(...await tile(3,0,1,.4))
+  await p.mouse.click(...await tile(4,0,1,.4))
   await p.locator('#title').filter({hasText:'压板机'}).waitFor()
   await p.click('#ports')
   await south.filter({hasText:text}).waitFor()
@@ -222,7 +222,7 @@ try{
  await panel('空舱位')
  await build('输出总线')
  assert.ok(await p.locator('#spin').isHidden())
- await p.mouse.click(...await tile(3,1.52,1,.5))
+ await p.mouse.click(...await tile(4,1.52,1,.5))
  await p.locator('#revision').filter({hasText:'更新 1 块'}).waitFor()
  await p.keyboard.press('Escape')
  await panel('输出总线')

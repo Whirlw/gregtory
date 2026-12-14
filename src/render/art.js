@@ -10,7 +10,9 @@ export async function loadArt(resources){
  await image.decode()
  const texture=new T.Texture(image)
  texture.colorSpace=T.SRGBColorSpace
- texture.magFilter=T.NearestFilter
+ // 放大缩小都取最近的贴图像素，不建多级纹理：任何缩放下都是硬边缘。
+ texture.magFilter=texture.minFilter=T.NearestFilter
+ texture.generateMipmaps=false
  texture.needsUpdate=true
  function origin(name){
   const i=index.get(name)

@@ -7,12 +7,12 @@
   ],
   "fixtures": [
     [
-      2267,
+      2264,
       "base:generator",
       0
     ],
     [
-      2270,
+      2268,
       "base:transformer",
       0
     ],
@@ -32,12 +32,12 @@
       5
     ],
     [
-      2082,
+      2083,
       "base:item_pipe",
       5
     ],
     [
-      2085,
+      2086,
       "base:item_pipe",
       5
     ],
@@ -87,12 +87,12 @@
       10
     ],
     [
-      2274,
+      2275,
       "base:item_pipe",
       5
     ],
     [
-      2275,
+      2276,
       "base:item_pipe",
       5
     ],
@@ -137,12 +137,12 @@
       12
     ],
     [
-      6043,
+      2333,
       "base:station",
       0
     ],
     [
-      10148,
+      10147,
       "base:battery",
       0
     ]
@@ -150,7 +150,7 @@
   "nodes": [
     {
       "key": "miner",
-      "cell": 2073,
+      "cell": 2008,
       "machine": "base:miner",
       "recipe": "base:run_miner",
       "initial": {}
@@ -171,14 +171,14 @@
     },
     {
       "key": "press",
-      "cell": 2083,
+      "cell": 2084,
       "machine": "base:press",
       "recipe": "base:run_press",
       "initial": {}
     },
     {
       "key": "plates",
-      "cell": 2086,
+      "cell": 2087,
       "machine": "base:plates",
       "initial": {}
     },
@@ -213,7 +213,7 @@
     },
     {
       "key": "bricks",
-      "cell": 2276,
+      "cell": 2277,
       "machine": "base:bricks",
       "initial": {}
     }

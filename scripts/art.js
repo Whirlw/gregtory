@@ -22,7 +22,10 @@ const tiles={
  insulation:[B+'cable/insulation_5'],cable_end:[B+'cable/insulation_2'],wire_side:[B+'material_sets/dull/wire_side'],wire_end:[B+'material_sets/dull/wire_end'],
  frame:[B+'material_sets/dull/frame_gt'],metal:[B+'material_sets/dull/block'],
  crate:[B+'storage/crates/metal_crate'],drum_side:[B+'storage/drums/drum/side'],drum_top:[B+'storage/drums/drum/top'],
- floor:[B+'stones/light_concrete/tiled'],
+ floor:[B+'stones/light_concrete/tiled'],panel:[C+'mechanic/machine_casing_turbine_steel'],deck:[C+'voltage/lv/top'],
+ // 贴花：只有图案，底下透明，贴在机身的墙上。
+ d_crusher:[M+'macerator/overlay_front'],d_washer:[M+'ore_washer/overlay_front'],d_assembler:[M+'assembler/overlay_front'],d_furnace:[M+'furnace/overlay_front'],
+ d_screen:[O+'overlay_screen'],d_vent:[O+'overlay_air_vent'],d_fan:[O+'overlay_blower'],d_energy_in:[O+'overlay_energy_in'],d_energy_out:[O+'overlay_energy_out'],d_energy_multi:[O+'overlay_energy_out_multi'],
  crusher_front:[side,M+'macerator/overlay_front'],crusher_top:[C+'voltage/lv/top',M+'macerator/overlay_top'],
  washer_front:[side,M+'ore_washer/overlay_front'],washer_side:[side,M+'ore_washer/overlay_side'],
  bender_front:[side,M+'bender/overlay_front'],press_front:[side,M+'forming_press/overlay_front'],press_top:[C+'voltage/lv/top',M+'forming_press/overlay_top'],
@@ -34,9 +37,9 @@ const tiles={
  energy_out:[side,O+'overlay_energy_out'],energy_in:[side,O+'overlay_energy_in'],energy_multi:[side,O+'overlay_energy_out_multi'],
  port_out:[side,O+'overlay_pipe_out'],port_in:[side,O+'overlay_pipe_in'],fluid_hatch:[side,O+'overlay_fluid_hatch'],item_hatch:[side,O+'overlay_item_hatch'],
  tank_face:[side,O+'overlay_qtank'],chest_face:[side,O+'overlay_qchest'],
- // 舱室的接口面：总线运物品，仓运流体，各分输入、输出。
- bus_in:[side,O+'overlay_item_hatch',O+'overlay_pipe_in'],bus_out:[side,O+'overlay_item_hatch',O+'overlay_pipe_out'],
- hatch_in:[side,O+'overlay_fluid_hatch',O+'overlay_pipe_in'],hatch_out:[side,O+'overlay_fluid_hatch',O+'overlay_pipe_out'],
+ // 舱室的接口面：只有叠加层，底下透明，贴在机身的墙上。总线运物品，仓运流体，各分输入（蓝环）、输出（橙环）。
+ bus_in:[O+'overlay_item_hatch',O+'overlay_pipe_in'],bus_out:[O+'overlay_item_hatch',O+'overlay_pipe_out'],
+ hatch_in:[O+'overlay_fluid_hatch',O+'overlay_pipe_in'],hatch_out:[O+'overlay_fluid_hatch',O+'overlay_pipe_out'],
  i_raw_ore:[D+'raw_ore'],i_raw_ore_secondary:[D+'raw_ore_secondary'],
  i_crushed:[D+'crushed'],i_crushed_overlay:[D+'crushed_overlay'],
  i_purified:[D+'crushed_purified'],i_purified_secondary:[D+'crushed_purified_secondary'],
@@ -60,18 +63,23 @@ const icons={
  cell:[['i_cell',0],['i_cell_fluid',1]],
 }
 const root='art/gtr/',from=process.argv[2]
+// 连接贴图：上游给一部分机壳配了 32×32 的 _ctm.png（全连通、左右留边、上下留边、内角各 16×16），
+// 只有一层的贴图若有它就一起进图集，名字是「贴图名#0…#2」。own 里的贴图上游没有，按同样的格式自己生成。
+// deck 是花纹钢板：边框取机壳顶面的，芯部压一层防滑纹。
+const own=['steel','steel_top','hull','deck']
+const linked=name=>tiles[name].length===1&&typeof tiles[name][0]==='string'&&tiles[name][0][0]!=='#'?tiles[name][0]+'_ctm':null
 const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>l[0]!=='#')
 if(from){
  for(const path of new Set(layers)){
   mkdirSync(dirname(root+path),{recursive:true})
   copyFileSync(from+'/assets/gtceu/textures/'+path+'.png',root+path+'.png')
+  if(existsSync(from+'/assets/gtceu/textures/'+path+'_ctm.png'))copyFileSync(from+'/assets/gtceu/textures/'+path+'_ctm.png',root+path+'_ctm.png')
  }
  copyFileSync(from+'/LICENSE',root+'LICENSE')
 }
-const cell=32,pad=8,names=Object.keys(tiles),cols=16,rows=Math.ceil(names.length/cols)
-const size=2**Math.ceil(Math.log2(Math.max(cols,rows)*cell)),data=new Uint8Array(size*size*4)
 const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
-names.forEach((name,n)=>{
+const made=[]
+for(const name of Object.keys(tiles)){
  const tile=new Float64Array(16*16*4)
  for(let layer of tiles[name]){
   if(typeof layer==='string'&&layer[0]==='#'){
@@ -90,6 +98,34 @@ names.forEach((name,n)=>{
    tile[d+3]=o*255
   }
  }
+ made.push([name,tile])
+ const path=linked(name)
+ if(path&&existsSync(root+path+'.png')){
+  const img=decode(readFileSync(root+path+'.png'))
+  if(img.w<32||img.h<32)throw Error(path+' 尺寸 '+img.w+'×'+img.h)
+  for(const [q,qx,qy] of [[0,0,0],[1,16,0],[2,0,16]]){
+   const t=new Float64Array(1024)
+   for(let y=0;y<16;y++)for(let x=0;x<16;x++)for(let k=0;k<4;k++)t[(y*16+x)*4+k]=img.data[((qy+y)*img.w+qx+x)*4+k]
+   made.push([name+'#'+q,t])
+  }
+ }else if(own.includes(name)){
+  // 自制连接贴图：芯部取原图中间的平均色，沿对角线压几道拉丝（只跟 x+y 有关，平铺无缝）；留边的两块把原图中线上的 3 像素边框拉成一条。
+  const at=(x,y)=>[0,1,2].map(k=>tile[(y*16+x)*4+k]),mean=[0,0,0]
+  for(let y=4;y<12;y++)for(let x=4;x<12;x++)at(x,y).forEach((v,k)=>mean[k]+=v/64)
+  const streak=[0,0,5,9,5,0,0,-4,-6,-4,0,0,3,5,3,0]
+  const core=name==='deck'?(x,y)=>mean.map(v=>v+((x+y)%4===0&&(x-y+16)%8<3?16:(x-y+16)%4===2&&(x+y)%8<3?-12:0)):(x,y)=>mean.map(v=>v+streak[(x+y)%16])
+  if(name==='deck')for(let y=3;y<13;y++)for(let x=3;x<13;x++)tile.set(core(x,y),(y*16+x)*4)
+  const k=3
+  for(const [q,pick] of [[0,core],[1,(x,y)=>x<k?at(x,8):x>=16-k?at(x,8):core(x,y)],[2,(x,y)=>y<k?at(8,y):y>=16-k?at(8,y):core(x,y)]]){
+   const t=new Float64Array(1024)
+   for(let y=0;y<16;y++)for(let x=0;x<16;x++)t.set([...pick(x,y),255],(y*16+x)*4)
+   made.push([name+'#'+q,t])
+  }
+ }
+}
+const cell=32,pad=8,names=made.map(m=>m[0]),cols=16,rows=Math.ceil(names.length/cols)
+const size=2**Math.ceil(Math.log2(Math.max(cols,rows)*cell)),data=new Uint8Array(size*size*4)
+made.forEach(([,tile],n)=>{
  const ox=n%cols*cell,oy=Math.floor(n/cols)*cell
  // 向四周各外扩 8 像素，缩小采样和多级纹理不会串到邻格。
  for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){
