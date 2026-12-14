@@ -11,11 +11,13 @@ if(existsSync('.tools/cargo/bin/cargo.exe')){
 }
 const cargo=(...args)=>execFileSync('cargo',args,{stdio:'inherit'})
 if(mode==='desktop'){
+ // desktop debug 出调试版：开着开发者工具、右键菜单和浏览器快捷键
+ const debug=process.argv[3]==='debug',out='release/分层工厂'+(debug?'-调试':'')+'.exe'
  // 单独的目标目录，免得两套工具链互相覆盖 target/release
- cargo('build','--locked','--release','-p','desktop','--target-dir','target/desktop')
+ cargo('build','--locked',...(debug?[]:['--release']),'-p','desktop','--target-dir','target/desktop')
  mkdirSync('release',{recursive:true})
- copyFileSync('target/desktop/release/desktop.exe','release/分层工厂.exe')
- console.log('已生成 release/分层工厂.exe')
+ copyFileSync('target/desktop/'+(debug?'debug':'release')+'/desktop.exe',out)
+ console.log('已生成 '+out)
 }
 else if(mode) cargo(...process.argv.slice(2))
 else{

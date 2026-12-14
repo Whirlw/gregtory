@@ -4,6 +4,8 @@
 
 ## 运行
 
+Windows 上双击根目录的「开始游戏.cmd」即可：首次自动安装依赖，启动开发服务后用默认浏览器打开游戏。不打包，改了 src 或 public 刷新页面就生效。服务已在运行时只打开浏览器。关掉弹出的命令行窗口即停止服务。等价命令是 npm run play。
+
 使用 Node 22.12+、Rust 1.90 和 wasm32-unknown-unknown 目标。已有项目本地 .tools 工具链时脚本自动选用，否则使用 PATH 上的 cargo。首次在其他环境安装时执行以下命令。
 
 ```sh
@@ -27,7 +29,10 @@ npm run desktop 先构建 dist，再生成 release/分层工厂.exe。双击即�
 
 - 桌面版的外壳是 crates/desktop，用 wry 和 tao 写成，必须用 MSVC 工具链编译：GNU 工具链自带的 dlltool 缺汇编器，编不了它依赖的 windows 包。需要 Visual Studio 的 MSVC 生成工具和 Windows SDK。项目本地 .tools 已带 1.90 MSVC 工具链，脚本只在构建桌面版时切到它，输出放在 target/desktop。
 - 页面地址固定为 http://game.localhost/ ，数据在 %LOCALAPPDATA%\分层工厂。本地存档和浏览器版互不相通。
-- 改了 public 或 src 后重跑 npm run desktop。调试构建 node scripts/core.js build -p desktop --target-dir target/desktop 会打开开发者工具、右键菜单和浏览器快捷键；工作区默认成员不含它，cargo test 和 clippy 不会编译它。
+- exe 在构建时嵌入 dist，改了 public 或 src 后要重跑 npm run desktop 才会更新。日常改玩法和界面用 npm run dev 在浏览器里测即可，两者跑的是同一份代码；只有窗口、全屏、图标和存档位置这类外壳行为需要在 exe 里测。
+- node scripts/core.js desktop debug 生成 release/分层工厂-调试.exe，开着开发者工具（F12 或右键「检查」）、右键菜单和浏览器快捷键。它只重编外壳，不重建 dist，需要时先 npm run build。调试版和正式版共用同一个数据目录和存档。
+- 不重编也能调试正式版：设环境变量 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 再启动 exe，在 Edge 打开 edge://inspect 连接，或用 Playwright 的 connectOverCDP 做自动化检查。
+- 工作区默认成员不含桌面外壳，cargo test 和 clippy 不会编译它。
 
 - npm test 运行原生测试、构建和 Chrome 集成测试。浏览器测试需要本机 Chrome。
 - npm run bench 比较 100、1000、10000 台设备下的单格更新。Node 同线程测试包括 WASM、JSON 和 CPU 侧实例重建，预热 20 次再采样 200 次，不含 Worker 通信、GPU 或生产调度。
