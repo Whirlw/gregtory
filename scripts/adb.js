@@ -1,5 +1,6 @@
 // 开发服务插件：每 3 秒查一次 adb 设备，给新连上的安卓设备做 adb reverse，手机上的 localhost:<端口> 就指向本机开发服务。
-// 设了环境变量 PHONE（无线调试地址，如 192.168.1.20:5555）时，设备不在列表里就自动 adb connect，断线、换网回来也能接上。
+// 设了环境变量 PHONE（无线调试地址，如 192.168.1.20:5555；手机在几个网络间换时用逗号、分号或空格隔开多个）时，
+// 哪个地址都没连上就按顺序逐个 adb connect，连上一个即停，断线、换网回来也能接上。
 // 没装 adb 时什么都不做。反向转发连的是本机 127.0.0.1，所以 vite.config.js 让开发服务只听 IPv4 回环。
 import {execFile} from 'node:child_process'
 const adb=process.env.ADB||'adb'
@@ -11,7 +12,7 @@ export default ()=>({name:'adb-reverse',apply:'serve',configureServer(server){
  const http=server.httpServer
  if(!http)return
  http.once('listening',()=>{
-  const port=http.address().port,addr=process.env.PHONE,log=m=>server.config.logger.info(m,{timestamp:true})
+  const port=http.address().port,addrs=(process.env.PHONE||'').split(/[\s,;]+/).filter(Boolean),log=m=>server.config.logger.info(m,{timestamp:true})
   let busy=false,timer
   const tick=async()=>{
    if(busy)return
@@ -19,9 +20,11 @@ export default ()=>({name:'adb-reverse',apply:'serve',configureServer(server){
    try{
     let state=await devices()
     if(state===null)return clearInterval(timer)
-    if(addr&&state&&state.get(addr)!=='device'){
-     if(state.has(addr))await run('disconnect',addr)
-     await run('connect',addr)
+    if(addrs.length&&state&&!addrs.some(a=>state.get(a)==='device')){
+     for(const a of addrs){
+      if(state.has(a))await run('disconnect',a)
+      if((await run('connect',a)||'').includes('connected to'))break
+     }
      state=await devices()
     }
     if(!state)return
