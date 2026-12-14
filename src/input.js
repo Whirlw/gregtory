@@ -13,15 +13,16 @@ export function bind(canvas,view,on){
   pair=points.size===2?{start:[...points.values()],time:performance.now()}:null
   // 两指停够时间还没拖：先亮出俯角图标，提示现在拖是调俯角。
   if(pair){const p=pair;p.timer=setTimeout(()=>{if(pair===p&&!p.mode)on.camera('lean')},300)}
-  view.glow(e.clientX,e.clientY)
+  // 第二指按下即进入镜头手势，不再提亮。
+  points.size>1?view.glow():view.glow(e.clientX,e.clientY)
   start=points.size===1&&e.button===0?e:null
   menu=points.size===1&&e.button===2?e:null
  }
  canvas.onpointermove=e=>{
   const p=points.get(e.pointerId)
   const {clientX:x,clientY:y}=e
-  // 指针或手指扫过的物体提亮。
-  view.glow(x,y)
+  // 指针或单指扫过的物体提亮；双指转镜头时画面整个在动，不提亮。
+  if(points.size<2)view.glow(x,y)
   if(!p)return on.hover(x,y)
   // 拖拽铺管时再按下右键：在当前位置加一个折点。
   if(drawing&&e.button===2&&e.buttons&2)return on.anchor()

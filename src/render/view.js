@@ -154,7 +154,7 @@ void main(){
  const hues={item:0xff9a2e,fluid:0x3fa9ff,machine:0x4fe36a}
  // 扫过的格子：当前指针下的格常亮，离开后 fade 毫秒内淡出。
  const fade=600,trail=new Map()
- let lit=-1
+ let lit=-1,aim=null
  function paint(){
   queued=false
   const {layer,selected}=state
@@ -164,6 +164,17 @@ void main(){
   const kind=registry[chunks.cells[selected]]
   edges.uniforms.sel.value=kind?selected+1:-1
   if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
+  const list=meshes()
+  for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
+  floor.visible=false
+  renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
+  for(const m of list)m.material=m.userData.material
+  // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
+  if(aim){
+   const i=aim.length?read(...aim):-1
+   aim=null
+   if(i!==lit){if(lit>=0)trail.set(lit,performance.now());trail.delete(i);lit=i}
+  }
   const now=performance.now(),{lit:li,amt}=glows.uniforms
   li.value.fill(-1);amt.value.fill(0)
   let k=0
@@ -173,11 +184,6 @@ void main(){
    if(a<=0||!chunks.cells[i]){trail.delete(i);continue}
    if(k<16){li.value[k]=i+1;amt.value[k++]=a}
   }
-  const list=meshes()
-  for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
-  floor.visible=false
-  renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
-  for(const m of list)m.material=m.userData.material
   floor.visible=true;renderer.setClearColor(0x0b0e17,1)
   renderer.setRenderTarget(null);renderer.render(scene,camera)
   const calls=renderer.info.render.calls
@@ -231,6 +237,9 @@ void main(){
  const texel1=new Uint8Array(4)
  function under(x,y){
   if(queued)paint()
+  return read(x,y)
+ }
+ function read(x,y){
   const rect=canvas.getBoundingClientRect(),px=Math.floor((x-rect.left)*ids.width/width),py=ids.height-1-Math.floor((y-rect.top)*ids.height/height)
   if(px<0||py<0||px>=ids.width||py>=ids.height)return -1
   renderer.readRenderTargetPixels(ids,px,py,1,1,texel1)
@@ -246,10 +255,8 @@ void main(){
  }
  // 指针扫过：不带坐标表示指针离开。
  function glow(x,y){
-  const i=x==null?-1:under(x,y)
-  if(i===lit)return
-  if(lit>=0)trail.set(lit,performance.now())
-  trail.delete(i);lit=i;draw()
+  // 不在这里同步重画再读像素：指针事件一帧能来好几次（双指时每指一次），每次都整帧重画会卡。
+  aim=x==null?[]:[x,y];draw()
  }
  // 平移、缩放并转过 turn 弧度，(x,y) 下的地面点跟着指针走：缩放和转向都以它为中心。
  function move(x,y,dx=0,dy=0,factor=1,turn=0){
