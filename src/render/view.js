@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
 import {texel} from '../pixel.js'
 import {LEVEL,BAYER} from './models.js'
+import {createTraffic} from './traffic.js'
 
 // stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
 // 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
@@ -286,6 +287,9 @@ void main(){
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）；motion：是否播放流体和发光的动画（用 animate 改）。
  const state={layer:n-1,selected:-1,above:false,grid:false,motion:false}
+ // 物流线路层：另一张叠在上面的画布，自己管圆点的定时重画，见 traffic.js。running 是模拟在不在走。
+ const traffic=createTraffic(canvas,chunks,camera,registry)
+ let running=true
  let width,height,angle,tilt,zoom,cx,cy,queued=false
  function draw(){
   if(queued)return
@@ -367,6 +371,7 @@ void main(){
   meter?.done(info.calls,info.triangles)
   stats(info.calls)
   schedule(list)
+  traffic.layout(z=>z<=layer||state.above,unit)
  }
  function update(){
   const scale=CELL*texel()*zoom
@@ -395,7 +400,7 @@ void main(){
   const rw=Math.max(1,Math.ceil(rect.width/px-.01)),rh=Math.max(1,Math.ceil(rect.height/px-.01))
   width=rw*px;height=rh*px
   canvas.style.width=width+'px';canvas.style.height=height+'px'
-  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);haze.setSize(rw,rh);stale=true
+  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);haze.setSize(rw,rh);traffic.size(rw,rh,width,height);stale=true
   update()
  }
  // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。
@@ -468,7 +473,13 @@ void main(){
  return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
   // 开关动画。关掉时撤掉挂着的定时器，再画一帧把时间归零。
-  animate(on){state.motion=!!on;if(!on){clearTimeout(timer);timer=0}draw()},
+  animate(on){state.motion=!!on;if(!on){clearTimeout(timer);timer=0}traffic.play(state.motion,running);draw()},
+  // 物流：flows 收核心下发的全表，calm 去掉编辑过的格，run 是模拟暂停或继续。
+  flows(list){traffic.set(list);draw()},
+  calm(cells){traffic.drop(cells)},
+  run(on){if(running!==!!on){running=!!on;traffic.play(state.motion,running)}},
+  // 开关物流线路层。
+  routes(on){traffic.show(!!on);draw()},
   // 材质测试场景（?lab）用：单独关掉投影、接触压暗、描边和分界线这三遍。开关投影会让材质重编，阴影图也要重画。
   passes({shadow,soot:s,edges:e}){light.castShadow=shadow;soot.visible=s;quad.visible=e;stale=true;draw()},
   // 调试用：读出或还原镜头。依次是转角、俯角、缩放、镜头中心的格坐标；画面还取决于画布的宽高，一并读出但不能设。

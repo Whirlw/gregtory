@@ -41,7 +41,7 @@
 
 ### 查询与配置
 
-- `{"op":"step","ticks":0,"index":21,"monitor":16}` 返回状态。任选占地格，`index` 回显选中格，`anchor` 指向整机，`rot` 为朝向。监控目标独立解析，`monitorAnchor` 是其锚点，`inventory` 仍为资源 ID 到数量的映射。`stop` 也接受任意占地格，返回 `{"stopped":true,"anchor":0}` 表示切换成功，实际停机状态看下一次状态响应。
+- `{"op":"step","ticks":0,"index":21,"monitor":16}` 返回状态。任选占地格，`index` 回显选中格，`anchor` 指向整机，`rot` 为朝向。监控目标独立解析，`monitorAnchor` 是其锚点，`inventory` 仍为资源 ID 到数量的映射。每过一个汇总窗口（20 Tick），状态里多一项 `flows`：最近 4 秒有物流的管道，`[格, 编码, …]` 的扁平数组，格式见[模拟核心](sim-core.md#物流状态)；其余的 `step` 响应不带这一项，客户端沿用上一份。`stop` 也接受任意占地格，返回 `{"stopped":true,"anchor":0}` 表示切换成功，实际停机状态看下一次状态响应。
 - `{"op":"port","index":1,"face":0,"config":{"resource":"demo:plate","mode":2,"rate":5}}` 指定转向后的世界格和面。`mode` 为 1 输入、2 输出、3 双向。`config:null` 清空端口，保留舱室。改配置会清零端口额度。
 - `{"op":"hatch","index":1,"face":0,"hatch":"demo:bus"}` 安装或更换舱室，`"hatch":null` 拆下。与 `port` 一样，成功返回带 `anchor` 和 `configured:true` 的局部更新，`edits:[]`，`base` 与 `version` 相同，撤销历史不变。
 - 状态的 `sockets` 按格和面排序。每项含 `cell`、`face`、`accepts`（ID 数组或 null，null 表示不限定 ID）、`hatch`（当前 ID 或 null）和 `builtin`（是否自带）。无舱位时为空数组。

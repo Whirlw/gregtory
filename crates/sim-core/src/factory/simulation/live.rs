@@ -29,6 +29,19 @@ fn rotate([w, h, _]: Size, [x, y, z]: Size, face: &str, r: i64) -> (Size, usize)
     let d = direction(face);
     (c, if d < 4 { (d + r as usize) % 4 } else { d })
 }
+// What moved through a pipe cell during one window: the total, the sides it entered and
+// left by. Presentation only; never saved or read by rules.
+#[derive(Clone, Copy, Default)]
+struct Flow {
+    qty: u32,
+    ins: u8,
+    outs: u8,
+}
+// Transfers per window: five transfers of four ticks is one second. Reports cover the
+// last SPAN finished windows, because machines hand over whole batches and a pipe that
+// is in use can sit idle for seconds between them. One more slot holds the open window.
+const WINDOW: u64 = 5;
+const SPAN: usize = 4;
 struct Mount {
     socket: usize,
     hatch: Option<String>,
@@ -46,6 +59,7 @@ struct Unit {
     rate: u32,
     credit: u64,
     flow: u32,
+    windows: [Flow; SPAN + 1],
     stopped: bool,
 }
 struct Path {
@@ -85,6 +99,7 @@ pub struct Live {
     removed: VecDeque<Vec<(usize, Box<Unit>)>>,
     tick: u64,
     visited: usize,
+    fresh: bool,
 }
 fn neighbor([w, h, n]: [u32; 3], i: usize, d: usize) -> Option<usize> {
     let (w, h, n) = (w as usize, h as usize, n as usize);
@@ -210,6 +225,7 @@ impl Live {
             removed: VecDeque::new(),
             tick: 0,
             visited: 0,
+            fresh: false,
         };
         for &Placement(i, k, ..) in &update.edits {
             sim.install(i as usize, k, None)
@@ -358,6 +374,7 @@ impl Live {
             mounts,
             credit: 0,
             flow: 0,
+            windows: Default::default(),
             stopped: false,
         }));
         for (j, d, pos, id) in builtins {
@@ -642,11 +659,17 @@ impl Live {
                 p.credit = (p.credit + p.rate as u64).min(p.rate as u64 * 5)
             }
         }
+        let roll = (self.tick / 4) % WINDOW == 0;
+        let slot = (self.tick / 4 / WINDOW) as usize % (SPAN + 1);
+        self.fresh |= roll;
         for &i in &self.pipes {
             let u = self.cells[i].as_mut().unwrap();
             let rate = u.rate as u64;
             u.credit = (u.credit + rate).min(rate * 5);
             u.flow = 0;
+            if roll {
+                u.windows[slot] = Flow::default();
+            }
         }
         let round = (self.tick / 4 - 1) as usize;
         let len = self.paths.len();
@@ -683,10 +706,26 @@ impl Live {
                     continue;
                 }
                 let cost = qty as u64 * 5;
+                // Segments run from the destination back to the source.
+                let size = self.world.size;
+                let mut ahead = path.to;
                 for p in routes.segments(path.tail) {
+                    let exit = (0..6)
+                        .find(|&e| neighbor(size, p, e) == Some(ahead))
+                        .unwrap();
+                    if ahead != path.to {
+                        self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[exit];
+                    }
                     let pipe = self.cells[p].as_mut().unwrap();
                     pipe.credit -= cost;
-                    pipe.flow += qty
+                    pipe.flow += qty;
+                    let w = &mut pipe.windows[slot];
+                    w.qty += qty;
+                    w.outs |= 1 << exit;
+                    ahead = p;
+                }
+                if ahead != path.to {
+                    self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[d];
                 }
                 let src = self.cells[self.world.owners[i] as usize].as_mut().unwrap();
                 src.faces.get_mut(&(i, d)).unwrap().credit -= cost;
@@ -714,6 +753,39 @@ impl Live {
                 }
             }
         }
+    }
+    // Once per window: a flat list of cell and code for every pipe that moved
+    // something in the last SPAN finished windows. The code packs the entry sides, the exit sides shifted by 6, a level
+    // from 1 to 3 (thirds of the pipe's capacity) shifted by 12, and bit 14 for fluids.
+    pub fn flows(&mut self) -> Option<Value> {
+        if !std::mem::take(&mut self.fresh) {
+            return None;
+        }
+        let mut list = vec![];
+        for &i in &self.pipes {
+            let u = self.cells[i].as_ref().unwrap();
+            let mut f = Flow::default();
+            let open = (self.tick / 4 / WINDOW) as usize % (SPAN + 1);
+            for (_, w) in u
+                .windows
+                .iter()
+                .enumerate()
+                .filter(|(k, w)| *k != open && w.qty != 0)
+            {
+                f.qty += w.qty;
+                f.ins |= w.ins;
+                f.outs |= w.outs;
+            }
+            if f.qty == 0 {
+                continue;
+            }
+            let full = u.rate as u64 * WINDOW * SPAN as u64;
+            let level = 1 + (f.qty as u64 * 15 / full.max(1)).min(2);
+            let code =
+                f.ins as u64 | (f.outs as u64) << 6 | level << 12 | ((u.carrier == 2) as u64) << 14;
+            list.extend([i as u64, code]);
+        }
+        Some(json!(list))
     }
     pub fn inventory(&self, i: usize) -> Value {
         if let Some(a) = self.anchor(i) {

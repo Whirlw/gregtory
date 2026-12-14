@@ -82,6 +82,9 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     sim.step()
                 }
                 let mut status = sim.status(index);
+                if let Some(flows) = sim.flows() {
+                    status["flows"] = flows
+                }
                 if let Some(i) = cmd["monitor"].as_u64() {
                     let i = usize::try_from(i).unwrap_or(usize::MAX);
                     status["monitorAnchor"] = json!(sim.anchor(i));

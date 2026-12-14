@@ -61,7 +61,7 @@ const view=createView($('map'),size,registry,art,models,calls=>{
 },probe)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
-// 本机设置，和存档分开存：目前只有动画开关（流体流动、指示灯闪烁）。没存过时默认开，系统要求减少动态效果时默认关。
+// 本机设置，和存档分开存：动画开关（流体流动、指示灯闪烁）和物流线路层的开关。动画没存过时默认开，系统要求减少动态效果时默认关。
 // 测试场景里按钮收起，由面板上自己的开关管（见 swatch.js）。
 const prefs='factory.settings.v1',settings=(()=>{try{return JSON.parse(localStorage.getItem(prefs))??{}}catch{return {}}})()
 function motion(on){
@@ -73,6 +73,17 @@ $('motion').onclick=()=>{
  settings.motion=$('motion').getAttribute('aria-pressed')!=='true'
  try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
  motion(settings.motion)
+}
+// 物流线路层（管道上的线、节点和排队的圆点）是按需打开的辅助视图，默认关。
+function routes(on){
+ $('flows').setAttribute('aria-pressed',on)
+ view.routes(on)
+}
+routes(!!settings.flows)
+$('flows').onclick=()=>{
+ settings.flows=$('flows').getAttribute('aria-pressed')!=='true'
+ try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
+ routes(settings.flows)
 }
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
 const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
@@ -114,12 +125,15 @@ const send=lab?()=>false:connect(data=>{
   plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
  }
  const count=chunks.patch(data)
+ view.calm(data.edits.map(e=>e[0]))
  $('revision').textContent='v'+data.version+' · 更新 '+count+' 块'
  $('revision').title='拓扑检查 '+data.visited+' 格'
  $('undo').disabled=!data.undo
  $('message').textContent=''
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
-},err=>notify(errors[err]??err),s=>{
+},err=>notify(errors[err]??err),(s,pace)=>{
+ if(s.flows)view.flows(s.flows)
+ view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
   const r=reg.resources[tracked[0]]

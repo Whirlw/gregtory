@@ -211,3 +211,25 @@ fn shared_segment_caps_throughput() {
     assert!(stock(1) < 1000 && stock(64) < 1000);
     assert_eq!(stock(1) + stock(64) + stock(67), 2000);
 }
+#[test]
+fn flows_report_per_window() {
+    let mut f = sim();
+    run(&mut f, 2400);
+    let list: Vec<u64> = serde_json::from_value(f.flows().unwrap()).unwrap();
+    assert!(f.flows().is_none());
+    assert!(!list.is_empty() && list.len() % 2 == 0);
+    for entry in list.chunks(2) {
+        let (code, mask) = (
+            entry[1],
+            f.status(Some(entry[0] as usize))["mask"].as_u64().unwrap(),
+        );
+        let (ins, outs, level) = (code & 63, code >> 6 & 63, code >> 12 & 3);
+        assert!(ins != 0 && outs != 0 && (ins | outs) & !mask == 0 && level != 0);
+    }
+    // A cut pipe stops every cell that fed through it once the report span has passed.
+    assert!(list.chunks(2).any(|e| e[0] == 6177));
+    edit(&mut f, 0, vec![(6176, 0, 0)]);
+    run(&mut f, 120);
+    let list: Vec<u64> = serde_json::from_value(f.flows().unwrap()).unwrap();
+    assert!(list.chunks(2).all(|e| e[0] != 6177));
+}
