@@ -22,7 +22,7 @@ const shapes=[
  // 罩子：本列材质的一只空心大盒罩着一块警示色的漆面小块。玻璃列看得见里面的小块、也看得出玻璃不投影；不透明的列把它整个挡住。
  ['罩子',(b,m)=>{b.solid([10,10,0],[22,22,10],M.warn);b.solid([6,6,0],[26,26,16],m)}],
 ]
-const X=18,Y=18,STEP=3,kinds=['','金属','漆面','橡胶','玻璃','流体','发光']
+const X=3,Y=18,STEP=3,kinds=['','金属','漆面','橡胶','玻璃','流体','发光','木','砖石']
 // 开关默认全开；倍数以 0.1 为单位存成整数（10 即 1 倍），分档数是加在各类别档数上的偏移。
 // 动画开关只管测试场景，和游戏顶栏的「动画」按钮（本机设置）互不影响；测试场景里那个按钮收起。
 const flags=[['shadow','投影'],['soot','接触压暗'],['edges','描边和分界线'],['tex','纹理'],['env','环境反射'],['spec','太阳高光'],['quant','分档'],['motion','动画']]
@@ -59,8 +59,8 @@ export function open(view,models,registry,query){
  if(crusher)put(models.tile(crusher),X+names.length*STEP+1,Y+4*STEP)
  view.chunks.layers[0].add(group)
  // 默认镜头：和游戏打开时同样的转角和俯角，缩到整片试样都在面板左边。
- // 十五列以后 0.5 倍放不下，缩到 0.36（1920 宽的桌面浏览器上整片连同粉碎机都在面板左边）。
- if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.36,X+names.length*STEP/2+9.5,Y+shapes.length*STEP/2-2])
+ // 十九列以后缩到 0.3（1920 宽的桌面浏览器上整片连同粉碎机都在面板左边）。
+ if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.3,X+names.length*STEP/2+9.5,Y+shapes.length*STEP/2-2])
  // 测试场景里没意义的界面收起来：产线实验、运行控制、存读档、模式按钮和物品栏。层级栏和转向、复位留着，只动镜头。
  for(const id of ['openLab','pause','speed','tracked','time','save','load','motion','modes'])$(id).hidden=true
  // 物品栏只是看不见，也不占地方：调试读数按它的位置算高度，所以不能 display:none。

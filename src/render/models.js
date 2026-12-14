@@ -15,12 +15,14 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
-// 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光；c 是底色。w、g 两个参数的意思按类别分：
+// 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光、7 木、8 砖石；c 是底色。w、g 两个参数的意思按类别分：
 // 金属、漆面、橡胶：w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
 // 光洁度是同一类里拉开差别用的：铸铁和不锈钢都是金属，只靠底色深浅分不开；粗的反射弱、颗粒重、没有拉丝，亮的反过来。
 // 玻璃：w 是留下的像素比例（其余按有序抖动挖掉，透出后面），g 不用。
 // 流体：w 是不透明度，1 不透明，小于 1 时同玻璃一样抖动挖掉；g 是流速，0 静止只有波纹，1 最快（每跳一下前进一单位）。
 // 发光：w 是闪法，0 常亮，0.5 左右慢闪（约 1 秒亮 1 秒暗，暗时不全黑），1 像火一样乱跳；g 不用。
+// 木：w 是新旧，越旧板与板的深浅差得越多；g 不用。
+// 砖石：w 是新旧，越旧砖与砖的深浅差得越多；g 选纹理，0 是砖缝，1 是混凝土那样的颗粒。
 // 类别决定受光分几档、有没有高光、表面带什么纹理，都在下面的着色器里；零件只说自己是哪种材质。
 const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
@@ -30,6 +32,8 @@ export const M={
  glass:mt(4,0x7fb4c6,.5,0),
  water:mt(5,0x2f78b8,1,.3),slurry:mt(5,0x6e6556,1,.12),
  lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
+ wood:mt(7,0x8e6842,.5,0),
+ brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),
 }
 // 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
 const moving=(k,w)=>k===5||k===6&&w>0
@@ -194,6 +198,61 @@ vec3 extra(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  if(e<max(.5,q))return mix(base,vec3(1.),.3)*(.8+.2*lit);
  if(hole>=m.y)discard;
  return base*(.5+.3*lit);
+}
+// 木和砖石也单独成一个函数，理由同上。两类都没有高光和反射，亮度只有受光三档加纹理，合起来量化。
+// seam：周期 p、宽 1 单位的缝，在以 x 为中心、宽 q 的一个画布像素里占多少。按面积算而不是按像素中心取，
+// 缝比一个像素窄时是一条均匀变淡的线，不会断成一截一截、镜头一动就闪。
+float seam(float x,float p,float q){
+ q=max(q,1e-3);
+ float a=(x-q*.5)/p,b=(x+q*.5)/p;
+ return clamp((floor(b)-floor(a)+min(fract(b)*p,1.)-min(fract(a)*p,1.))/q,0.,1.);
+}
+vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
+ if(dot(N,L)<.02)s=0.;
+ float lit=dot(N,L)*s;
+ vec2 u1=dFdx(f.xy),u2=dFdy(f.xy),w=sqrt(u1*u1+u2*u2);
+ float q=max(w.x,w.y),fade=1.-smoothstep(.55,1.,q),far=1.-smoothstep(2.,4.,q);
+ float b=lit>.62?.94:lit>.16?.72:.5,j=0.;
+ float k=(hash(floor(f.xy)+.5)-.5)*fade;
+ if(m.x<7.5){
+  // 木：木板顺着面的长边，宽 4 单位，板缝居中压在 4 的整数倍上（面宽是 4 的倍数时两边各露半条缝）。
+  // 每块板每隔 24 单位一个对接缝，各板错开；板与板深浅不同；木纹是沿长边的细横纹加一些短的深色条。
+  float y=f.y+.5,pl=floor(y/4.),x=f.x+hash(vec2(pl,3.))*24.;
+  b+=(hash(vec2(pl,floor(x/24.)))-.5)*mix(.06,.22,m.y)*far;
+  b+=(hash(vec2(2.,floor(f.y)))-.5)*.07*(1.-smoothstep(.65,1.,w.y))*uRows;
+  if(hash(vec2(floor(x/6.),floor(f.y)))>.8)b-=.07*fade*uRows;
+  b+=k*.03*uGrain;
+  j=max(seam(y,4.,w.y),seam(x,24.,w.x)*step(1.,mod(y,4.)));
+  b-=j*.3;
+ }else if(m.z<.5){
+  // 砖：f.xy 是模型坐标（沿墙走向、高度），不是面内位置，所以砖层在转角两边同高，叠起来的几段墙也接得上。
+  // 砖长 8、高 4，隔层错开半块；砖与砖深浅不同；灰缝宽 1，颜色压暗并褪一点色。
+  float row=floor(f.y/4.),x=f.x+mod(row,2.)*4.;
+  b+=(hash(vec2(floor(x/8.),row))-.5)*mix(.08,.3,m.y)*far+k*.05*uGrain;
+  // 砖缝是一道沟，不是画在面上的线：沟比砖面低，朝光那一侧的砖在沟里投下影子，光越是贴着墙面横着扫过这道缝，影子占得越满、缝越黑；
+  // 沟对面那块砖的边迎着光，亮一条；背光的砖边暗一条。光在面内的方向按切线算，所以横缝和竖缝深浅不同，转镜头不变、机器转向才变。
+  // 背光和影子里的面没有直射光，砖投不出影子：砖缝只按比例压暗一点（灰缝本身的深浅），没有亮边暗边。
+  // 受光面上影子的强度从明暗交界起由零渐强；压暗按砖面亮度的比例算，不是减一个定值，否则暗面上的缝反而比亮面上的显眼。
+  // 影子和亮边也按面积算，拉远时均匀变淡。整块砖再各自歪一点，砖面有深有浅。
+  vec3 p1=dFdx(P),p2=dFdy(P),T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
+  float tl=length(T),bl=length(B),hand=sign(u2.x*u1.y-u1.x*u2.y),on=s*smoothstep(.02,.4,dot(N,L))*uBend;
+  vec2 lt=tl>0.&&bl>0.?hand*vec2(dot(L,T)/tl,dot(L,B)/bl):vec2(0.);
+  vec2 sh=clamp(abs(lt)*1.3/max(dot(N,L),.2),0.,1.),jj=pow(vec2(seam(x,8.,w.x),seam(f.y,4.,w.y)),vec2(.55));
+  vec2 fore=vec2(seam(x+1.,8.,w.x),seam(f.y+1.,4.,w.y)),back=vec2(seam(x-1.,8.,w.x),seam(f.y-1.,4.,w.y));
+  j=max(jj.x,jj.y);
+  b-=b*max(jj.x*(.3+.3*sh.x*on),jj.y*(.3+.3*sh.y*on));
+  // fore 是缝前一单位（坐标小的那块砖的边），光从坐标大的一侧来时它迎光。
+  vec2 rim=mix(back,fore,step(0.,lt))*(1.-jj),dim=mix(fore,back,step(0.,lt))*(1.-jj);
+  b+=(max(rim.x*sh.x,rim.y*sh.y)*.2-max(dim.x*sh.x,dim.y*sh.y)*.1)*on;
+  vec2 d=(vec2(hash(vec2(floor(x/8.),row)+3.),hash(vec2(floor(x/8.),row)+5.))-.5)*.4*far*uBend;
+  if(tl>0.&&bl>0.)b+=clamp((dot(normalize(N+hand*(T/tl*d.x+B/bl*d.y)),L)-dot(N,L))*on*.8,-.1,.12);
+ }else{
+  // 混凝土：只有颗粒和 4 单位见方的深浅斑。
+  b+=k*.08*uGrain+(hash(floor(f.xy/4.)+7.)-.5)*.06*far;
+ }
+ if(uQuant>.5)b=floor(b*8.+.5)/8.;
+ vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
+ return mix(c,vec3(dot(c,vec3(.3,.5,.2))),j*.45);
 }`
 // 时间：每秒 10 跳的整数，平时也是 uniform（只有上面三类用到，前三类的像素不受影响）。view.js 每次重画前按墙钟设。
 const clock={uTick:{value:0}}
@@ -220,7 +279,8 @@ vPhase=0.;
    DirectionalLightShadow ds=directionalLightShadows[0];
    if(receiveShadow)lit=getShadow(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]);
    #endif
-   if(vMat.x>3.5)outgoingLight=extra(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
+   if(vMat.x>6.5)outgoingLight=rough(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
+   else if(vMat.x>3.5)outgoingLight=extra(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
    else outgoingLight=surface(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
   }
   #endif
@@ -323,10 +383,12 @@ vPhase=0.;
    // 材质零件：侧面的位置是（沿轴，绕圈的弧长），绕圈方向首尾相接，没有边；端面是平面位置，也不算边。
    if(mat){
     const f=new Float32Array(pos.count*4)
-    for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
+    // 砖石不用面内位置，用模型坐标：侧面是（绕圈，高度），一圈铺整数块砖（按大的那头的周长算，上下两段同半径时竖缝对得上）；端面是平面坐标。
+    const brick=mat.k===8,ring=Math.max(1,Math.round(2*Math.PI*Math.max(r,o.top??r)/8))*8
+    for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
     g.setAttribute('face',new T.BufferAttribute(f,4))
     // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
-    if(n<8){
+    if(n<8&&!brick){
      g.computeVertexNormals()
      // 料斗等棱台按每块斜板算反射。沿板宽投影，避免上下口宽度不同造成三角形接缝。
      const width=2*Math.max(r0,r1)*Math.sin(Math.PI/n)/U,normal=g.attributes.normal
@@ -387,7 +449,11 @@ vPhase=0.;
     const lu=e.length()/U,lv=g2.length()/U,n=e.cross(g2).normalize(),at=[[0,0],[lu,0],[lu,lv],[0,lv]]
     for(const i of [0,1,2,0,2,3]){
      pos.push(...q[i]);nor.push(n.x,n.y,n.z);uv.push(r[0]+r[2]/2,r[1]+r[3]/2)
-     fc.push(...(lu<lv?[at[i][1],at[i][0],lv,lu]:[...at[i],lu,lv]))
+     // 砖石用模型坐标（转动之前的）：侧面是（沿墙走向，高度），朝东西的面错开半块砖，转角处一边露整砖、一边露半砖；顶面是平面坐标。
+     if(tint.k===8){
+      const X=(q[i][0]+c.x+.5)/U,H=(q[i][1]+c.y)/U,Y=(q[i][2]+c.z+.5)/U,ax=Math.abs(n.x),az=Math.abs(n.z)
+      fc.push(...(Math.abs(n.y)>.9?[X,Y]:ax>az?[Y+4,H]:[X,H]),0,0)
+     }else fc.push(...(lu<lv?[at[i][1],at[i][0],lv,lu]:[...at[i],lu,lv]))
     }
    }
    const g=new T.BufferGeometry()
@@ -518,12 +584,15 @@ vPhase=0.;
    b.box([9.4,5.2,9.2],[13.4,6.8,10],'metal',{tint:LIGHT})
    b.box([2,10.5,5],[8,14.5,9.5],{side:'steel',s:'screen',t:'control'},{fit:'st'})
   },
-  // 仓库：托盘上的金属货箱，箱盖贴着所存物品。
+  // 仓库：木托盘上的木板箱，四角包铁，箱盖贴着所存物品。
   crate(b,item){
-   for(const y of [2,11.5])b.box([1,y,0],[15,y+2.5,1],'steel')
-   b.box([1,1,1],[15,15,2],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.box([2,2,2],[14,14,12],'crate',{fit:'ewsn'})
-   b.box([1.5,1.5,12],[14.5,14.5,13.5],{side:'hull',t:'steel_top'},{top:true})
+   // 材质版。托盘是三根垫木加一层面板；箱身四面横木板，四根角铁从箱底包到箱盖；箱盖比箱身大一圈，四周一道铁边。
+   for(const y of [1.5,7,12.5])b.solid([1,y,0],[15,y+2,1.2],M.wood,{bevel:0})
+   b.solid([1,1,1.2],[15,15,2],M.wood,{bevel:0})
+   b.solid([2,2,2],[14,14,12],M.wood,{bevel:0})
+   for(const x of [1.6,12.8])for(const y of [1.6,12.8])b.solid([x,y,2],[x+1.6,y+1.6,12],M.iron,{bevel:0})
+   b.solid([1.5,1.5,12],[14.5,14.5,13.5],M.wood,{bevel:.5})
+   b.solid([1.2,1.2,12.2],[14.8,14.8,12.9],M.iron,{bevel:0})
    const slots=Object.keys(item.slots??{})
    if(slots.length===1){
     b.decal([8,8],13.5,8,art.layers(slots[0]))
@@ -811,19 +880,32 @@ vPhase=0.;
   // 制砖机 3×3×2：钢底台上一座瓶形砖窑，圆窑身收成窑颈，正面是烧火的窑门；西北角是压坯机，尾砂从北墙进，压成的坯码进窑里；
   // 东北角是出砖台，台上码着烧好的砖。
   kiln:['3,3,2',b=>{
-   b.plate([0,0,0],[48,48,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.drum([24,26],[2,16],21,'bricks',{n:16,wrap:8,...round})
-   b.drum([24,26],[16,28],21,'bricks',{n:16,wrap:8,top:10,...round})
-   b.drum([24,26],[28,33],10,'bricks',{n:16,wrap:8,top:8.5,...round})
-   b.drum([24,26],[33,34.5],9.5,{side:'firebricks',t:'pipe_casing'},{n:16,wrap:8,...round})
-   b.plate([16,44,2],[32,48,18],'bricks',{edge:0})
-   sign(b,'s',[16,48,2],'d_furnace')
-   b.plate([0,0,2],[16,14,16],'panel')
-   b.drum([8,7],[16,22],3,'pipe_side',{n:8,tint:LIGHT,fit:true})
-   b.plate([4,3,22],[12,11,24],'steel')
-   b.plate([36,0,2],[48,16,12],{side:'steel',t:'grate'})
-   b.plate([38,3,12],[46,13,16],'bricks',{edge:0})
-   b.plate([0,18,2],[7,30,14],'bricks',{edge:0})
+   // 材质版。窑身、窑肩、窑颈三段都是砖，砖层按高度排，三段接得上；窑腰和窑颈各一道铁箍，窑口一圈耐火砖，里面是黑的。
+   // 正面的窑门是一座耐火砖门脸，铁门框里烧着火（发光，带泛光）。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:16,...o})
+   b.solid([0,0,0],[48,48,2],M.cast)
+   pipe([24,26],[2,16],21,M.brick)
+   pipe([24,26],[16,28],21,M.brick,{top:10})
+   pipe([24,26],[28,33],10,M.brick,{top:8.5})
+   pipe([24,26],[15.4,16.6],21.5,M.iron)
+   pipe([24,26],[27.4,28.6],10.6,M.iron)
+   pipe([24,26],[33,34.5],9.5,M.firebrick)
+   pipe([24,26],[34.5,34.7],7,M.pit)
+   b.solid([15,43,2],[33,48,18],M.firebrick,{bevel:0})
+   b.solid([18,48,2],[30,48.6,13],M.iron,{bevel:0})
+   b.solid([19.5,48.6,3.5],[28.5,48.8,11.5],M.fire,{bevel:0})
+   for(const h of [5.5,8.5])b.solid([19.5,48.8,h],[28.5,49.1,h+.8],M.iron,{bevel:0})
+   // 压坯机（西北角，尾砂从北墙进）：机箱上一根液压缸顶着压头。
+   b.solid([0,0,2],[16,14,16],M.grey)
+   b.solid([.7,.7,12.4],[15.3,14.3,13.6],M.warn,{bevel:0})
+   b.drum([8,7],[16,22],3,M.bright,{n:12})
+   b.solid([4,3,22],[12,11,24.5],M.iron,{bevel:.5})
+   // 出砖台（东北角）：台上码着烧好的砖。西边是坯料箱。
+   b.solid([36,0,2],[48,16,16],M.grey)
+   b.solid([38,3,16],[46,13,20],M.brick,{bevel:0})
+   b.solid([40,5,20],[46,11,24],M.brick,{bevel:0})
+   b.solid([0,16,2],[7,32,16],M.grey)
+   b.solid([2,18,15],[4,20,16.6],M.lampBusy,{bevel:0})
   }],
  }
  // 舱室：贴在舱位那面墙上的一张接口图，只有色环和中间的接口标记，没有底板，略微浮出格子边界，不会和机身共面闪烁。
