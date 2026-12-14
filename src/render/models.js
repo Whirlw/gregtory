@@ -15,17 +15,102 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
+// 材质表。k 是类别：1 金属、2 漆面、3 橡胶；c 是底色；w 是新旧，0 全新，1 很旧。
+// 类别决定受光分几档、有没有高光、表面带什么纹理，都在下面的着色器里；零件只说自己是哪种材质。
+const mt=(k,c,w=.3)=>({k,c,w})
+export const M={
+ cast:mt(1,0x41454c,.5),iron:mt(1,0x5a6068,.4),steel:mt(1,0x959da5),bright:mt(1,0xb6bdc4,.1),
+ grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),
+ rubber:mt(3,0x2b2e33),pit:mt(3,0x1f2226),
+}
+// 材质着色：接在通用材质后面，类别不为 0 的零件改用这里算出的颜色，贴图零件照旧。
+// 每个面先按受光定三档底亮度（阴影里一律落到暗档），再叠上面内的明暗落差、横纹和颗粒，合起来量化成几档；
+// 档与档的交界因此是参差的硬边，不是直线。高光在量化之后叠加，自己也分档。法线用零件自己的面法线，不用屏幕导数，免得整面正好卡在阈值上时出噪点。
+//高光按法线查：镜头是正交的，视线方向固定，半角向量也就固定。
+// face 是零件表面上的二维位置和这个面的长宽，单位是 1/16 格，所以纹理的粗细不随零件大小变；
+// 一个单位不足一个画布像素时纹理放粗一倍，再不够就不画。
+const SURFACE=`
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+// 金属映出的环境，按世界方向取亮度：头顶的天往上渐暗，地平线最亮，地平线以下先是一条暗带再回到中灰。
+// 天和地上各有一些明暗块（像云、厂房、别的机器），平的面上才有东西可映，转镜头时这些块在面上滑过去。
+float env(vec3 r){
+ float e=r.y>0.?mix(1.1,.68,smoothstep(0.,.7,r.y)):mix(.2,.6,smoothstep(0.,-.3,r.y)),a=atan(r.z,r.x);
+ return e+(hash(floor(vec2(a*2.4+r.y*1.5,r.y*5.)))-.5)*.3;
+}
+vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
+ float lit=dot(N,L)*s,h=dot(N,normalize(L+vec3(0.,0.,1.)));
+ vec2 w=fwidth(f.xy);
+ float q=max(w.x,w.y),cell=q<=1.?1.:q<=2.?2.:0.,e=1e3;
+ bool tube=f.z>0.&&f.w<0.,metal=m.x<1.5,paint=m.x>1.5&&m.x<2.5,sun=lit>.16;
+ if(f.z>0.)e=min(f.x,f.z-f.x);
+ if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
+ // 每类材质：三档底亮度、面内明暗的落差、横纹和颗粒的强弱、高光的宽窄和强弱、亮边的强弱、量化的档数。
+ vec3 lv=paint?vec3(.5,.77,1.):vec3(.46,.6,.82);
+ float fall=paint?.16:.1,rows=metal?.2:paint?.03:0.,grain=metal?.04:paint?.03:.12,wide=paint?.17:.3,shine=paint?.11:.04,steps=metal?7.:paint?10.:7.;
+ float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,k=0.,row=0.,worn=0.;
+ vec2 n=vec2(.5);
+ if(cell>0.){
+  vec2 g=(floor(f.xy/cell)+.5)*cell;
+  n=vec2(f.z>0.?g.x/f.z:.5+g.x*.04,f.w>0.?g.y/f.w:f.z>0.?.5:.5+g.y*.04);
+  k=hash(g)-.5;row=hash(vec2(1.,g.y))-.5;
+  // 磨损沿着面的边，和颗粒落在同一套纹理格上。
+  if(e<cell&&min(abs(f.z),abs(f.w))>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=1.;
+ }
+ if(metal){
+  // 金属不用面内的假明暗：亮度来自真的反射。镜头是正交的，一个平面上视线和法线都不变，整面会同亮同暗，
+  // 所以让法线沿面内位置略微弯一点（像一块微微鼓起的板），再按横纹抖一下，反射就会在面上扫过去，转镜头时是一条带子在移动，不是整面跳变。
+  // 圆柱本身的法线就绕着轴变，不再沿轴弯：沿轴一弯，高光的边就成了斜线，量化后是一排三角形锯齿。
+  vec3 nn=N;
+  if(cell>0.){
+   vec3 p1=dFdx(P),p2=dFdy(P);
+   vec2 u1=dFdx(f.xy),u2=dFdy(f.xy);
+   vec3 T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
+   float tl=length(T),bl=length(B);
+   if(tl>0.&&bl>0.)nn=normalize(N+T/tl*(n.x-.5)*(tube?0.:.6)+B/bl*((n.y-.5)*.6+row*rows));
+  }
+  vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
+  b=.2+.32*max(dot(nn,L),0.)*s+.66*env(R)*(s>.5?1.:.6)+k*grain+worn*(sun?.14:0.);
+  spec=pow(max(dot(nn,normalize(L+vec3(0.,0.,1.))),0.),18.)*s*1.7;
+ }else{
+  float d=(n.x-.5)*.82+(n.y-.5)*.57;
+  if(s>.5&&paint&&h>.93)b+=.14;
+  if(cell>0.){
+   b+=-d*fall*(sun?1.:.4)+row*rows+k*grain-worn*.22;
+   if(!tube&&sun)spec=exp(-pow((d+.18)/wide,2.))*shine;
+  }
+ }
+ b=floor(b*steps+.5)/steps;
+ vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
+ return c+floor(min(spec,1.)*3.+.5)/3.*(metal?.7*mix(base,vec3(1.),.85):.36*mix(base,vec3(1.),.55));
+}`
 export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})
  if(art.texture)material.map=art.texture
+ material.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec2 mat;attribute vec4 face;varying vec2 vMat;varying vec4 vFace;varying vec3 vFlat;\nvoid main() {\nvMat=mat;vFace=face;vFlat=normalMatrix*normal;')
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec2 vMat;varying vec4 vFace;varying vec3 vFlat;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
+  #if NUM_DIR_LIGHTS>0
+  if(vMat.x>.5){
+   float lit=1.;
+   #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+   DirectionalLightShadow ds=directionalLightShadows[0];
+   if(receiveShadow)lit=getShadow(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]);
+   #endif
+   outgoingLight=surface(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
+  }
+  #endif
+  #include <opaque_fragment>`)
+ }
  const stock=new Map()
  function builder(parts){
   function finish(g,c,o){
    if(o.rot)g.rotateX(o.rot[0]).rotateY(o.rot[1]).rotateZ(o.rot[2])
    g.translate(c.x,c.y,c.z)
-   const color=new T.Color(o.tint??0xffffff),a=new Float32Array(g.attributes.position.count*3)
-   for(let i=0;i<a.length;i+=3)color.toArray(a,i)
+   const m=o.mat,n=g.attributes.position.count,color=new T.Color(m?.c??o.tint??0xffffff),a=new Float32Array(n*3),k=new Float32Array(n*2)
+   for(let i=0;i<n;i++){color.toArray(a,i*3);if(m){k[i*2]=m.k;k[i*2+1]=m.w}}
    g.setAttribute('color',new T.BufferAttribute(a,3))
+   g.setAttribute('mat',new T.BufferAttribute(k,2))
+   if(!g.attributes.face)g.setAttribute('face',new T.BufferAttribute(new Float32Array(n*4),4))
    parts.push(g)
   }
   // tex 是贴图名，或按面给出 {e,w,s,n,t,b,side,all}。fit 里列出的面把整张贴图拉满，其余按格内位置投影。
@@ -101,7 +186,16 @@ export function createModels(art,resources,hatches={}){
    const c=axis==='x'?{x:mid-.5,y:at[1]*U,z:at[0]*U-.5}:axis==='y'?{x:at[0]*U-.5,y:at[1]*U,z:mid-.5}:{x:at[0]*U-.5,y:mid,z:at[1]*U-.5}
    const g=new T.CylinderGeometry(r1,r0,len,n,1,!!o.open,o.turn??0).toNonIndexed(),uv=g.attributes.uv,pos=g.attributes.position
    const along=axis==='x'?c.x+.5:axis==='y'?c.z+.5:c.y
-   const pick=k=>typeof tex==='string'?tex:tex[k]??tex.t??tex.side
+   const mat=tex.k?tex:null,pick=k=>mat?'flat':typeof tex==='string'?tex:tex[k]??tex.t??tex.side
+   // 材质零件：侧面的位置是（沿轴，绕圈的弧长），绕圈方向首尾相接，没有边；端面是平面位置，也不算边。
+   if(mat){
+    const f=new Float32Array(pos.count*4)
+    for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
+    g.setAttribute('face',new T.BufferAttribute(f,4))
+    // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
+    if(n<8)g.computeVertexNormals()
+    o={...o,mat,fit:true}
+   }
    for(const {start,count,materialIndex:m} of g.groups){
     const r=art.uv(pick(['side','t','b'][m])),fit=o.cap?o.cap==='fit':!!axis,radius=(m===1?r1:r0)||1
     for(let i=start;i<start+count;i+=3){
@@ -134,7 +228,8 @@ export function createModels(art,resources,hatches={}){
     finish(g,face==='s'?{x:at[0]*U-.5,y:h*U,z:at[1]*U-.5+lift}:{x:at[0]*U-.5,y:h*U+lift,z:at[1]*U-.5},{tint})
    })
   }
-  // 平涂块：纯色不贴图，颜色就是 tint，明暗全靠光。顶面四条边倒角（bevel，默认 1 单位），斜面受光不同，自然出一条亮边。
+  // 材质块：不贴图，tint 给材质表里的一项（也可以只给颜色，那就是不带材质的平涂）。顶面四条边倒角（bevel，默认 1 单位），斜面受光不同，自然出一条亮边。
+  // 每个面记下面内位置和面的长宽，长边在前，纹理顺着长边走。
   function solid(a,b,tint,o={}){
    const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
    const w=(b[0]-a[0])/2*U,d=(b[1]-a[1])/2*U,h=(b[2]-a[2])/2*U,k=Math.min(o.bevel??1,(b[0]-a[0])/2,(b[1]-a[1])/2,b[2]-a[2])*U
@@ -145,17 +240,21 @@ export function createModels(art,resources,hatches={}){
     quads.push([lo[j],lo[i],mid[i],mid[j]])
     if(k)quads.push([mid[j],mid[i],top[i],top[j]])
    }
-   const pos=[],nor=[],uv=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3()
+   const pos=[],nor=[],uv=[],fc=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3()
    for(const q of quads){
     e.set(q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]);g2.set(q[2][0]-q[1][0],q[2][1]-q[1][1],q[2][2]-q[1][2])
-    const n=e.cross(g2).normalize()
-    for(const i of [0,1,2,0,2,3]){pos.push(...q[i]);nor.push(n.x,n.y,n.z);uv.push(r[0]+r[2]/2,r[1]+r[3]/2)}
+    const lu=e.length()/U,lv=g2.length()/U,n=e.cross(g2).normalize(),at=[[0,0],[lu,0],[lu,lv],[0,lv]]
+    for(const i of [0,1,2,0,2,3]){
+     pos.push(...q[i]);nor.push(n.x,n.y,n.z);uv.push(r[0]+r[2]/2,r[1]+r[3]/2)
+     fc.push(...(lu<lv?[at[i][1],at[i][0],lv,lu]:[...at[i],lu,lv]))
+    }
    }
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   finish(g,c,{...o,tint})
+   g.setAttribute('face',new T.Float32BufferAttribute(fc,4))
+   finish(g,c,tint.k?{...o,mat:tint}:{...o,tint})
   }
   return {box,drum,decal,plate,solid}
  }
@@ -399,38 +498,37 @@ export function createModels(art,resources,hatches={}){
   // 料从西墙进，由斗式提升机提到顶上，机头伸到料斗上方卸料；料斗底下是一对破碎辊，碎料落进机身从东墙出。
   // 西南角的电机用皮带带着机身正面的飞轮。
   crusher:['2,2,2',b=>{
-   const BASE=0x3c4047,BODY=0x727a84,TRIM=0x484d55,PALE=0xb8bfc6,PIT=0x24272c,WARN=0xe0a422,MOTOR=0x4f6480,ROLL=0xd3d8dd
-   const pipe=(at,span,r,tint,o)=>b.drum(at,span,r,'flat',{n:12,tint,fit:true,...o})
-   b.solid([0,0,0],[32,32,3],BASE)
+   const pipe=(at,span,r,tint,o)=>b.drum(at,span,r,tint,{n:12,...o})
+   b.solid([0,0,0],[32,32,3],M.cast)
    // 机身：底下一圈深色踢脚，正面两道筋。
-   b.solid([12,0,3],[32,30,6],TRIM,{bevel:0})
-   b.solid([12,0,6],[32,30,20],BODY)
-   for(const x of [13,29])b.solid([x,30,6],[x+2,31,19],TRIM,{bevel:.5})
+   b.solid([12,0,3],[32,30,6],M.iron,{bevel:0})
+   b.solid([12,0,6],[32,30,20],M.grey)
+   for(const x of [13,29])b.solid([x,30,6],[x+2,31,19],M.iron,{bevel:.5})
    // 料斗：倒锥斗身，斗口一圈沿，斗底是深色的破碎腔和两根辊。
-   b.drum([22,15],[20,30],11.4,'flat',{n:4,turn:Math.PI/4,top:14,tint:PALE,open:true})
-   for(const [p,q] of [[[12,5,30],[32,6.5,31.5]],[[12,23.5,30],[32,25,31.5]],[[12,6.5,30],[13.5,23.5,31.5]],[[30.5,6.5,30],[32,23.5,31.5]]])b.solid(p,q,TRIM,{bevel:.5})
-   b.solid([14,7,20],[30,23,20.6],PIT,{bevel:0})
-   for(const x of [18.5,25.5])pipe([x,22.5],[8,22],3.2,ROLL,{axis:'y',n:8})
+   b.drum([22,15],[20,30],11.4,M.steel,{n:4,turn:Math.PI/4,top:14,open:true})
+   for(const [p,q] of [[[12,5,30],[32,6.5,31.5]],[[12,23.5,30],[32,25,31.5]],[[12,6.5,30],[13.5,23.5,31.5]],[[30.5,6.5,30],[32,23.5,31.5]]])b.solid(p,q,M.iron,{bevel:.5})
+   b.solid([14,7,20],[30,23,20.6],M.pit,{bevel:0})
+   for(const x of [18.5,25.5])pipe([x,22.5],[8,22],3.2,M.bright,{axis:'y',n:8})
    // 提升机：底座、立筒（两道法兰）、机头（一圈警示色）、卸料嘴。
-   b.solid([0,0,3],[10,16,16],BODY)
-   b.solid([2,4,16],[8,12,33],BODY,{bevel:0})
-   for(const h of [21,27])b.solid([1.4,3.4,h],[8.6,12.6,h+1.2],TRIM,{bevel:.4})
-   b.solid([1,3,33],[17,13,38],BODY,{bevel:1.5})
-   b.solid([.7,2.7,33.8],[17.3,13.3,35.4],WARN,{bevel:0})
-   b.solid([12,5,29],[17,11,33],TRIM,{bevel:0})
+   b.solid([0,0,3],[10,16,16],M.grey)
+   b.solid([2,4,16],[8,12,33],M.grey,{bevel:0})
+   for(const h of [21,27])b.solid([1.4,3.4,h],[8.6,12.6,h+1.2],M.iron,{bevel:.4})
+   b.solid([1,3,33],[17,13,38],M.grey,{bevel:1.5})
+   b.solid([.7,2.7,33.8],[17.3,13.3,35.4],M.warn,{bevel:0})
+   b.solid([12,5,29],[17,11,33],M.iron,{bevel:0})
    // 电机：机脚、带散热箍的机壳、皮带轮。
-   b.solid([2,19,3],[10,29,4.5],TRIM,{bevel:.5})
-   pipe([6,8.5],[18,30],4.3,MOTOR,{axis:'y'})
-   for(const y of [20,23,26])pipe([6,8.5],[y,y+1],4.9,TRIM,{axis:'y'})
-   pipe([6,8.5],[30,31.6],2.2,PIT,{axis:'y',n:8})
+   b.solid([2,19,3],[10,29,4.5],M.iron,{bevel:.5})
+   pipe([6,8.5],[18,30],4.3,M.blue,{axis:'y'})
+   for(const y of [20,23,26])pipe([6,8.5],[y,y+1],4.9,M.iron,{axis:'y'})
+   pipe([6,8.5],[30,31.6],2.2,M.pit,{axis:'y',n:8})
    // 机身正面一道腰线，四角各一颗螺栓。
-   b.solid([15,30,13],[29,30.4,14],TRIM,{bevel:0})
-   for(const x of [16,27.5])for(const h of [7.5,17])b.solid([x,30,h],[x+1,30.6,h+1],PALE,{bevel:0})
+   b.solid([15,30,13],[29,30.4,14],M.iron,{bevel:0})
+   for(const x of [16,27.5])for(const h of [7.5,17])b.solid([x,30,h],[x+1,30.6,h+1],M.steel,{bevel:0})
    // 飞轮和皮带。
-   pipe([23,12.5],[30,32],7,TRIM,{axis:'y'})
-   pipe([23,12.5],[32,32.6],5.4,PIT,{axis:'y'})
-   pipe([23,12.5],[32.6,33],2.2,ROLL,{axis:'y',n:8})
-   b.raw([5.5,30.4,10.1],[23.5,31.4,10.9],'flat',{rot:[0,0,.218],tint:PIT})
+   pipe([23,12.5],[30,32],7,M.iron,{axis:'y'})
+   pipe([23,12.5],[32,32.6],5.4,M.cast,{axis:'y'})
+   pipe([23,12.5],[32.6,33],2.2,M.bright,{axis:'y',n:8})
+   b.solid([5.5,30.4,10.1],[23.5,31.4,10.9],M.rubber,{rot:[0,0,.218],bevel:0})
   }],
   // 洗矿机 3×2×1：北排一条线——西头的给料箱（进料、进水、回水都接在它上面）把矿浆送进滚筒筛，筛上的精矿从东头的出料箱出去；
   // 筛下的泥水落进南半边的沉淀池，尾砂由一条斜刮板拉上来，送进西南角的尾砂箱。
