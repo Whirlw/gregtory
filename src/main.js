@@ -21,7 +21,7 @@ const models=createModels(art,reg.resources,reg.hatches)
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
 const query=new URLSearchParams(location.search),lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
 if(debug){
- debug.style.cssText='position:fixed;left:16px;top:152px;z-index:9;padding:8px;overflow:auto;font:inherit;font-size:16px;line-height:20px;color:#9fe8ff;background:#0b0e17;border:2px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
+ debug.style.cssText='position:fixed;left:8px;top:76px;z-index:9;padding:4px;overflow:auto;font:inherit;color:#9fe8ff;background:#0b0e17;border:1px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
  debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
 }
 // 镜头参数下面是各遍的读数（见 view.js 的 createMeter）：每遍一行，列是绘制次数、三角形、最近一次和最近 60 次里最长的毫秒数。
@@ -39,7 +39,7 @@ const probe=debug&&(()=>{
  grid.firstChild.style.textAlign='left'
  const ms=v=>v==null?'-':v.toFixed(2),k=n=>n>=1e4?Math.round(n/1e3)+'k':n
  // 面板不盖右边的层级栏和底下的物品栏（手机横屏时放不下）：超出的部分截掉，可以滚动。
- const fit=()=>{const f=v=>Math.max(48,Math.floor(v/4)*4)+'px';debug.style.maxWidth=f($('levels').getBoundingClientRect().left-24);debug.style.maxHeight=f($('dock').getBoundingClientRect().top-160)}
+ const fit=()=>{const f=v=>Math.max(24,Math.floor(v/4)*4)+'px',u=document.body.getBoundingClientRect().width/document.body.offsetWidth;debug.style.maxWidth=f($('levels').getBoundingClientRect().left/u-12);debug.style.maxHeight=f($('dock').getBoundingClientRect().top/u-80)}
  const watch=new ResizeObserver(fit);watch.observe(document.body);watch.observe($('dock'))
  return Object.assign(o=>{
   title.textContent='计时：'+(o.gpu?'GPU 查询':'finish 估算')+'，毫秒'

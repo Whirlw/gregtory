@@ -88,8 +88,8 @@ export function createTraffic(canvas,chunks,camera,registry){
   show(on){shown=on},
   // 动画开关和模拟是否在走：暂停时圆点停在原地，关掉动画时停在起点，都不再定时重画。
   play(on,run){motion=on;running=run;frame()},
-  size(rw,rh,width,height){
+  size(rw,rh){
    over.width=base.width=rw;over.height=base.height=rh
-   over.style.width=width+'px';over.style.height=height+'px'
+   over.style.width=rw+'px';over.style.height=rh+'px'
   }}
 }

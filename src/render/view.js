@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
-import {texel} from '../pixel.js'
+import {grid} from '../pixel.js'
 import {LEVEL,BAYER} from './models.js'
 import {createTraffic} from './traffic.js'
 
@@ -374,7 +374,7 @@ void main(){
   traffic.layout(z=>z<=layer||state.above,unit)
  }
  function update(){
-  const scale=CELL*texel()*zoom
+  const scale=CELL*grid.u*zoom
   camera.right=width/(2*scale);camera.left=-camera.right
   camera.top=height/(2*scale);camera.bottom=-camera.top
   const target=new T.Vector3(cx,(n-1)*pitch/2,cy)
@@ -394,21 +394,21 @@ void main(){
   state.moved?.()
   draw()
  }
- // 低分辨率渲染后按整数倍放大：每个画布像素对齐界面的像素网格。
+ // 低分辨率渲染后按整数倍放大：一个画布像素就是一个界面像素。
  function resize(){
-  const px=texel(),rect=canvas.parentElement.getBoundingClientRect()
-  const rw=Math.max(1,Math.ceil(rect.width/px-.01)),rh=Math.max(1,Math.ceil(rect.height/px-.01))
-  width=rw*px;height=rh*px
-  canvas.style.width=width+'px';canvas.style.height=height+'px'
-  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);haze.setSize(rw,rh);traffic.size(rw,rh,width,height);stale=true
+  const box=canvas.parentElement,rw=Math.max(1,box.clientWidth),rh=Math.max(1,box.clientHeight)
+  // width、height 是画布在页面上的 CSS 尺寸，和指针坐标同一个单位；样式里的尺寸是界面像素，由 body 的缩放放大。
+  width=rw*grid.u;height=rh*grid.u
+  canvas.style.width=rw+'px';canvas.style.height=rh+'px'
+  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);haze.setSize(rw,rh);traffic.size(rw,rh);stale=true
   update()
  }
  // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。
  const rest=Math.atan2(.79,.613)
- // 缩放是每格占多少画布像素，1 对应 CELL 个，和屏幕大小无关：手机和电脑拉到上限时机器的像素密度一样，只是视野里格数不同。
+ // 缩放是每格占多少画布像素，1 对应 CELL 个，和屏幕大小无关。
  // 以前缩放 1 是「画布横向放下 16 格」，小屏上同样的上限只有电脑三分之一的密度。
  // fit 是横向放下 16 格（或纵向 11 格）所需的缩放：打开时用它取景，但不超过上限 1；下限也跟着它走，小屏上才缩得到同样远。
- const fit=()=>Math.min(1,Math.min(width/16,height/11)/(CELL*texel()))
+ const fit=()=>Math.min(1,Math.min(width/16,height/11)/(CELL*grid.u))
  function home(){angle=.32;tilt=rest;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize();zoom=fit();update()}
  home()
  new ResizeObserver(resize).observe(canvas.parentElement)
