@@ -17,19 +17,46 @@ const fail=e=>{$('message').textContent=e.message;throw e}
 const {size,registry,packs,scenario,reg}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
-// 网址带 ?debug 时在右下角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
+// 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
 const query=new URLSearchParams(location.search),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
 if(debug){
- debug.style.cssText='position:fixed;left:16px;top:152px;z-index:9;padding:8px;font:inherit;font-size:16px;line-height:20px;color:#9fe8ff;background:#0b0e17;border:2px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
+ debug.style.cssText='position:fixed;left:16px;top:152px;z-index:9;padding:8px;overflow:auto;font:inherit;font-size:16px;line-height:20px;color:#9fe8ff;background:#0b0e17;border:2px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
  debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
 }
+// 镜头参数下面是各遍的读数（见 view.js 的 createMeter）：每遍一行，列是绘制次数、三角形、最近一次和最近 60 次里最长的毫秒数。
+const probe=debug&&(()=>{
+ const el=(tag,parent,text='')=>parent.appendChild(Object.assign(document.createElement(tag),{textContent:text}))
+ const pose=el('div',debug),title=el('div',debug),grid=el('div',debug),foot=el('div',debug)
+ title.style.marginTop='4px';grid.style.cssText='display:grid;grid-template-columns:repeat(5,auto);justify-content:start;column-gap:12px;text-align:right'
+ for(const h of ['','绘制','三角形','最近','最高'])el('span',grid,h)
+ const cells=['编号缓冲','阴影图','主画面','叠加层','网格和虚影','整帧','CPU'].map(name=>{
+  const row=[el('span',grid,name),el('span',grid),el('span',grid),el('span',grid),el('span',grid)]
+  row[0].style.textAlign='left'
+  return row
+ })
+ grid.firstChild.style.textAlign='left'
+ const ms=v=>v==null?'-':v.toFixed(2),k=n=>n>=1e4?Math.round(n/1e3)+'k':n
+ // 面板不盖右边的层级栏和底下的物品栏（手机横屏时放不下）：超出的部分截掉，可以滚动。
+ const fit=()=>{const f=v=>Math.max(48,Math.floor(v/4)*4)+'px';debug.style.maxWidth=f($('levels').getBoundingClientRect().left-24);debug.style.maxHeight=f($('dock').getBoundingClientRect().top-160)}
+ const watch=new ResizeObserver(fit);watch.observe(document.body);watch.observe($('dock'))
+ return Object.assign(o=>{
+  title.textContent='计时：'+(o.gpu?'GPU 查询':'finish 估算')+'，毫秒'
+  o.rows.forEach((r,i)=>{
+   const c=cells[i]
+   if(i===6)for(const s of c)s.hidden=!o.gpu
+   c[1].textContent=i<6?r.calls:'';c[2].textContent=i<6?k(r.tris):''
+   c[3].textContent=i===1&&!o.shadow.drawn?'未重画':ms(r.last);c[4].textContent=ms(r.max)
+  })
+  foot.textContent='阴影图共重画 '+o.shadow.count+' 次'
+ },{pose})
+})()
 const view=createView($('map'),size,registry,art,models,calls=>{
  $('calls').textContent=calls+' 次绘制'
  if(!debug||!view)return
  const [a,t,z,x,y,w,h]=view.pose()
  debug.dataset.pose='pose='+[a,t,z,x,y].map(v=>+v.toFixed(5)).join()+' 画布='+w+'x'+h+' dpr='+devicePixelRatio
- debug.textContent='转角 '+a.toFixed(4)+'  俯角 '+t.toFixed(4)+'\n缩放 '+(+z.toFixed(4))+'  中心 '+x.toFixed(2)+','+y.toFixed(2)+'\n画布 '+w+'×'+h+'  dpr '+devicePixelRatio
-})
+ probe.pose.textContent='转角 '+a.toFixed(4)+'  俯角 '+t.toFixed(4)+'\n缩放 '+(+z.toFixed(4))+'  中心 '+x.toFixed(2)+','+y.toFixed(2)+'\n画布 '+(+w.toFixed(1))+'×'+(+h.toFixed(1))+'  dpr '+devicePixelRatio
+},probe)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。

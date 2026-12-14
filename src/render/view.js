@@ -2,7 +2,10 @@ import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
 import {texel} from '../pixel.js'
 
-export function createView(canvas,size,registry,art,models,stats){
+// stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
+// 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
+const CELL=32
+export function createView(canvas,size,registry,art,models,stats,probe){
  const [w,h,n]=size,scene=new T.Scene(),camera=new T.OrthographicCamera()
  const renderer=new T.WebGLRenderer({canvas,antialias:false})
  renderer.setClearColor(0x0b0e17)
@@ -14,6 +17,8 @@ export function createView(canvas,size,registry,art,models,stats){
  light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.0004;light.shadow.normalBias=.02
  light.shadow.camera.near=1;light.shadow.camera.far=160
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.BasicShadowMap;renderer.shadowMap.autoUpdate=false
+ // 绘制次数按整帧累计，paint 开头清零。Three 默认每次 render 都清零，只剩最后一遍。
+ renderer.info.autoReset=false
  scene.add(light,light.target,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
  const chunks=new Chunks(scene,size,registry,models)
  const flat=(material,y)=>{
@@ -263,8 +268,10 @@ void main(){
  // 画布换了尺寸或 WebGL 上下文恢复。指针扫过、选中、转镜头都不重画。
  let stale=true,casts=[]
  canvas.addEventListener('webglcontextrestored',()=>{stale=true;draw()})
+ const meter=probe?createMeter(renderer,probe):null,info=renderer.info.render
  function paint(){
   queued=false
+  renderer.info.reset();meter?.frame()
   const {layer,selected}=state
   chunks.layers.forEach((g,i)=>g.visible=i<=layer||state.above)
   // 只在选中物品时铺网格板；与实体地面重叠（L1 正好贴着地面）时只画网格线，不画底色。
@@ -278,7 +285,8 @@ void main(){
   for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
   // 地面只写深度不写编号：编号缓冲里它仍算背景，接触压暗要用它的深度。
   floor.material=blank;shade.visible=false
-  renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
+  renderer.setClearColor(0,0);renderer.setRenderTarget(ids)
+  meter?.begin(0);renderer.render(scene,camera);meter?.end(0)
   for(const m of list)m.material=m.userData.material
   // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
   if(aim){lit=aim.length?read(...aim):-1;aim=null}
@@ -286,8 +294,9 @@ void main(){
   floor.material=paved;shade.visible=true;renderer.setClearColor(0x0b0e17,1)
   // 放在主画面这一遍：编号缓冲那一遍换了材质、藏了阴影板，不能在那时画阴影图。
   if(stale){renderer.shadowMap.needsUpdate=true;stale=false}
-  renderer.setRenderTarget(null);renderer.render(scene,camera)
-  const calls=renderer.info.render.calls
+  renderer.setRenderTarget(null)
+  // 阴影图在这次 render 里、主画面之前画；调试时由 createMeter 在两者之间切开，这里只收尾。
+  meter?.arm();renderer.render(scene,camera);meter?.end(2)
   // unit 是每格的画布像素数。网格板的最细一级：间距不小于 16 像素。
   const unit=ids.width/(camera.right-camera.left)
   dims.uniforms.unit.value=unit;dims.uniforms.span.value=camera.far-camera.near
@@ -297,12 +306,14 @@ void main(){
   // 管段之间的深度阈值：约 4 个画布像素宽的世界距离，换算到深度缓冲的 0–1。
   edges.uniforms.gap.value=4/unit/(camera.far-camera.near)
   renderer.autoClear=false
-  renderer.render(rim,camera);renderer.render(front,camera)
+  meter?.begin(3);renderer.render(rim,camera);meter?.end(3)
+  meter?.begin(4);renderer.render(front,camera);meter?.end(4)
   renderer.autoClear=true
-  stats(calls)
+  meter?.done(info.calls,info.triangles)
+  stats(info.calls)
  }
  function update(){
-  const scale=Math.min(width/16,height/11)*zoom
+  const scale=CELL*texel()*zoom
   camera.right=width/(2*scale);camera.left=-camera.right
   camera.top=height/(2*scale);camera.bottom=-camera.top
   const target=new T.Vector3(cx,(n-1)*pitch/2,cy)
@@ -333,7 +344,11 @@ void main(){
  }
  // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。
  const rest=Math.atan2(.79,.613)
- function home(){angle=.32;tilt=rest;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize()}
+ // 缩放是每格占多少画布像素，1 对应 CELL 个，和屏幕大小无关：手机和电脑拉到上限时机器的像素密度一样，只是视野里格数不同。
+ // 以前缩放 1 是「画布横向放下 16 格」，小屏上同样的上限只有电脑三分之一的密度。
+ // fit 是横向放下 16 格（或纵向 11 格）所需的缩放：打开时用它取景，但不超过上限 1；下限也跟着它走，小屏上才缩得到同样远。
+ const fit=()=>Math.min(1,Math.min(width/16,height/11)/(CELL*texel()))
+ function home(){angle=.32;tilt=rest;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize();zoom=fit();update()}
  home()
  new ResizeObserver(resize).observe(canvas.parentElement)
  function project(x,y){
@@ -367,11 +382,11 @@ void main(){
   // 不在这里同步重画再读像素：指针事件一帧能来好几次（双指时每指一次），每次都整帧重画会卡。
   aim=x==null?[]:[x,y];draw()
  }
- // 缩放上限是 1（默认镜头，横向约 16 格）：再拉近，一格占的画布像素太多，面上只剩大块平涂，像素画的密度就没了。
+ // 缩放上限是 1（每格 CELL 个画布像素）：再拉近，一格占的画布像素太多，面上只剩大块平涂，像素画的密度就没了。
  // 平移、缩放并转过 turn 弧度，(x,y) 下的地面点跟着指针走：缩放和转向都以它为中心。
  function move(x,y,dx=0,dy=0,factor=1,turn=0){
   const a=project(x-dx,y-dy)
-  zoom=T.MathUtils.clamp(zoom*factor,.2,1);angle+=turn
+  zoom=T.MathUtils.clamp(zoom*factor,fit()*.2,1);angle+=turn
   update()
   const b=project(x,y)
   cx=T.MathUtils.clamp(cx+a.x-b.x,0,w-1);cy=T.MathUtils.clamp(cy+a.z-b.z,0,h-1)
@@ -402,4 +417,71 @@ void main(){
    return [angle,tilt,zoom,cx,cy,width,height]
   },
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
+}
+// 调试计时：编号缓冲、阴影图、主画面、叠加层、网格和虚影五遍，各记本帧的绘制次数、三角形和毫秒数，毫秒另记最近 60 个里的最大值。
+// 有 EXT_disjoint_timer_query_webgl2 时每遍一个 GPU 时间查询（不能嵌套，所以逐遍开关）。结果晚几帧才到，
+// 画面又是按需重画，所以另起一个只读查询、只改读数的 requestAnimationFrame 轮询，查询都取回就停，不触发重画。
+// 没有这个扩展（手机上常见）时，每遍前后各 gl.finish() 一次，用 performance.now() 量墙钟时间：会打乱流水线，数值偏大。
+// 阴影图是 Three 在主画面那次 render 里、画任何东西之前调 shadowMap.render 画的。这里把这个方法包一层：
+// arm 之后的下一次调用，阴影图要重画就单记一遍，然后开始记主画面。只在调试时包，平时画法不变。
+// 升级 Three 时要确认 render 仍然调实例上的 shadowMap.render。
+// rows：0–4 五遍，5 整帧（GPU 查询时是五遍之和，否则是 paint 的墙钟时间），6 paint 的 CPU 时间。
+function createMeter(renderer,probe){
+ const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2'),info=renderer.info.render
+ const map=renderer.shadowMap,inner=map.render
+ let armed=false
+ map.render=function(...a){
+  if(!armed)return inner.apply(this,a)
+  armed=false
+  if(map.needsUpdate){meter.begin(1);inner.apply(this,a);meter.end(1)}
+  meter.begin(2)
+ }
+ const rows=Array.from({length:7},()=>({calls:0,tris:0,last:null,max:null,ring:[]}))
+ const out={gpu:!!ext,rows,shadow:{drawn:false,count:0}}
+ const free=[],pending=[]
+ let c0=0,v0=0,w0=0,start=0,rec=null,polling=false
+ const add=(r,v)=>{r.last=v;r.ring.push(v);if(r.ring.length>60)r.ring.shift();r.max=Math.max(...r.ring)}
+ function poll(){
+  const lost=pending.length&&gl.getParameter(ext.GPU_DISJOINT_EXT)
+  // GPU_DISJOINT_EXT 置位说明这段时间里计时不可信（换频、切任务等），还在等的结果一律作废。
+  if(lost)for(const p of pending)p[2].bad=true
+  while(pending.length&&gl.getQueryParameter(pending[0][0],gl.QUERY_RESULT_AVAILABLE)){
+   const [q,i,f]=pending.shift(),ms=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6
+   free.push(q)
+   if(f.bad)continue
+   add(rows[i],ms);f.sum+=ms
+   if(!--f.left)add(rows[5],f.sum)
+  }
+  probe(out)
+  if((polling=pending.length>0))requestAnimationFrame(poll)
+ }
+ const meter={
+  arm(){armed=true},
+  frame(){
+   // 估算时先等上一帧的活干完，整帧才不算它。
+   if(ext)rec={left:0,sum:0,bad:false}
+   else gl.finish()
+   start=performance.now()
+   out.shadow.drawn=false;for(let i=0;i<5;i++)rows[i].calls=rows[i].tris=0
+  },
+  begin(i){
+   c0=info.calls;v0=info.triangles
+   if(i===1){out.shadow.drawn=true;out.shadow.count++}
+   if(ext){const q=free.pop()??gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);pending.push([q,i,rec]);rec.left++}
+   else{gl.finish();w0=performance.now()}
+  },
+  end(i){
+   const r=rows[i]
+   if(ext)gl.endQuery(ext.TIME_ELAPSED_EXT)
+   else{gl.finish();add(r,performance.now()-w0)}
+   r.calls=info.calls-c0;r.tris=info.triangles-v0
+  },
+  done(calls,tris){
+   const ms=performance.now()-start
+   rows[5].calls=calls;rows[5].tris=tris
+   if(ext){add(rows[6],ms);if(!polling){polling=true;requestAnimationFrame(poll)}}
+   else add(rows[5],ms)
+   probe(out)
+  }}
+ return meter
 }

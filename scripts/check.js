@@ -36,7 +36,9 @@ try{
  // 地图格（相对中心格的偏移，层号从 1 起）在页面上的坐标，公式与 src/render/view.js 的镜头一致。
  const tile=async(x,y,z,h=0,angle=.32)=>{
   const rect=await p.locator('#map').boundingBox()
-  const scale=Math.min(rect.width/16,rect.height/11)
+  // 默认镜头：横向放下 16 格，但每格不超过 32 个画布像素。
+  const px=rect.width/await p.locator('#map').evaluate(c=>c.width)
+  const scale=Math.min(rect.width/16,rect.height/11,32*px)
   const c=Math.cos(angle),s=Math.sin(angle)
   return [rect.x+rect.width/2+scale*(x*c-y*s),rect.y+rect.height/2+scale*(.79*(x*s+y*c)-.613*((z-2)*1.16+h))]
  }
