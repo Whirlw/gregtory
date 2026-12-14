@@ -14,6 +14,7 @@
 - `npm run dev`：先构建 `public/core.wasm`，再在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新页面即可。
 - `npm run build`：重建 WASM，再 `vite build` 输出到 `dist/`。
 - `npm run desktop`：先 `npm run build`，再用 MSVC 工具链编译 `crates/desktop`，生成 `release/分层工厂.exe`（单文件、内嵌 `dist/`）。需要 Visual Studio 的 MSVC 生成工具和 Windows SDK。
+- `npm run phone -- [设备地址]`：adb connect（可省）后执行 `adb reverse tcp:5180 tcp:5180`，再以 `--host 127.0.0.1` 启动开发服务并在手机默认浏览器打开 `http://localhost:5180/`。手机上是安全上下文，可装成 PWA（`public/manifest.webmanifest`，无 Service Worker）。设备地址是个人环境，不要写进仓库。
 - `npm test` 依次运行原生 `cargo test`、构建、`scripts/parity.js` 和 `scripts/check.js`。最后一项是 Playwright 集成测试，需要本机 Chrome（`channel:'chrome'`），会覆盖 `previews/` 下的截图。
 - `node scripts/core.js <cargo 参数>` 可执行任意 cargo 命令，例如：
   - `node scripts/core.js test -p sim-core --test live bypass_across_three_layers` 运行单个 Rust 测试。
@@ -21,7 +22,7 @@
   - `node scripts/core.js clippy` / `node scripts/core.js fmt`
 - `node scripts/parity.js` 和 `node scripts/check.js` 可以单独跑，但分别读取现有的 `public/core.wasm` 和 `dist/`，先执行 `npm run build`。
 - `npm run m0` 运行无界面的原生 M0 示例并输出 JSON 报告。`npm run bench:m0`、`npm run bench:m1` 分别测量原生 Tick 和实时 WASM 的编辑与步进。`npm run bench` 比较 100、1000、10000 台设备下的单格更新耗时。
-- `npm run art`：把 `art/gtr` 的贴图合成 `public/art/atlas.png` 和 `src/render/atlas.json`（两者都进仓库）。改 `scripts/art.js` 的贴图清单后要重跑。
+- `npm run art`：把 `art/gtr` 的贴图合成 `public/art/atlas.png` 和 `src/render/atlas.json`，并从 `press_front` 生成 PWA 图标 `public/art/icon-*.png`（都进仓库）。改 `scripts/art.js` 的贴图清单后要重跑。
 - `prototype:*` 脚本构建、测试和测量旧的 M-1 三方案原型，即根目录的 `main.js`、`world.js`、`stress.js` 和 `prototype.html`，产物是 `M-1.html` 和 `M-1-benchmark.html`。这是遗留代码，不要把根目录的 `main.js` 和 `src/main.js` 混淆。
 
 ## 架构

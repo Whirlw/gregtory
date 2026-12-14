@@ -14,6 +14,13 @@ npm run dev
 
 打开 http://localhost:5180/ 。修改 Rust 后重启开发命令。生产构建执行 npm run build，使用 HTTP 在站点根目录托管 dist，确保 .wasm 以 application/wasm 发送。
 
+### 手机真机调试（PWA）
+
+npm run phone -- <设备地址> 先 adb connect 到手机（如 192.168.1.20:5555，USB 连接或只有一台设备时可省略地址），把手机的 localhost:5180 反向转发到本机，再启动开发服务，就绪后在手机默认浏览器打开 http://localhost:5180/ 。手机访问的是 localhost，浏览器视为安全上下文，可以从菜单安装成全屏横屏的独立应用（Chrome 或 Edge），来源固定，存档不丢。改代码后手机刷新即可，和桌面开发一样热更新。
+
+- 需要本机有 adb，手机开启无线调试或 USB 调试。直接用局域网 IP 访问也能玩，但不是安全上下文，装不成 PWA，IP 变了存档也会丢。
+- 清单是 public/manifest.webmanifest，图标由 npm run art 从图集的 press_front 生成到 public/art/icon-*.png。测试阶段不加 Service Worker，免得缓存旧构建。
+
 ### Windows 桌面版
 
 npm run desktop 先构建 dist，再生成 release/分层工厂.exe。双击即在独立窗口里运行，不需要浏览器、Node 或 Rust。exe 内嵌整个 dist，用系统自带的 WebView2（Windows 11 自带，Windows 10 需装 WebView2 运行时）显示。F11 切换全屏，窗口位置和大小下次启动时恢复。

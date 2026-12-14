@@ -97,4 +97,20 @@ names.forEach((name,n)=>{
 mkdirSync('public/art',{recursive:true})
 writeFileSync('public/art/atlas.png',encode({w:size,h:size,data}))
 writeFileSync('src/render/atlas.json',JSON.stringify({size,cell,pad,cols,tiles:names,icons})+'\n')
+// PWA 图标取 press_front，与桌面版 exe 图标同源。maskable 版垫 --ink 底色，贴图留在中间 62.5% 的安全区内。
+{
+ const n=names.indexOf('press_front'),tx=n%cols*cell+pad,ty=Math.floor(n/cols)*cell+pad
+ const icon=(w,scale,bg)=>{
+  const out=new Uint8Array(w*w*4),off=(w-16*scale)/2
+  for(let y=0;y<w;y++)for(let x=0;x<w;x++){
+   const sx=Math.floor((x-off)/scale),sy=Math.floor((y-off)/scale),d=(y*w+x)*4
+   if(sx>=0&&sx<16&&sy>=0&&sy<16)out.set(data.subarray(((ty+sy)*size+tx+sx)*4,((ty+sy)*size+tx+sx)*4+4),d)
+   else if(bg)out.set([...hex(bg),255],d)
+  }
+  return encode({w,h:w,data:out})
+ }
+ writeFileSync('public/art/icon-192.png',icon(192,12))
+ writeFileSync('public/art/icon-512.png',icon(512,32))
+ writeFileSync('public/art/icon-maskable.png',icon(512,20,'#0b0e17'))
+}
 console.log(names.length+' 块贴图 → public/art/atlas.png '+size+'×'+size)
