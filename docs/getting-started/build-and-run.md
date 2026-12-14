@@ -1,0 +1,60 @@
+# 环境与运行
+
+> 目的：装好依赖，启动开发服务，构建可托管的版本。
+> 适用读者：开发者、想试玩的人。
+> 前置条件：Windows 上只想玩的话只需要 Node；要改 Rust 还需要 Rust 工具链。
+> 最后更新：2026-12-14
+
+## 只想玩
+
+Windows 上双击根目录的「开始游戏.cmd」，等价于 `npm run play`：
+
+- 5180 端口已有服务时，只用默认浏览器打开 http://localhost:5180/ 。
+- 否则缺 `node_modules` 先 `npm ci`，再 `npm run dev`，就绪后打开浏览器。
+- 不打包。改了 `src/` 或 `public/` 刷新页面就生效。关掉弹出的命令行窗口即停止服务。
+
+## 开发环境
+
+需要 Node 22.12+、Rust 1.90 和 `wasm32-unknown-unknown` 目标。首次在新环境执行：
+
+```powershell
+npm ci
+rustup target add wasm32-unknown-unknown
+npm run dev
+```
+
+然后打开 http://localhost:5180/ 。
+
+### cargo 一律走 `scripts/core.js`
+
+项目内有 `.tools/cargo/bin/cargo.exe` 时，`node scripts/core.js` 把 CARGO_HOME、RUSTUP_HOME、RUSTUP_TOOLCHAIN 指向 `.tools`（Windows GNU 1.90.0），否则用 PATH 上的 `cargo`。存在 `.tools` 工具链时不要直接调用 `cargo`。任意 cargo 命令都可以这样跑：
+
+```powershell
+node scripts/core.js test -p sim-core --test live
+node scripts/core.js clippy
+node scripts/core.js fmt
+```
+
+不带参数时它构建 `public/core.wasm`。桌面外壳用另一套工具链，见[桌面版](../operations/desktop.md)。
+
+## 开发服务
+
+`npm run dev` 先构建 `public/core.wasm`，再启动 Vite：
+
+- 只监听 127.0.0.1，端口 5180；依赖预构建只扫 `index.html`（`vite.config.js`）。
+- WASM 只在启动时重建，改了 Rust 要重启开发服务。改 `public/` 下的 JSON 刷新页面即可。
+- 插件 `scripts/adb.js` 给连上的安卓设备补做 `adb reverse`，手机也能访问 localhost:5180，见[手机真机调试](../operations/phone.md)。
+
+## 生产构建
+
+`npm run build` 重建 WASM，再 `vite build` 输出到 `dist/`。用任意 HTTP 服务在站点根目录托管 `dist/`，确保 `.wasm` 以 `application/wasm` 发送。
+
+## 常见问题
+
+- 改了 Rust 没生效：开发服务只在启动时构建 WASM，重启 `npm run dev`。
+- 手机上局域网 IP 能玩但装不成应用：局域网 IP 不是安全上下文，改用 adb 转发的 localhost，见[手机真机调试](../operations/phone.md)。
+
+## 相关文档
+
+- [测试](../operations/testing.md)
+- [桌面版](../operations/desktop.md)

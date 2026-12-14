@@ -1,0 +1,58 @@
+# 文档索引
+
+按目录列出 docs 下全部 Markdown，由 `npm run docs` 从各文件的一级标题生成，不要手改。
+
+## 入口
+
+- [分层工厂文档](README.md)
+
+## 快速开始（getting-started/）
+
+- [快速开始](getting-started/README.md)
+- [环境与运行](getting-started/build-and-run.md)
+- [这是什么](getting-started/what-is-this.md)
+
+## 使用指南（guides/）
+
+- [使用指南](guides/README.md)
+- [新增数据包](guides/content-pack.md)
+- [M0 产线实验](guides/m0-experiment.md)
+- [添加单格模型](guides/machine-model.md)
+- [M1 实时车间](guides/play-m1.md)
+
+## 架构总览（architecture/）
+
+- [架构总览](architecture/README.md)
+- [客户端](architecture/client.md)
+- [桌面外壳](architecture/desktop-shell.md)
+- [运行时与协议](architecture/runtime.md)
+- [模拟核心](architecture/sim-core.md)
+
+## 运维与构建（operations/）
+
+- [运维与构建](operations/README.md)
+- [美术流水线](operations/art-pipeline.md)
+- [性能测量](operations/benchmarks.md)
+- [桌面版](operations/desktop.md)
+- [手机真机调试](operations/phone.md)
+- [测试](operations/testing.md)
+
+## 参考手册（reference/）
+
+- [参考手册](reference/README.md)
+- [美术与界面约定](reference/art-style.md)
+- [本地存档](reference/local-save.md)
+
+## 设计决策（ADR）（decisions/）
+
+- [设计决策（ADR）](decisions/README.md)
+- [ADR-0001：PC 和手机共用一套 Web 客户端](decisions/0001-one-web-client.md)
+- [ADR-0002：正交 3D 像素采样（B 方案）](decisions/0002-orthographic-pixel-view.md)
+- [ADR-0003：管道只有两种，连接逐格逐面显式设置](decisions/0003-explicit-pipe-links.md)
+- [ADR-0004：PWA 用 standalone 显示，暂不加 Service Worker](decisions/0004-pwa-standalone.md)
+- [ADR-0005：桌面外壳用 MSVC 工具链编译](decisions/0005-desktop-msvc.md)
+
+## 游戏设计（design/）
+
+- [游戏设计](design/README.md)
+- [分层工厂｜开源工业自动化游戏设计草案](design/game-design.md)

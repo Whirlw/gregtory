@@ -366,7 +366,7 @@ Three.js 用正交相机和深度缓冲绘制实体，默认俯角约 52°，可
 
 ### M0 实现与后续格式
 
-当前 API 1 使用单文件 JSON 包。public/pack.json 列出启用包，public/mods/base.json 和 demo.json 共用注册入口。资源声明单位，机器定义槽位，配方用资源 ID 到整数数量的映射。固定连接按声明顺序竞争，暂不计算动态路径或电网。实际字段见 README.md。下方多文件示意保留为后续提案。
+当前 API 1 使用单文件 JSON 包。public/pack.json 列出启用包，public/mods/base.json 和 demo.json 共用注册入口。资源声明单位，机器定义槽位，配方用资源 ID 到整数数量的映射。固定连接按声明顺序竞争，暂不计算动态路径或电网。实际字段见[新增数据包](../guides/content-pack.md)。下方多文件示意保留为后续提案。
 
 ### 示例内容包
 
