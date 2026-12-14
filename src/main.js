@@ -88,12 +88,12 @@ const disc=wheel(view,registry,(i,d)=>{
  if(!send({op:'edit',edits}))notify('等待上次操作完成')
 })
 state.moved=disc.close
-// 指针下的建造虚影：空格显示待放置的模型，占用格或待拆格显示红框。
+// 指针下的建造虚影：空格显示待放置的模型，占用格整个叠红，待拆格显示红框。
 function ghost(){
  if(plan.active())return
  const taken=hovered>=0&&chunks.cells[hovered]
  const show=hovered>=0&&(mode==='build'?item:mode==='destroy'&&taken)
- view.preview(show?[[hovered,mode==='destroy'||!!taken,mode==='build'&&!taken?registry[item]:null,0]]:[])
+ view.preview(show?[[hovered,mode==='destroy'?'frame':!!taken,mode==='build'&&!taken?registry[item]:null,0]]:[])
 }
 function pick(next,id=item){
  plan.cancel();disc.close()
@@ -184,7 +184,8 @@ bind($('map'),view,{
   if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[[i,mode==='destroy'?0:item,0]]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
-  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy'&&'any')
+  // 拿着管道时和按下起拖取同一格，叠红的就是会从它拉出的那格。
+  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy'?'any':registry[item]?.pipe&&'layer')
   if(i===hovered)return
   hovered=i;ghost()
  },

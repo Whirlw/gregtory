@@ -46,7 +46,7 @@ export function planner(view,registry,send,notify){
   blame=wrong.join('、')
   $('summary').textContent='L'+[...layers].sort((a,b)=>a-b).join(' / L')+' · 新建 '+built+' 格 · 改接 '+joined+' 格 · 冲突 '+errors
   $('draft').querySelector('p').textContent=errors?blame:'松手建造 · 空格或右键加折点 · 滚轮换层'
-  view.preview(markers)
+  view.preview(markers,errors>0)
  }
  function anchor(){
   if(!active()||points.at(-1)===tip)return

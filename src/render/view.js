@@ -53,23 +53,30 @@ void main(){
  // 网格板和建造虚影在描边之后另画一遍，不参与描边。
  const front=new T.Scene(),ghosts=new T.Group()
  scene.add(floor);front.add(sheet,ghosts)
- // 建造预览：半透明的模型本体，冲突格另加红框。
+ // 建造预览：半透明的模型本体。冲突格上已有的物体整个叠一层红色（同指针扫过的提亮），待拆格另加红框。
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
  const outline=new T.EdgesGeometry(new T.BoxGeometry(.96,.5,.96))
  const frame=new T.LineBasicMaterial({color:0xff5a3c,depthTest:false,transparent:true})
- // cells: [格, 冲突, 机器定义, 管道的连接状态]。
- function preview(cells){
+ // 叠红的格：每格一个字节，按线性索引排成 w × (h·n) 的贴图。
+ const mask=new T.DataTexture(new Uint8Array(w*h*n),w,h*n,T.RedFormat,T.UnsignedByteType)
+ let marked=[]
+ // cells: [格, 冲突, 机器定义, 管道的连接状态]；冲突为 'frame' 时画红框，其余为真时叠红。
+ // fail：整批建不成，所有虚影都染红。
+ function preview(cells,fail){
   ghosts.clear()
+  for(const i of marked)mask.image.data[i]=0
+  marked=[]
   for(const [i,conflict,item,links] of cells){
    const [x,y,z]=chunks.point(i)
    const add=mesh=>{mesh.renderOrder=2;mesh.position.set(x,z*pitch,y);ghosts.add(mesh)}
-   if(item)add(new T.Mesh(models.tile(item,{links}).geometry,conflict?bad:good))
-   if(conflict){
+   if(item)add(new T.Mesh(models.tile(item,{links}).geometry,conflict||fail?bad:good))
+   if(conflict==='frame'){
     const wire=new T.LineSegments(outline,frame)
     add(wire);wire.position.y+=.27;wire.renderOrder=4
-   }
+   }else if(conflict){mask.image.data[i]=255;marked.push(i)}
   }
+  mask.needsUpdate=true
   draw()
  }
  // 描边：先把机器和管道画成编号缓冲（每格一个编号，记下是否管道），再逐像素比较上下左右四个邻像素。
@@ -122,24 +129,38 @@ void main(){
  gl_FragDepth=min(near,lit);
 }`,
  })
- // 指针扫过的物体提亮：最多 16 格，各带亮度，叠加在主画面上。
+ // 指针下的物体提亮，叠加在主画面上；指针离开即熄灭，不留拖尾。
  const glows=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-  uniforms:{ids:{value:ids.texture},lit:{value:new Float32Array(16)},amt:{value:new Float32Array(16)}},
+  uniforms:{ids:{value:ids.texture},lit:{value:-1}},
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`uniform sampler2D ids;uniform float lit[16],amt[16];
+  fragmentShader:`uniform sampler2D ids;uniform float lit;
+void main(){
+ vec4 a=texelFetch(ids,ivec2(gl_FragCoord.xy),0);
+ if(a.a==0.||dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.))!=lit)discard;
+ gl_FragColor=vec4(vec3(.3),1.);
+}`,
+ })
+ // 冲突格叠红：编号缓冲里属于冲突格的像素盖一层半透明红色。
+ const reds=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,transparent:true,
+  uniforms:{ids:{value:ids.texture},mask:{value:mask},w:{value:w}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D ids,mask;uniform float w;
 void main(){
  vec4 a=texelFetch(ids,ivec2(gl_FragCoord.xy),0);
  if(a.a==0.)discard;
- float i=dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.)),k=0.;
- for(int j=0;j<16;j++)if(lit[j]==i)k=max(k,amt[j]);
- if(k==0.)discard;
- gl_FragColor=vec4(vec3(.3),k);
+ float i=dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.))-1.;
+ if(texelFetch(mask,ivec2(mod(i,w),floor(i/w)),0).r==0.)discard;
+ gl_FragColor=vec4(1.,.22,.14,.55);
 }`,
  })
- const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows)
- quad.frustumCulled=shine.frustumCulled=false
- const rim=new T.Scene().add(shine,quad)
+ // 边线最后画，叠红和提亮不盖住黑线。
+ edges.transparent=true
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows),red=new T.Mesh(quad.geometry,reds)
+ quad.frustumCulled=shine.frustumCulled=red.frustumCulled=false
+ red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
+ const rim=new T.Scene().add(red,shine,quad)
  const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）。
@@ -152,8 +173,6 @@ void main(){
  }
  // 选中物体的描边色：物品管道橙、流体管道蓝、机器绿。
  const hues={item:0xff9a2e,fluid:0x3fa9ff,machine:0x4fe36a}
- // 扫过的格子：当前指针下的格常亮，离开后 fade 毫秒内淡出。
- const fade=600,trail=new Map()
  let lit=-1,aim=null
  function paint(){
   queued=false
@@ -170,20 +189,8 @@ void main(){
   renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
   for(const m of list)m.material=m.userData.material
   // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
-  if(aim){
-   const i=aim.length?read(...aim):-1
-   aim=null
-   if(i!==lit){if(lit>=0)trail.set(lit,performance.now());trail.delete(i);lit=i}
-  }
-  const now=performance.now(),{lit:li,amt}=glows.uniforms
-  li.value.fill(-1);amt.value.fill(0)
-  let k=0
-  if(lit>=0){li.value[0]=lit+1;amt.value[0]=1;k=1}
-  for(const [i,t] of trail){
-   const a=1-(now-t)/fade
-   if(a<=0||!chunks.cells[i]){trail.delete(i);continue}
-   if(k<16){li.value[k]=i+1;amt.value[k++]=a}
-  }
+  if(aim){lit=aim.length?read(...aim):-1;aim=null}
+  glows.uniforms.lit.value=lit>=0?lit+1:-1
   floor.visible=true;renderer.setClearColor(0x0b0e17,1)
   renderer.setRenderTarget(null);renderer.render(scene,camera)
   const calls=renderer.info.render.calls
@@ -198,7 +205,6 @@ void main(){
   renderer.render(rim,camera);renderer.render(front,camera)
   renderer.autoClear=true
   stats(calls)
-  if(trail.size)draw()
  }
  function update(){
   const scale=Math.min(width/16,height/11)*zoom
