@@ -12,7 +12,7 @@
 | 文档 | `npm run docs -- --check` | `docs/` | 索引是否最新、相对链接和锚点是否有效 |
 | 原生 Rust | `node scripts/core.js test` | 源码 | `sim-core` 的边界条件、M1 拓扑与结算、配方改动 |
 | 原生与 WASM 一致 | `node scripts/parity.js` | 现有的 `public/core.wasm` | WASM `experiment` 输出与原生 `m0` 完全相等，数据包倒序加载也一样 |
-| 界面集成 | `node scripts/check.js` | 现有的 `dist/` | Playwright 驱动本机 Chrome：校验、物品栏、模式、编辑、冲突、旋转、换层、拖拽铺管、管道连接、触控、撤销；会覆盖 `previews/` 下的截图 |
+| 界面集成 | `node scripts/check.js` | 现有的 `dist/` | Playwright 驱动本机 Chrome：校验、物品栏、模式、编辑、冲突、旋转、换层、拖拽铺管、管道连接、装舱室、触控、撤销；会覆盖 `previews/` 下的截图 |
 
 `npm test` 依次跑全部：文档检查、原生测试、`npm run build`、`parity.js`、`check.js`。
 

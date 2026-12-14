@@ -22,7 +22,7 @@
 - `texture` 可选，填图集里的贴图名（见 `scripts/art.js` 的 tiles，如 `steel`、`hull`、`drum_side`、`pipe_side`、`bricks`、`grate`）。颜色与贴图相乘，`#ffffff` 保留贴图原色；不写时用可染色的素面金属。
 - 模型坐标以 1/16 格为单位最好看，贴图按格内位置投影。
 
-核心按占地校验零件，见 `crates/sim-core/src/factory/mod.rs`。客户端 `src/content/validate.js` 按同样的占地范围校验。内置 type 里只有 `press` 和 `kiln` 有 2×2×2 的机身（`size` 写 `[2,2,2]` 时启用），其余 type 写了更大的 `size` 仍画单格外形。
+核心按占地校验零件，见 `crates/sim-core/src/factory/mod.rs`。客户端 `src/content/validate.js` 按同样的占地范围校验。内置 type 各有一套多格机身，`size` 与下表一致时启用，否则画单格外形（`crate`、`tank`、`battery` 只有单格外形）：`miner`、`press`、`kiln` 为 `[2,2,2]`，`crusher` 为 `[2,1,2]`，`washer`、`purifier`、`assembler` 为 `[2,2,1]`，`pump`、`generator` 为 `[2,1,1]`，`transformer` 为 `[1,1,2]`，`station` 为 `[2,1,2]`。默认包的舱位都开在这些机身留了实墙的格和面上；自己给内置 type 另排舱位时，舱室可能悬在机身外面。
 
 ## 检查
 

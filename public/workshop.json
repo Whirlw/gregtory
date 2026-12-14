@@ -22,22 +22,12 @@
       5
     ],
     [
-      2076,
-      "base:item_pipe",
-      5
-    ],
-    [
       2078,
       "base:item_pipe",
       5
     ],
     [
       2079,
-      "base:item_pipe",
-      5
-    ],
-    [
-      2081,
       "base:item_pipe",
       5
     ],
@@ -49,11 +39,6 @@
     [
       2085,
       "base:item_pipe",
-      5
-    ],
-    [
-      1884,
-      "base:fluid_pipe",
       5
     ],
     [
@@ -94,11 +79,6 @@
     [
       2016,
       "base:fluid_pipe",
-      10
-    ],
-    [
-      2144,
-      "base:item_pipe",
       10
     ],
     [
@@ -170,14 +150,14 @@
   "nodes": [
     {
       "key": "miner",
-      "cell": 2074,
+      "cell": 2073,
       "machine": "base:miner",
       "recipe": "base:run_miner",
       "initial": {}
     },
     {
       "key": "crusher",
-      "cell": 2077,
+      "cell": 2076,
       "machine": "base:crusher",
       "recipe": "base:run_crusher",
       "initial": {}

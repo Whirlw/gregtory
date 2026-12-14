@@ -86,6 +86,39 @@ void main(){
   mask.needsUpdate=true
   draw()
  }
+ // 可装舱室的面：拿着舱室时，装得下它的空舱位所在的面罩一层绿光，指针指着的那面更亮。隔着机身也看得见、点得到。
+ const spots=new T.Group(),face=new T.PlaneGeometry(1,1)
+ const lamp=opacity=>new T.MeshBasicMaterial({color:0x4fe36a,transparent:true,opacity,depthTest:false,depthWrite:false,side:T.DoubleSide})
+ const dim=lamp(.42),lit2=lamp(.8)
+ front.add(spots)
+ // list: [格, 面]，面依次是东、南、西、北、上、下。
+ function sockets(list){
+  spots.clear()
+  for(const [i,f] of list){
+   const [x,y,z]=chunks.point(i),mesh=new T.Mesh(face,dim),r=.52
+   mesh.position.set(x+[r,0,-r,0,0,0][f],z*pitch+.5+[0,0,0,0,r,-r][f],y+[0,r,0,-r,0,0][f])
+   if(f>3)mesh.rotation.x=-Math.PI/2
+   else if(!(f&1))mesh.rotation.y=Math.PI/2
+   mesh.renderOrder=3;mesh.userData={cell:i,face:f}
+   spots.add(mesh)
+  }
+  spots.updateMatrixWorld(true)
+  draw()
+ }
+ // 指针下最靠前的那个可装舱位；带 mark 时顺便把它点亮。
+ function socketAt(x,y,mark){
+  let hit=null
+  if(x!=null){
+   const rect=canvas.getBoundingClientRect()
+   ray.setFromCamera({x:(x-rect.left)*2/width-1,y:1-(y-rect.top)*2/height},camera)
+   hit=ray.intersectObjects(spots.children)[0]?.object??null
+  }
+  if(mark){
+   for(const m of spots.children)m.material=m===hit?lit2:dim
+   draw()
+  }
+  return hit?.userData
+ }
  // 描边：先把机器和管道画成编号缓冲（每格一个编号，记下是否管道），再逐像素比较上下左右四个邻像素。
  // 邻像素属于另一个更靠前的物体时，这个像素涂黑，所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
  // 相连的管段编号不同但表面连续，只在深度跳变时才画线。选中的物体改用彩色描边，与相连管段之间也画。
@@ -297,7 +330,7 @@ void main(){
   cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
   update()
  }
- return {state,chunks,preview,draw,pick,glow,home,move,pan,screen,heading,
+ return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
 }

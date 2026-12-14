@@ -22,8 +22,10 @@ const {state,chunks}=view
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
 const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
 // rot 是待放置机器的朝向：俯视顺时针转过几个 90°，管道不转。
+// item 是物品栏里选中的东西：机器和管道是注册表编号，舱室是它的 ID（字符串），没选是 0。
 let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0
-const hints={build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+const hatch=()=>typeof item==='string'?reg.hatches[item]:null
+const hints={hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
  // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
  const {layer}=state,level=$('level')
@@ -35,7 +37,7 @@ function sync(){
  if(i>=0){
   const [x,y,z]=chunks.point(i)
   $('info').textContent=(z===state.layer?'':'已选 · ')+(registry[chunks.cells[i]]?.name??'空格')+' · L'+(z+1)+'  ('+x+', '+y+')'
- }else $('info').textContent=mode==='modify'?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':item?'放置 '+registry[item].name:'从物品栏选要建的东西'
+ }else $('info').textContent=mode==='modify'?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':hatch()?'安装 '+hatch().name:item?'放置 '+registry[item].name:'从物品栏选要建的东西'
  view.draw()
 }
 const storage='factory.local.v1'
@@ -61,7 +63,7 @@ const send=connect(data=>{
  $('revision').title='拓扑检查 '+data.visited+' 格'
  $('undo').disabled=!data.undo
  $('message').textContent=''
- ready=true;sync();plan.refresh();disc.refresh();ghost()
+ ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
 },err=>notify(errors[err]??err),s=>{
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
@@ -89,11 +91,15 @@ const disc=wheel(view,registry,(i,d)=>{
  if(!send({op:'edit',edits}))notify('等待上次操作完成')
 })
 state.moved=disc.close
+// 拿着舱室时，看得见的各层里还空着、装得下它的舱位罩上绿光。
+function marks(){
+ view.sockets(mode==='build'&&hatch()?chunks.free(item).filter(([c])=>state.above||chunks.point(c)[2]<=state.layer):[])
+}
 // 指针下的建造虚影：空格显示待放置的模型，占用格整个叠红，待拆格显示红框。
 // 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- if(hovered<0||mode==='modify'||mode==='build'&&!item)return view.preview([])
+ if(hovered<0||mode==='modify'||mode==='build'&&(!item||hatch()))return view.preview([])
  if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
  const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),taken=(cover??[hovered]).filter(c=>chunks.cells[c])
  const single=cover?.length===1&&taken.length
@@ -101,21 +107,22 @@ function ghost(){
 }
 // 建造模式下把待放置的机器顺时针转 90°。
 function spin(){
- if(mode!=='build'||!item||registry[item].pipe)return
+ if(mode!=='build'||!item||hatch()||registry[item].pipe)return
  rot=(rot+1)%4;ghost()
 }
 function pick(next,id=item){
  plan.cancel();disc.close()
  mode=next;item=id
  // 选中物品后才显示模式按钮和分层遮板；Esc、右键或再点一次选中的格子取消选中。
- state.grid=!!item;$('tool').hidden=!item
+ // 舱室装在机器的面上，不分层，不铺遮板。
+ state.grid=!!item&&!hatch();$('tool').hidden=!item
  $('tool').dataset.mode=mode;$('toolIcon').innerHTML=icons.modes[mode];$('toolName').textContent=names[mode]
- $('spin').hidden=mode!=='build'||!item||!!registry[item].pipe
+ $('spin').hidden=mode!=='build'||!item||!!hatch()||!!registry[item].pipe
  bar.select(mode==='build'?item:-1)
- $('hint').textContent=hints[mode]
+ $('hint').textContent=hints[mode==='build'&&hatch()?'hatch':mode]
  if(mode==='modify')sync()
  else select(-1)
- ghost()
+ ghost();marks()
 }
 const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id))
 const cycle=()=>pick(order[(order.indexOf(mode)+1)%3])
@@ -140,10 +147,10 @@ $('speed').onclick=()=>{speed=speed===1?5:speed===5?20:1;$('speed').textContent=
 send({op:'init',packs,scenario})
 function layer(z){
  state.layer=Math.min(size[2]-1,Math.max(0,z))
- hovered=-1;disc.close();plan.level(state.layer);sync();ghost()
+ hovered=-1;disc.close();plan.level(state.layer);sync();ghost();marks()
 }
 // 层级可见性：切换当前层上方各层的显示。
-function above(){state.above=!state.above;sync()}
+function above(){state.above=!state.above;sync();marks()}
 // 层级栏的按钮：悬停或聚焦时在层级栏左边显示说明，与按钮顶边对齐。
 for(const [id,icon,title,key,text,act] of [
  ['above',icons.eye,'切换层级可见性','V','切换当前层级<em>上方</em>造物的可见性。',above],
@@ -182,6 +189,13 @@ window.onkeydown=e=>{
 bind($('map'),view,{
  click(x,y,type){
   if(!ready)return
+  // 拿着舱室：点泛绿光的面，把它装到那个舱位上。
+  if(mode==='build'&&hatch()){
+   const s=view.socketAt(x,y)
+   if(!s)notify('点泛绿光的面来安装舱室')
+   else if(!send({op:'hatch',index:s.cell,face:s.face,hatch:item}))notify('等待上次操作完成')
+   return
+  }
   // 修改和破坏点到多格机器的任意一格都算点中整台机器；建造时点的格是占地的西北下角。
   const at=view.pick(x,y,mode!=='build'&&'any'),i=mode==='build'?at:chunks.root(at)
   $('message').textContent=''
@@ -198,6 +212,7 @@ bind($('map'),view,{
   if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[edit]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
+  if(mode==='build'&&hatch())return view.socketAt(ready?x:null,y,true)
   // 拿着管道时和按下起拖取同一格，叠红的就是会从它拉出的那格。
   const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy'?'any':registry[item]?.pipe&&'layer')
   if(i===hovered)return

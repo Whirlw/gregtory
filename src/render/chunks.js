@@ -46,6 +46,21 @@ export class Chunks{
  root(i){
   return i>=0&&this.owner[i]>=0?this.owner[i]:i
  }
+ // 还空着、装得下舱室 id 的舱位：[格, 面] 的列表，格和面都按机器的朝向换算过。
+ free(id){
+  const list=[]
+  this.owner.forEach((o,i)=>{
+   const item=o===i&&this.registry[this.cells[i]]
+   if(!item?.sockets)return
+   const [x,y,z]=this.point(i)
+   for(const s of item.sockets){
+    if(s.hatch||s.accepts&&!s.accepts.includes(id))continue
+    const [[a,b,c],f]=turn(item,this.rots[i],s.cell,s.face),cell=this.index(x+a,y+b,z+c)
+    if(!this.hatches.get(cell)?.[f])list.push([cell,f])
+   }
+  })
+  return list
+ }
  point(i){
   return [i%this.w,Math.floor(i/this.w)%this.h,Math.floor(i/(this.w*this.h))]
  }

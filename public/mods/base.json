@@ -104,8 +104,18 @@
       "slots": {
         "base:ore": 8
       },
+      "size": [
+        2,
+        2,
+        2
+      ],
       "sockets": [
         {
+          "cell": [
+            1,
+            0,
+            0
+          ],
           "face": "east",
           "hatch": "base:item_out",
           "resource": "base:ore"
@@ -120,6 +130,11 @@
         "base:ore": 8,
         "base:crushed": 16
       },
+      "size": [
+        2,
+        1,
+        2
+      ],
       "sockets": [
         {
           "face": "west",
@@ -127,6 +142,11 @@
           "resource": "base:ore"
         },
         {
+          "cell": [
+            1,
+            0,
+            0
+          ],
           "face": "east",
           "hatch": "base:item_out",
           "resource": "base:crushed"
@@ -144,6 +164,11 @@
         "base:waste": 8,
         "base:concentrate": 16
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "sockets": [
         {
           "face": "west",
@@ -156,11 +181,21 @@
           "resource": "base:water"
         },
         {
+          "cell": [
+            1,
+            0,
+            0
+          ],
           "face": "east",
           "hatch": "base:item_out",
           "resource": "base:concentrate"
         },
         {
+          "cell": [
+            0,
+            1,
+            0
+          ],
           "face": "south",
           "hatch": "base:item_out",
           "resource": "base:waste"
@@ -244,8 +279,18 @@
       "slots": {
         "base:water": 2000
       },
+      "size": [
+        2,
+        1,
+        1
+      ],
       "sockets": [
         {
+          "cell": [
+            1,
+            0,
+            0
+          ],
           "face": "east",
           "hatch": "base:fluid_out",
           "resource": "base:water"
@@ -282,6 +327,11 @@
         "base:return": 12000,
         "base:water": 12000
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "sockets": [
         {
           "face": "up",
@@ -364,19 +414,34 @@
       "id": "base:generator",
       "name": "发电机",
       "type": "generator",
-      "slots": {}
+      "slots": {},
+      "size": [
+        2,
+        1,
+        1
+      ]
     },
     {
       "id": "base:transformer",
       "name": "配电站",
       "type": "transformer",
-      "slots": {}
+      "slots": {},
+      "size": [
+        1,
+        1,
+        2
+      ]
     },
     {
       "id": "base:station",
       "name": "变电站",
       "type": "station",
-      "slots": {}
+      "slots": {},
+      "size": [
+        2,
+        1,
+        2
+      ]
     },
     {
       "id": "base:battery",
@@ -393,6 +458,11 @@
         "base:brick": 10,
         "base:pump_part": 10
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "sockets": [
         {
           "face": "west",
@@ -400,11 +470,21 @@
           "resource": "base:plate"
         },
         {
+          "cell": [
+            0,
+            1,
+            0
+          ],
           "face": "south",
           "hatch": "base:item_in",
           "resource": "base:brick"
         },
         {
+          "cell": [
+            1,
+            0,
+            0
+          ],
           "face": "east",
           "hatch": "base:item_out",
           "resource": "base:pump_part"
