@@ -411,6 +411,8 @@ void main(){
  }
  return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
+  // 材质测试场景（?lab）用：单独关掉投影、接触压暗、描边和分界线这三遍。开关投影会让材质重编，阴影图也要重画。
+  passes({shadow,soot:s,edges:e}){light.castShadow=shadow;soot.visible=s;quad.visible=e;stale=true;draw()},
   // 调试用：读出或还原镜头。依次是转角、俯角、缩放、镜头中心的格坐标；画面还取决于画布的宽高，一并读出但不能设。
   pose(p){
    if(p){[angle,tilt,zoom,cx,cy]=p;resize()}

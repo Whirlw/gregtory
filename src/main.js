@@ -18,7 +18,8 @@ const {size,registry,packs,scenario,reg}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
-const query=new URLSearchParams(location.search),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
+// 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
+const query=new URLSearchParams(location.search),lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
 if(debug){
  debug.style.cssText='position:fixed;left:16px;top:152px;z-index:9;padding:8px;overflow:auto;font:inherit;font-size:16px;line-height:20px;color:#9fe8ff;background:#0b0e17;border:2px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
  debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
@@ -88,7 +89,7 @@ function notify(text){
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
 const errors={empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
-const send=connect(data=>{
+const send=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
   catch{notify('保存失败，请检查浏览器存储空间')}
@@ -291,3 +292,5 @@ bind($('map'),view,{
  },
 })
 sync()
+// 测试场景的代码按需加载，平时不请求。
+if(lab)import('./swatch.js').then(m=>m.open(view,models,registry,query)).catch(fail)

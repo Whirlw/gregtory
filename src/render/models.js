@@ -15,13 +15,14 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
-// 材质表。k 是类别：1 金属、2 漆面、3 橡胶；c 是底色；w 是新旧，0 全新，1 很旧。
+// 材质表。k 是类别：1 金属、2 漆面、3 橡胶；c 是底色；w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
+// 光洁度是同一类里拉开差别用的：铸铁和不锈钢都是金属，只靠底色深浅分不开；粗的反射弱、颗粒重、没有拉丝，亮的反过来。
 // 类别决定受光分几档、有没有高光、表面带什么纹理，都在下面的着色器里；零件只说自己是哪种材质。
-const mt=(k,c,w=.3)=>({k,c,w})
+const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
- cast:mt(1,0x41454c,.5),iron:mt(1,0x5a6068,.4),steel:mt(1,0x959da5),bright:mt(1,0xb6bdc4,.1),
+ cast:mt(1,0x474a50,.5,.1),iron:mt(1,0x5a6068,.4,.4),steel:mt(1,0x8e969e,.3,.7),bright:mt(1,0xaab1b8,.1,1),
  grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),
- rubber:mt(3,0x2b2e33),pit:mt(3,0x1f2226),
+ rubber:mt(3,0x34373c,.3,.6),pit:mt(3,0x1f2226,.3,0),
 }
 // 材质着色：接在通用材质后面，类别不为 0 的零件改用这里算出的颜色，贴图零件照旧。
 // 每个面先按受光定三档底亮度（阴影里一律落到暗档），再叠上面内的明暗落差、横纹和颗粒，合起来量化成几档；
@@ -29,7 +30,23 @@ export const M={
 //高光按法线查：镜头是正交的，视线方向固定，半角向量也就固定。
 // face 是零件表面上的二维位置和这个面的长宽，单位是 1/16 格，所以纹理的粗细不随零件大小变；
 // 面内弯曲始终按连续坐标算，只有细纹、颗粒和磨损随像素覆盖范围淡出。
+// 材质测试场景（?lab，见 src/swatch.js）调的全局倍数和开关：各类别自己的常数仍写在下面，这里只乘在上面。
+// 只有测试场景给材质加 LAB 宏，它们才是 uniform；平时是字面量 1 和 0，编译时折掉，画面和没有这些量时逐位相同。
+// 不能平时也用值为 1 的 uniform：D3D 下乘一个 uniform 会挡住常数折叠、改变乘加的合并方式，实测几万个像素差最低一位。
+const knobs={uBend:{value:1},uRows:{value:1},uGrain:{value:1},uWorn:{value:1},uEnv:{value:1},uSpec:{value:1},uSteps:{value:0},uQuant:{value:1}}
 const SURFACE=`
+#ifdef LAB
+uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
+#else
+#define uBend 1.
+#define uRows 1.
+#define uGrain 1.
+#define uWorn 1.
+#define uEnv 1.
+#define uSpec 1.
+#define uSteps 0.
+#define uQuant 1.
+#endif
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
@@ -40,7 +57,7 @@ float env(vec3 r){
  float roof=1.-smoothstep(.035,.18,abs(r.y-.64-.18*r.x));
  return sky+.62*horizon-.32*wall+.54*roof-.26*pillar*(1.-smoothstep(.4,.85,abs(r.y)));
 }
-vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
+vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  // 背着太阳的面一律算在阴影里。阴影图在这种面上正好落在明暗交界，查出来时有时无，镜头稍微一动就翻，整面跟着跳。
  if(dot(N,L)<.02)s=0.;
  float lit=dot(N,L)*s;
@@ -51,13 +68,14 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
  if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
  // 每类材质：三档底亮度、面内明暗的落差、横纹和颗粒的强弱、高光的宽窄和强弱、亮边的强弱、量化的档数。
  vec3 lv=paint?vec3(.5,.77,1.):vec3(.46,.6,.82);
- float rows=metal?.12:paint?.035:0.,grain=metal?.04:paint?.012:.12,steps=metal?7.:paint?12.:7.;
+ // 光洁度 m.z：金属越亮拉丝越明显、颗粒越细；橡胶越光颗粒越淡。
+ float rows=(metal?mix(.02,.14,m.z):paint?.035:0.)*uRows,grain=(metal?mix(.1,.025,m.z):paint?.012:mix(.12,.05,m.z))*uGrain,steps=(metal?7.:paint?12.:7.)+uSteps;
  float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,worn=0.;
  // 纹理固定在零件上。横纹只看跨纹方向，一条长边斜向镜头时也能保留清晰的拉丝。
  vec2 g=floor(f.xy)+.5;
  float k=(hash(g)-.5)*(1.-smoothstep(.55,1.,q));
  float row=(hash(vec2(1.,g.y))-.5)*(1.-smoothstep(.65,1.,w.y));
- if(e<1.&&min(f.z,f.w)>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=1.-smoothstep(.75,1.,q);
+ if(e<1.&&min(f.z,f.w)>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=(1.-smoothstep(.75,1.,q))*uWorn;
  vec2 n=vec2(f.z>0.?f.x/f.z-.5:f.x*.04,f.w>0.?f.y/f.w-.5:f.y*.04);
  if(tube)n=vec2(0.);
  // 法线沿面内位置略微弯一点，金属和漆面共用：正交镜头下平面只有一个反射方向，不弯的话反射和高光整面同亮同暗。
@@ -68,8 +86,9 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
   float tl=length(T),bl=length(B);
   // P 是指向相机的向量，消除面坐标轴交换和正反面带来的符号差异。
   float hand=sign(u2.x*u1.y-u1.x*u2.y);
-  // 主要只跨着纹路弯（像一张微微卷起的板）：两个方向弯得一样多的话板面成了鼓包，反射绕着面心成一圈圈的环。
-  if(tl>0.&&bl>0.)nn=normalize(N+hand*(T/tl*n.x*.1+B/bl*(n.y*.6+row*rows)));
+  // 只跨着纹路弯（像一张微微卷起的板）：两个方向都弯的话板面成了鼓包，反射绕着面心成环，太阳高光成了一团不规则的亮斑；
+  // 只弯一个方向，反射和高光都是顺着纹路的直带。
+  if(tl>0.&&bl>0.)nn=normalize(N+hand*B/bl*(n.y*.6*uBend+row*rows));
  }
  vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
  // 高光只出在朝着太阳的面上：半角高光本身不管面是否背光，镜头转到合适的角度，背光面也会整面亮起来。
@@ -78,27 +97,32 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
   // 金属不用面内的假明暗：亮度来自真的反射。镜头是正交的，一个平面上视线和法线都不变，整面会同亮同暗，
   // 所以让法线沿面内位置略微弯一点（像一块微微鼓起的板），再按横纹抖一下，反射就会在面上扫过去，转镜头时是一条带子在移动，不是整面跳变。
   // 圆柱本身的法线就绕着轴变，不再沿轴弯：沿轴一弯，高光的边就成了斜线，量化后是一排三角形锯齿。
-  b=.2+.32*max(dot(nn,L),0.)*s+.66*env(R)*(s>.5?1.:.6)+k*grain+worn*(sun?.14:0.);
-  spec=pow(max(dot(nn,H),0.),18.)*face*1.7;
+  // 粗糙的金属（铸铁）以漫反射为主，反射只剩一点；亮的金属（不锈钢）反过来。亮度压在 1.06 以内：
+  // 朝上的面反射的正好是天窗那一带，不压的话亮钢的顶面整片顶到纯白，和钢分不开，面上的反射带也看不见了。
+  b=.16+mix(.46,.26,m.z)*max(dot(nn,L),0.)*s+mix(.2,.52,m.z)*env(R)*(s>.5?1.:.6)*uEnv+k*grain+worn*(sun?.14:0.);
+  b=min(b,1.06);
+  spec=pow(max(dot(nn,H),0.),mix(8.,110.,m.z*m.z))*face*mix(.5,1.3,m.z)*uSpec;
  }else{
   // 漆面：底下是平整的漫反射，面内只有很缓的落差和极细的颗粒；上面一层清漆，淡淡映出环境，带一道宽而软的真高光。橡胶只有颗粒。
-  float d=dot(n,vec2(.82,.57));
-  b+=-d*.1*(sun?1.:.4)+k*grain-worn*.22;
+  // 面内落差只跨着纹路走，和清漆的反射带同向：以前斜着从一角落到对角，分档后是一条斜的明暗交界，像板子折了一道。
+  b+=-n.y*(paint?.05:.1)*(sun?1.:.4)+k*grain-worn*.22;
   if(paint){
-   b+=(env(R)-.66)*.14*(s>.5?1.:.5);
-   spec=pow(max(dot(nn,H),0.),26.)*face*.95;
+   b+=(env(R)-.66)*.14*(s>.5?1.:.5)*uEnv;
+   spec=pow(max(dot(nn,H),0.),26.)*face*.95*uSpec;
   }
  }
- b=floor(b*steps+.5)/steps;
+ // uQuant 为 0 时不分档，只在测试场景里用来看分档前的连续亮度。
+ if(uQuant>.5)b=floor(b*steps+.5)/steps;
  vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
- return c+floor(min(spec,1.)*3.+.5)/3.*(metal?.7*mix(base,vec3(1.),.85):.3*mix(base,vec3(1.),.7));
+ return c+(uQuant>.5?floor(min(spec,1.)*3.+.5)/3.:min(spec,1.))*(metal?.7*mix(base,vec3(1.),.85):.3*mix(base,vec3(1.),.7));
 }`
 export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})
  if(art.texture)material.map=art.texture
  material.onBeforeCompile=sh=>{
-  sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec2 mat;attribute vec4 face;varying vec2 vMat;varying vec4 vFace;varying vec3 vFlat;\nvoid main() {\nvMat=mat;vFace=face;vFlat=normalMatrix*normal;')
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec2 vMat;varying vec4 vFace;varying vec3 vFlat;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
+  Object.assign(sh.uniforms,knobs)
+  sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;\nvoid main() {\nvMat=mat;vFace=face;vFlat=normalMatrix*normal;')
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
   #if NUM_DIR_LIGHTS>0
   if(vMat.x>.5){
    float lit=1.;
@@ -116,10 +140,10 @@ export function createModels(art,resources,hatches={}){
   function finish(g,c,o){
    if(o.rot)g.rotateX(o.rot[0]).rotateY(o.rot[1]).rotateZ(o.rot[2])
    g.translate(c.x,c.y,c.z)
-   const m=o.mat,n=g.attributes.position.count,color=new T.Color(m?.c??o.tint??0xffffff),a=new Float32Array(n*3),k=new Float32Array(n*2)
-   for(let i=0;i<n;i++){color.toArray(a,i*3);if(m){k[i*2]=m.k;k[i*2+1]=m.w}}
+   const m=o.mat,n=g.attributes.position.count,color=new T.Color(m?.c??o.tint??0xffffff),a=new Float32Array(n*3),k=new Float32Array(n*3)
+   for(let i=0;i<n;i++){color.toArray(a,i*3);if(m){k[i*3]=m.k;k[i*3+1]=m.w;k[i*3+2]=m.g}}
    g.setAttribute('color',new T.BufferAttribute(a,3))
-   g.setAttribute('mat',new T.BufferAttribute(k,2))
+   g.setAttribute('mat',new T.BufferAttribute(k,3))
    if(!g.attributes.face)g.setAttribute('face',new T.BufferAttribute(new Float32Array(n*4),4))
    parts.push(g)
   }
@@ -711,5 +735,6 @@ export function createModels(art,resources,hatches={}){
    if(!sockets)sockets_(fixed,mask,port)
   },rot,size)
  }
- return {material,tile,unit,hatch}
+ // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。
+ return {material,tile,unit,hatch,model,knobs}
 }
