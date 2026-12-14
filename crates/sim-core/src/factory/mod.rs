@@ -114,9 +114,7 @@ pub struct Resource {
 /// Atlas names are short lowercase identifiers; the client decides whether one exists.
 fn art(name: &Option<String>) -> bool {
     name.as_ref().is_none_or(|s| {
-        (1..=32).contains(&s.len())
-            && s.bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        (1..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
     })
 }
 fn rgb(tint: Option<u32>) -> bool {
@@ -149,17 +147,23 @@ struct Part {
     shape: String,
     center: [f64; 3],
     size: [f64; 3],
-    color: String,
+    /// Name in the client's material table; the core only checks its form.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    material: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    color: Option<String>,
+    /// Pre-material packs named an atlas tile here; the client maps it to a material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     texture: Option<String>,
 }
 impl Part {
     fn valid(&self, extent: Size) -> bool {
         (self.shape == "box" || self.shape == "drum" && self.size[0] == self.size[1])
+            && art(&self.material)
             && art(&self.texture)
-            && self.color.len() == 7
-            && self.color.starts_with('#')
-            && self.color[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            && self.color.as_ref().is_none_or(|c| {
+                c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            })
             && (0..3).all(|i| {
                 let half = extent[i] as f64 / 2.;
                 self.size[i] > 0.

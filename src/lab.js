@@ -1,4 +1,5 @@
 import {validateModel} from './content/validate.js'
+import {M} from './render/models.js'
 const $=id=>document.getElementById(id)
 async function read(path){
  const response=await fetch(path,{cache:'no-store'})
@@ -25,7 +26,7 @@ export async function loadLab(){
  }))
  const [reg,reports]=await experiment([packs,scenario,2400,6000])
  const registry=[null,...Object.values(reg.machines)]
- for(const m of registry)if(m?.parts)validateModel(m)
+ for(const m of registry)if(m?.parts)validateModel(m,M)
  showReports(reg,scenario,reports)
  return {registry,reg,packs,scenario,size:scenario.size}
 }

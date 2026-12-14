@@ -1004,6 +1004,8 @@ vPhase=0.;
   b.box([1.5,1.5,14.5],[14.5,14.5,14.56],look(id),{fit:'t',only:'t'})
   b.box([1.5,14.5,1.5],[14.5,14.56,14.5],look(id),{fit:'s',only:'s'})
  })
+ // 旧数据包里零件的贴图名对应的材质，过渡用。
+ const OLD={hull:'grey',casing:'grey',steel:'steel',steel_top:'steel',steel_bottom:'iron',metal:'steel',drum_side:'steel',drum_top:'iron',pipe_side:'bright',grate:'cast',bricks:'brick',firebricks:'firebrick',wood:'wood',planks:'wood',glass:'glass',rubber:'rubber',copper:'copper'}
  // links 是管道自己的六向连接状态；mask 是核心算出的机器各面连通情况，port 是各面端口的资源单位。
  // rot 是机器的朝向；hatch 按 item.sockets 的顺序给出各舱位装着的舱室，不给时取数据包里自带的。
  function tile(item,{links=0,mask=0,above=false,below=false,port,rot=0,hatch}={}){
@@ -1015,10 +1017,12 @@ vPhase=0.;
    sockets?.forEach((s,k)=>hatchAt(fixed,...turn(item,rot,s.cell,s.face),hatch[k]))
    if(!item.parts&&shape===String(size))return large(wide(b),item)
    if(item.parts){
-    for(const {shape,center:[x,y,h],size:[w,d,t],color,texture} of item.parts){
-     const tex=hasTile(texture)?texture:'metal',tint=new T.Color(color).getHex()
-     if(shape==='box')wide(b).box([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],tex,{tint})
-     else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*8,tex,{tint,n:12,wrap:texture?4:1})
+    // 数据包的自定义零件：material 是材质表里的名字，color 可选，换掉材质的底色。
+    // 旧包写的是 texture（贴图名）和必填的 color：贴图名按 OLD 对到最接近的材质，白色当年表示「保留贴图原色」，所以不当底色用。
+    for(const {shape,center:[x,y,h],size:[w,d,t],color,material,texture} of item.parts){
+     const base=M[material]??M[OLD[texture]??'steel'],m=color&&(material||!/^#f{6}$/i.test(color))?{...base,c:new T.Color(color).getHex()}:base
+     if(shape==='box')b.solid([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],m)
+     else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*8,m,{n:16})
     }
    }else machines[item.type](b,item)
    // 阶位色：以后用来区分机器阶位，目前默认包不设。

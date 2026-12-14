@@ -397,6 +397,12 @@ fn invalid_content_and_model_bounds() {
     m.as_object_mut().unwrap().remove("type");
     m["parts"] = json!([{"shape":"box","size":[2,2,2],"center":[0.5,0.5,1],"color":"#ffffff"}]);
     assert!(reg(p.clone()).is_ok());
+    p["machines"][0]["parts"][0] =
+        json!({"shape":"box","size":[2,2,2],"center":[0.5,0.5,1],"material":"lampOk"});
+    assert!(reg(p.clone()).is_ok());
+    p["machines"][0]["parts"][0]["material"] = json!("no-dash");
+    assert!(reg(p.clone()).is_err());
+    p["machines"][0]["parts"][0]["material"] = json!("steel");
     p["machines"][0]["parts"][0]["size"][0] = json!(2.1);
     assert!(reg(p).is_err());
 }

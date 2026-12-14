@@ -26,4 +26,4 @@ npm run art
 
 ## 相关文档
 
-- [添加单格模型](../guides/machine-model.md)：`texture` 填的就是 tiles 里的名字
+- [添加单格模型](../guides/machine-model.md)：自定义零件现在写材质名，不再从图集取图；旧写法 `texture` 填的是 tiles 里的名字

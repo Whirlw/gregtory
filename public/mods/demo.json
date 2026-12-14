@@ -31,8 +31,7 @@
             0.94,
             0.16
           ],
-          "color": "#ffffff",
-          "texture": "hull"
+          "material": "grey"
         },
         {
           "shape": "box",
@@ -46,8 +45,7 @@
             0.88,
             0.08
           ],
-          "color": "#ffffff",
-          "texture": "steel_top"
+          "material": "steel"
         },
         {
           "shape": "drum",
@@ -61,8 +59,7 @@
             0.72,
             0.56
           ],
-          "color": "#ffffff",
-          "texture": "drum_side"
+          "material": "blue"
         },
         {
           "shape": "drum",
@@ -76,8 +73,7 @@
             0.8,
             0.09
           ],
-          "color": "#c9ced4",
-          "texture": "pipe_side"
+          "material": "bright"
         },
         {
           "shape": "drum",
@@ -91,8 +87,7 @@
             0.8,
             0.1
           ],
-          "color": "#c9ced4",
-          "texture": "pipe_side"
+          "material": "bright"
         },
         {
           "shape": "drum",
@@ -106,8 +101,7 @@
             0.56,
             0.08
           ],
-          "color": "#ffffff",
-          "texture": "drum_top"
+          "material": "iron"
         },
         {
           "shape": "box",
@@ -121,8 +115,7 @@
             0.12,
             0.1
           ],
-          "color": "#d9823f",
-          "texture": "metal"
+          "material": "copper"
         }
       ],
       "slots": {
