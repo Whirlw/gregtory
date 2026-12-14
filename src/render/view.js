@@ -6,9 +6,15 @@ export function createView(canvas,size,registry,art,models,stats){
  const [w,h,n]=size,scene=new T.Scene(),camera=new T.OrthographicCamera()
  const renderer=new T.WebGLRenderer({canvas,antialias:false})
  renderer.setClearColor(0x0b0e17)
- const light=new T.DirectionalLight(0xfff4e0,2.3)
- light.position.set(-4,8,3)
- scene.add(light,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
+ // 投影：平行光打一张硬边的阴影图，机器之间互相遮挡，也落在地面上。阴影图只跟着镜头看得见的那一片走，
+ // 每帧主画面前更新一次；中心按阴影图的像素取整，平移镜头时影子边缘不抖。
+ const light=new T.DirectionalLight(0xfff4e0,2.3),sun=new T.Vector3(-4,8,3).normalize(),MAP=2048
+ const aim0=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(sun,new T.Vector3(),new T.Vector3(0,1,0))),aim1=aim0.clone().invert()
+ light.castShadow=true
+ light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.0004;light.shadow.normalBias=.02
+ light.shadow.camera.near=1;light.shadow.camera.far=160
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.BasicShadowMap;renderer.shadowMap.autoUpdate=false
+ scene.add(light,light.target,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
  const chunks=new Chunks(scene,size,registry,models)
  const flat=(material,y)=>{
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
@@ -25,7 +31,10 @@ export function createView(canvas,size,registry,art,models,stats){
  ctx.fillStyle='#455766';ctx.fillRect(5,5,3,3)
  const ground=new T.CanvasTexture(tile)
  ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
- const floor=flat(new T.MeshBasicMaterial({map:ground}),-.02)
+ const floor=flat(new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
+ // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。
+ const shade=flat(new T.ShadowMaterial({opacity:.42}),-.015)
+ shade.receiveShadow=true
  // 当前层的半透明网格板：下层透过它压暗可见。按画布像素逐点判断，线宽恒为 1 像素、硬边，不随缩放糊开。
  // 网格分级：间距 1、4、16、64 格……取画面上间距不小于 16 像素的最细一级画暗线，再粗一级画亮线；缩小时细线整级消失。
  const sheet=flat(new T.ShaderMaterial({
@@ -52,7 +61,7 @@ void main(){
  sheet.renderOrder=1
  // 网格板和建造虚影在描边之后另画一遍，不参与描边。
  const front=new T.Scene(),ghosts=new T.Group()
- scene.add(floor);front.add(sheet,ghosts)
+ scene.add(floor,shade);front.add(sheet,ghosts)
  // 建造预览：半透明的模型本体。冲突格上已有的物体整个叠一层红色（同指针扫过的提亮），待拆格另加红框。
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
@@ -153,18 +162,24 @@ void main(){
  ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(ids,0)-1;
  vec4 a=texelFetch(ids,p,0);
  float da=texelFetch(depth,p,0).r,near=2.,lit=2.;
+ bool fold=false;
  bool own=a.a>0.&&id(a)==sel;
  for(int k=0;k<4;k++){
   ivec2 q=clamp(p+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0),ivec2(0),top);
   vec4 b=texelFetch(ids,q,0);
-  if(b.a==0.||b==a)continue;
+  if(b.a==0.)continue;
   float db=texelFetch(depth,q,0).r;
+  // 同一个物体内部：前面的零件挡住后面的零件、深度明显跳变的地方，在后面一侧画一条淡线，把零件分开。
+  if(b==a){if(a.a>.75&&da-db>gap)fold=true;continue;}
   // 背景旁一律画线；物体之间只画在后面的一侧；两段管道之间还要有明显的深度跳变。
   if(a.a==0.||db<da&&(a.a>.75||b.a>.75||da-db>gap))near=min(near,db);
   // 选中物体的外缘：与相连管段之间不论前后都画。
   if(!own&&id(b)==sel&&(a.a==0.||db<da||a.a<.75&&b.a<.75))lit=min(lit,min(db,a.a==0.?1.:da));
  }
- if(min(near,lit)>1.)discard;
+ if(min(near,lit)>1.){
+  if(!fold)discard;
+  gl_FragColor=vec4(.03,.04,.07,.42);gl_FragDepth=da;return;
+ }
  gl_FragColor=vec4(lit<=1.?hue:vec3(0.),1.);
  gl_FragDepth=min(near,lit);
 }`,
@@ -195,12 +210,36 @@ void main(){
  gl_FragColor=vec4(1.,.22,.14,.55);
 }`,
  })
+ // 接触压暗：拿编号缓冲的深度图，在每个像素周围成对取样。正交镜头下平面两侧的深度一高一低正好抵消，
+ // 只有凹进去的地方（墙根、零件接缝、料斗里面）两侧都更靠前，按凹的程度压暗。压暗量取成三档，不出渐变。
+ // 取样范围是半径 0.16 格以内的所有像素（最多 8 像素），镜头拉远到半径不足一个像素时不画。
+ const dims=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,transparent:true,
+  uniforms:{depth:{value:ids.depthTexture},span:{value:1},unit:{value:1}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D depth;uniform float span,unit;
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(depth,0)-1;
+ float d=texelFetch(depth,p,0).r,o=0.,c=0.,r=clamp(unit*.16,0.,8.);
+ if(d>=1.||r<1.)discard;
+ for(int y=0;y<=8;y++)for(int x=-8;x<=8;x++){
+  if(y==0&&x<=0||float(x*x+y*y)>r*r)continue;
+  ivec2 s=ivec2(x,y);
+  float a=(d-texelFetch(depth,clamp(p+s,ivec2(0),top),0).r)*span,b=(d-texelFetch(depth,clamp(p-s,ivec2(0),top),0).r)*span;
+  if(abs(a)<.6&&abs(b)<.6)o+=max(0.,a+b);
+  c+=1.;
+ }
+ float v=floor(min(1.,o/c*14.)*3.+.4)/3.;
+ if(v<=0.)discard;
+ gl_FragColor=vec4(.02,.03,.06,v*.5);
+}`,
+ })
  // 边线最后画，叠红和提亮不盖住黑线。
  edges.transparent=true
- const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows),red=new T.Mesh(quad.geometry,reds)
- quad.frustumCulled=shine.frustumCulled=red.frustumCulled=false
- red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
- const rim=new T.Scene().add(red,shine,quad)
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows),red=new T.Mesh(quad.geometry,reds),soot=new T.Mesh(quad.geometry,dims)
+ quad.frustumCulled=shine.frustumCulled=red.frustumCulled=soot.frustumCulled=false
+ soot.renderOrder=-1;red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
+ const rim=new T.Scene().add(soot,red,shine,quad)
  const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）。
@@ -225,17 +264,20 @@ void main(){
   if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
   const list=meshes()
   for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
-  floor.visible=false
+  // 地面只写深度不写编号：编号缓冲里它仍算背景，接触压暗要用它的深度。
+  floor.material=blank;shade.visible=false
   renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
   for(const m of list)m.material=m.userData.material
   // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
   if(aim){lit=aim.length?read(...aim):-1;aim=null}
   glows.uniforms.lit.value=lit>=0?lit+1:-1
-  floor.visible=true;renderer.setClearColor(0x0b0e17,1)
+  floor.material=paved;shade.visible=true;renderer.setClearColor(0x0b0e17,1)
+  renderer.shadowMap.needsUpdate=true
   renderer.setRenderTarget(null);renderer.render(scene,camera)
   const calls=renderer.info.render.calls
   // unit 是每格的画布像素数。网格板的最细一级：间距不小于 16 像素。
   const unit=ids.width/(camera.right-camera.left)
+  dims.uniforms.unit.value=unit;dims.uniforms.span.value=camera.far-camera.near
   let step=1
   while(step*unit<16)step*=4
   sheet.material.uniforms.step.value=step
@@ -256,6 +298,12 @@ void main(){
   const r=Math.cos(tilt)
   camera.position.set(Math.sin(angle)*r,Math.sin(tilt),Math.cos(angle)*r).multiplyScalar(dist).add(target)
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  // 阴影图盖住看得见的地面：半径取成 2 的半次幂的档位，缩放时不会每帧都变。
+  const reach=Math.hypot(camera.right,camera.top/Math.sin(tilt))+4,sr=Math.min(96,2**(Math.ceil(Math.log2(reach)*2)/2)),t=2*sr/MAP,box=light.shadow.camera
+  box.left=box.bottom=-sr;box.right=box.top=sr;box.updateProjectionMatrix()
+  const p=new T.Vector3(cx,0,cy).applyQuaternion(aim1)
+  p.x=Math.round(p.x/t)*t;p.y=Math.round(p.y/t)*t;p.applyQuaternion(aim0)
+  light.target.position.copy(p);light.position.copy(p).addScaledVector(sun,80);light.target.updateMatrixWorld()
   state.moved?.()
   draw()
  }

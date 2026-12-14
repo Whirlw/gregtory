@@ -134,7 +134,30 @@ export function createModels(art,resources,hatches={}){
     finish(g,face==='s'?{x:at[0]*U-.5,y:h*U,z:at[1]*U-.5+lift}:{x:at[0]*U-.5,y:h*U+lift,z:at[1]*U-.5},{tint})
    })
   }
-  return {box,drum,decal,plate}
+  // 平涂块：纯色不贴图，颜色就是 tint，明暗全靠光。顶面四条边倒角（bevel，默认 1 单位），斜面受光不同，自然出一条亮边。
+  function solid(a,b,tint,o={}){
+   const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
+   const w=(b[0]-a[0])/2*U,d=(b[1]-a[1])/2*U,h=(b[2]-a[2])/2*U,k=Math.min(o.bevel??1,(b[0]-a[0])/2,(b[1]-a[1])/2,b[2]-a[2])*U
+   const ring=(x,z,y)=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]],lo=ring(w,d,-h),mid=ring(w,d,h-k),top=ring(w-k,d-k,h)
+   const quads=[lo,[...top].reverse()]
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4
+    quads.push([lo[j],lo[i],mid[i],mid[j]])
+    if(k)quads.push([mid[j],mid[i],top[i],top[j]])
+   }
+   const pos=[],nor=[],uv=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3()
+   for(const q of quads){
+    e.set(q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]);g2.set(q[2][0]-q[1][0],q[2][1]-q[1][1],q[2][2]-q[1][2])
+    const n=e.cross(g2).normalize()
+    for(const i of [0,1,2,0,2,3]){pos.push(...q[i]);nor.push(n.x,n.y,n.z);uv.push(r[0]+r[2]/2,r[1]+r[3]/2)}
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   finish(g,c,{...o,tint})
+  }
+  return {box,drum,decal,plate,solid}
  }
  // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
  // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。
@@ -353,7 +376,7 @@ export function createModels(art,resources,hatches={}){
  }
  const bigs={
   // 采矿机 3×3×3：钢甲板中间偏东立一座两节格构井架，架顶两片耳板夹着大天轮；西边是卷扬机房，两根斜撑从架顶落到房顶，
-  // 钢缆从天轮拉到卷扬机；东墙中间是出矿仓。贴图整面一框，不按格分块。
+  // 钢缆从天轮拉到卷扬机；矿斗在架腰卸矿，顺一条溜槽滑进东墙的矿仓。贴图整面一框，不按格分块。
   miner:['3,3,3',b=>{
    b.plate([0,0,0],[48,48,3],{side:'steel',t:'steel_top',b:'steel_bottom'})
    b.plate([18,12,3],[42,36,3.6],'stripes')
@@ -367,36 +390,75 @@ export function createModels(art,resources,hatches={}){
    b.raw([1,16,19],[17,32,19.1],'engine_top',{fit:'t',only:'t'})
    for(const y of [16.5,29])b.raw([13.75,y,15.3],[16.25,y+2.5,38.2],'metal',{rot:[0,0,-.563],tint:0x7d848c})
    b.raw([15.1,23.6,15.4],[15.9,24.4,46.6],'metal',{rot:[0,0,-.464],tint:RUBBER})
-   b.plate([38,16,3],[48,32,15],{side:'bars',t:'grate'})
-   b.plate([38,20,15],[44,28,21],'bars')
+   b.plate([38,16,3],[48,32,16],{side:'steel',t:'grate'})
+   b.raw([35,20,20],[48,21,22.5],'metal',{rot:[0,0,-.5],tint:DARK})
+   b.raw([35,27,20],[48,28,22.5],'metal',{rot:[0,0,-.5],tint:DARK})
+   b.raw([35,20,19.6],[48,28,20.6],'metal',{rot:[0,0,-.5],tint:STEEL})
   }],
-  // 粉碎机 2×2×2：一整块钢机座，上面扣一只倒锥料斗，斗底露出破碎辊；正面一块机铭和一只飞轮。料从西墙进、东墙出。
+  // 粉碎机 2×2×2（平涂切片）：不用方块贴图，全是纯色块和纯色圆柱，细节靠倒角、箍、筋这些几何体。
+  // 料从西墙进，由斗式提升机提到顶上，机头伸到料斗上方卸料；料斗底下是一对破碎辊，碎料落进机身从东墙出。
+  // 西南角的电机用皮带带着机身正面的飞轮。
   crusher:['2,2,2',b=>{
-   b.plate([0,0,0],[32,30,16],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.drum([16,15],[16,30],12.5,'hull',{n:4,wrap:4,turn:Math.PI/4,top:20.5,fit:true,open:true})
-   b.raw([8,7,16],[24,23,24],{side:'bars',t:'wheels'},{fit:'t'})
-   sign(b,'s',[3,30,0],'d_crusher')
-   b.drum([25,8],[30,32],6,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'y',n:12,tint:STEEL,fit:true})
+   const BASE=0x3c4047,BODY=0x727a84,TRIM=0x484d55,PALE=0xb8bfc6,PIT=0x24272c,WARN=0xe0a422,MOTOR=0x4f6480,ROLL=0xd3d8dd
+   const pipe=(at,span,r,tint,o)=>b.drum(at,span,r,'flat',{n:12,tint,fit:true,...o})
+   b.solid([0,0,0],[32,32,3],BASE)
+   // 机身：底下一圈深色踢脚，正面两道筋。
+   b.solid([12,0,3],[32,30,6],TRIM,{bevel:0})
+   b.solid([12,0,6],[32,30,20],BODY)
+   for(const x of [13,29])b.solid([x,30,6],[x+2,31,19],TRIM,{bevel:.5})
+   // 料斗：倒锥斗身，斗口一圈沿，斗底是深色的破碎腔和两根辊。
+   b.drum([22,15],[20,30],11.4,'flat',{n:4,turn:Math.PI/4,top:14,tint:PALE,open:true})
+   for(const [p,q] of [[[12,5,30],[32,6.5,31.5]],[[12,23.5,30],[32,25,31.5]],[[12,6.5,30],[13.5,23.5,31.5]],[[30.5,6.5,30],[32,23.5,31.5]]])b.solid(p,q,TRIM,{bevel:.5})
+   b.solid([14,7,20],[30,23,20.6],PIT,{bevel:0})
+   for(const x of [18.5,25.5])pipe([x,22.5],[8,22],3.2,ROLL,{axis:'y',n:8})
+   // 提升机：底座、立筒（两道法兰）、机头（一圈警示色）、卸料嘴。
+   b.solid([0,0,3],[10,16,16],BODY)
+   b.solid([2,4,16],[8,12,33],BODY,{bevel:0})
+   for(const h of [21,27])b.solid([1.4,3.4,h],[8.6,12.6,h+1.2],TRIM,{bevel:.4})
+   b.solid([1,3,33],[17,13,38],BODY,{bevel:1.5})
+   b.solid([.7,2.7,33.8],[17.3,13.3,35.4],WARN,{bevel:0})
+   b.solid([12,5,29],[17,11,33],TRIM,{bevel:0})
+   // 电机：机脚、带散热箍的机壳、皮带轮。
+   b.solid([2,19,3],[10,29,4.5],TRIM,{bevel:.5})
+   pipe([6,8.5],[18,30],4.3,MOTOR,{axis:'y'})
+   for(const y of [20,23,26])pipe([6,8.5],[y,y+1],4.9,TRIM,{axis:'y'})
+   pipe([6,8.5],[30,31.6],2.2,PIT,{axis:'y',n:8})
+   // 机身正面一道腰线，四角各一颗螺栓。
+   b.solid([15,30,13],[29,30.4,14],TRIM,{bevel:0})
+   for(const x of [16,27.5])for(const h of [7.5,17])b.solid([x,30,h],[x+1,30.6,h+1],PALE,{bevel:0})
+   // 飞轮和皮带。
+   pipe([23,12.5],[30,32],7,TRIM,{axis:'y'})
+   pipe([23,12.5],[32,32.6],5.4,PIT,{axis:'y'})
+   pipe([23,12.5],[32.6,33],2.2,ROLL,{axis:'y',n:8})
+   b.raw([5.5,30.4,10.1],[23.5,31.4,10.9],'flat',{rot:[0,0,.218],tint:PIT})
   }],
-  // 洗矿机 3×2×1：一整条水槽，上面横卧一只滚筒筛；西北角是阀室（进料、进水、回水都接在它上面），东头和西南角各一个出料箱。
+  // 洗矿机 3×2×1：北排一条线——西头的给料箱（进料、进水、回水都接在它上面）把矿浆送进滚筒筛，筛上的精矿从东头的出料箱出去；
+  // 筛下的泥水落进南半边的沉淀池，尾砂由一条斜刮板拉上来，送进西南角的尾砂箱。
   washer:['3,2,1',b=>{
    b.plate([0,0,0],[48,32,5],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.plate([17,3,5],[45,29,5.5],'water',{edge:0})
+   b.plate([17,2,5],[46,30,5.5],'water',{edge:0})
    b.plate([0,0,5],[16,16,16],'panel')
-   b.plate([1,18,5],[15,32,15],'bars')
-   b.plate([40,0,5],[48,15,15],'bars')
-   b.drum([17,10.5],[18,40],8,{side:'grate',t:'rotor',b:'rotor'},{axis:'x',n:12,wrap:4,fit:true})
-   for(const x of [21,35])b.drum([17,10.5],[x,x+2],8.8,'pipe_side',{axis:'x',n:12,tint:DARK,fit:true})
+   b.plate([40,0,5],[48,16,16],{side:'steel',t:'grate'})
+   b.drum([8,10.5],[16,40],5.5,{side:'grate',t:'rotor',b:'rotor'},{axis:'x',n:12,wrap:4,fit:true})
+   for(const x of [19,35])b.drum([8,10.5],[x,x+2],6.3,'pipe_side',{axis:'x',n:12,tint:DARK,fit:true})
+   for(const x of [19,35])b.plate([x,1.5,5],[x+2,14.5,7],'steel')
+   b.plate([0,16,5],[16,32,13],{side:'steel',t:'grate'})
+   b.raw([15,20,8.5],[33,28,9.5],'deck',{rot:[0,0,-.27],fit:true})
+   for(const y of [19,28])b.raw([15,y,8.5],[33,y+1,11],'metal',{rot:[0,0,-.27],tint:DARK})
   }],
-  // 补水泵 2×1×1：卧式电机带蜗壳，东头是出水箱，吸水管朝上。
+  // 补水泵 2×1×1：卧式电机带蜗壳。吸水管从蜗壳正面弯下去插进井口，出水管从蜗壳顶上拐进东头的出水箱。
   pump:['2,1,1',b=>{
-   b.plate([0,2,0],[32,14,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.drum([8,7],[2,14],4.6,{side:'cell_side',t:'fan',b:'fan'},{axis:'x',n:10,wrap:2,fit:true})
-   for(const x of [4,11])b.drum([8,7],[x,x+1],5.1,'pipe_side',{axis:'x',n:10,tint:DARK,fit:true})
-   b.drum([8,7],[14,17],1.6,'pipe_side',{axis:'x',n:8,tint:LIGHT,fit:true})
-   b.drum([8,7.5],[17,23],6,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'x',n:12,tint:STEEL,fit:true})
-   b.plate([23,1,2],[32,15,15],'bars')
-   b.drum([20,8],[12,16],1.8,{side:'pipe_side',t:'pipe_in'},{n:8,tint:LIGHT,...round})
+   b.plate([0,0,0],[32,16,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
+   b.drum([7,7],[2,13],4.6,{side:'cell_side',t:'fan',b:'fan'},{axis:'x',n:10,wrap:2,fit:true})
+   for(const x of [4,10])b.drum([7,7],[x,x+1],5.1,'pipe_side',{axis:'x',n:10,tint:DARK,fit:true})
+   b.drum([7,7],[13,16],1.6,'pipe_side',{axis:'x',n:8,tint:LIGHT,fit:true})
+   b.drum([7,7.5],[16,21],5.5,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'x',n:12,tint:STEEL,fit:true})
+   b.plate([24,0,2],[32,16,16],'panel')
+   b.drum([7,13],[18.5,25],1.8,'pipe_side',{axis:'x',n:8,tint:LIGHT,fit:true})
+   b.drum([18.5,7],[11,14.8],1.8,'pipe_side',{n:8,tint:LIGHT,fit:true})
+   b.drum([18.5,7.5],[12,14.5],1.6,'pipe_side',{axis:'y',n:8,tint:LIGHT,fit:true})
+   b.drum([18.5,13.5],[2,9],1.6,'pipe_side',{n:8,tint:LIGHT,fit:true})
+   b.drum([18.5,13.5],[2,4],2.5,{side:'pipe_side',t:'steel_top'},{n:8,tint:DARK,...round})
   }],
   // 净水机 2×2×1：西北角是集水箱，东侧两根滤柱，西南角是沉淀槽。
   purifier:['2,2,1',b=>{
@@ -410,15 +472,19 @@ export function createModels(art,resources,hatches={}){
    b.plate([1,18,2],[15,31,8],{side:'bars',t:'filter'})
    b.drum([8,10.5],[16,19],1.4,'pipe_side',{axis:'x',n:6,tint:STEEL,fit:true})
   }],
-  // 组装机 3×2×2：一整块工作台，背后一面两层高的控制柜墙，台上一块装配板、一件半成品，柜墙伸出一条悬臂吊着工具头。三面进出料都开在台身上。
+  // 组装机 3×2×2：一整块工作台，背后一面两层高的控制柜墙；台前立两根柱子托一条导轨，桥架一头搭在柜墙上、一头搭在导轨上，
+  // 桥上吊着工具头，正对台面装配板上的半成品。三面进出料都开在台身上。
   assembler:['3,2,2',b=>{
    b.plate([0,0,0],[48,32,14],{side:'steel',t:'steel_top',b:'steel_bottom'})
    b.plate([0,0,14],[48,10,32],'panel')
-   sign(b,'s',[4,10,15],'d_screen');sign(b,'s',[28,10,15],'d_assembler')
-   b.plate([18,14,14],[42,30,15],'deck')
-   b.raw([26,18,15],[34,26,20],'gearbox',{fit:true})
-   b.plate([28,10,26],[32,24,29],'stripes')
-   b.drum([30,22],[20,26],1.4,'pipe_side',{n:8,tint:DARK,fit:true})
+   sign(b,'s',[2,10,15],'d_screen')
+   b.plate([18,12,14],[46,28,15],'deck')
+   b.raw([26,16,15],[34,24,20],'gearbox',{fit:true})
+   for(const x of [17,44])b.plate([x,29,14],[x+3,32,29],'steel')
+   b.plate([16,29,29],[48,32,32],'stripes')
+   b.plate([27,10,29],[33,29,32],'steel')
+   b.plate([27,17,26],[33,23,29],'panel')
+   b.drum([30,20],[21,26],1.4,'pipe_side',{n:8,tint:DARK,fit:true})
   }],
   // 发电机 3×2×2：滑橇上一台带筋的长机体，西头是百叶散热器，顶上两根排气管，东头接一只大发电机筒。
   generator:['3,2,2',b=>{
@@ -435,12 +501,16 @@ export function createModels(art,resources,hatches={}){
    for(const x of [10,16,22])b.drum([x,8],[23,32],2,'cell_top',{n:8,tint:CERAMIC,top:.9,...round})
    sign(b,'s',[8,15,4],'d_energy_multi')
   }],
-  // 变电站 2×2×2：花纹钢地台，后半是不锈钢配电房，房顶三根瓷套管；前院一座门型构架。
+  // 变电站 2×2×2：花纹钢地台，后半是不锈钢配电房，房顶三根瓷套管；前院一座门型构架，横梁下吊三串绝缘子，三根导线从绝缘子引到套管顶。
   station:['2,2,2',b=>{
    b.plate([0,0,0],[32,32,1.5],{side:'steel',t:'deck',b:'steel_bottom'})
    b.plate([2,2,1.5],[30,18,19.5],'stainless')
    sign(b,'s',[8,18,2.5],'d_energy_in')
-   for(const x of [8,16,24])b.drum([x,10],[19.5,29],2.2,'cell_top',{n:8,tint:CERAMIC,top:1,...round})
+   for(const x of [8,16,24]){
+    b.drum([x,10],[19.5,28],2.2,'cell_top',{n:8,tint:CERAMIC,top:1,...round})
+    b.drum([x,23.5],[25,30],1.5,'cell_top',{n:8,tint:CERAMIC,...round})
+    b.raw([x-.4,9.6,26],[x+.4,23.9,26.8],'metal',{rot:[.21,0,0],tint:COPPER})
+   }
    for(const x of [3,26])b.plate([x,22,1.5],[x+3,25,30],'steel')
    b.plate([2,21.5,30],[30,25.5,33],'stripes')
   }],
@@ -467,7 +537,8 @@ export function createModels(art,resources,hatches={}){
    b.box([24,24,4],[30,30,11],{side:'steel',s:'screen',t:'control'},{fit:'st'})
    b.drum([28,6],[15,23],2.4,{side:'cell_side',t:'cell_top'},{n:8,wrap:2,...round})
   }],
-  // 制砖机 3×3×2：钢底台上一座瓶形砖窑，圆窑身收成窑颈，正面是窑门；西北角是进料的燃烧室，东北角是出砖箱。
+  // 制砖机 3×3×2：钢底台上一座瓶形砖窑，圆窑身收成窑颈，正面是烧火的窑门；西北角是压坯机，尾砂从北墙进，压成的坯码进窑里；
+  // 东北角是出砖台，台上码着烧好的砖。
   kiln:['3,3,2',b=>{
    b.plate([0,0,0],[48,48,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
    b.drum([24,26],[2,16],21,'bricks',{n:16,wrap:8,...round})
@@ -476,8 +547,11 @@ export function createModels(art,resources,hatches={}){
    b.drum([24,26],[33,34.5],9.5,{side:'firebricks',t:'pipe_casing'},{n:16,wrap:8,...round})
    b.plate([16,44,2],[32,48,18],'bricks',{edge:0})
    sign(b,'s',[16,48,2],'d_furnace')
-   b.plate([1,0,2],[15,13,16],'firebox')
-   b.plate([36,1,2],[48,15,15],'bars')
+   b.plate([0,0,2],[16,14,16],'panel')
+   b.drum([8,7],[16,22],3,'pipe_side',{n:8,tint:LIGHT,fit:true})
+   b.plate([4,3,22],[12,11,24],'steel')
+   b.plate([36,0,2],[48,16,12],{side:'steel',t:'grate'})
+   b.plate([38,3,12],[46,13,16],'bricks',{edge:0})
    b.plate([0,18,2],[7,30,14],'bricks',{edge:0})
   }],
  }

@@ -20,7 +20,7 @@ const tiles={
  pipe_side:[B+'pipe/pipe_side'],pipe_in:[B+'pipe/pipe_normal_in'],pipe_large_in:[B+'pipe/pipe_large_in'],pipe_small_in:[B+'pipe/pipe_small_in'],
  duct_side:[B+'pipe/pipe_duct_side'],duct_in:[B+'pipe/pipe_duct_in'],drill:[B+'pipe/miner_pipe'],
  insulation:[B+'cable/insulation_5'],cable_end:[B+'cable/insulation_2'],wire_side:[B+'material_sets/dull/wire_side'],wire_end:[B+'material_sets/dull/wire_end'],
- frame:[B+'material_sets/dull/frame_gt'],metal:[B+'material_sets/dull/block'],
+ frame:[B+'material_sets/dull/frame_gt'],metal:[B+'material_sets/dull/block'],flat:['#ffffff'],
  crate:[B+'storage/crates/metal_crate'],drum_side:[B+'storage/drums/drum/side'],drum_top:[B+'storage/drums/drum/top'],
  floor:[B+'stones/light_concrete/tiled'],panel:[C+'mechanic/machine_casing_turbine_steel'],deck:[C+'voltage/lv/top'],
  // 贴花：只有图案，底下透明，贴在机身的墙上。
