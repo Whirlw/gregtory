@@ -27,7 +27,12 @@ try{
  await p.getByRole('button',{name:'关闭'}).click()
  // 物品栏：按名字点选格子，随即进入建造模式。
  const build=name=>p.getByRole('button',{name,exact:true}).click()
- const toLayer=n=>p.getByRole('button',{name:'L'+n,exact:true}).click()
+ // 层级栏没有层号按钮：按上升、下降直到当前层图标的 data-layer 等于 n。模式按钮同理按到目标模式为止。
+ const toLayer=async(n,how='click')=>{
+  for(let z;(z=+await p.getAttribute('#level','data-layer'))!==n;)await p[how](z<n?'#up':'#down')
+ }
+ const mode=()=>p.getAttribute('#tool','data-mode')
+ const toMode=async(m,how='click')=>{while(await mode()!==m)await p[how]('#tool')}
  // 地图格（相对中心格的偏移，层号从 1 起）在页面上的坐标，公式与 src/render/view.js 的镜头一致。
  const tile=async(x,y,z,h=0,angle=.32)=>{
   const rect=await p.locator('#map').boundingBox()
@@ -36,8 +41,11 @@ try{
   return [rect.x+rect.width/2+scale*(x*c-y*s),rect.y+rect.height/2+scale*(.79*(x*s+y*c)-.613*((z-2)*1.16+h))]
  }
  await p.click('#rotate')
+ // 没选中物品时不显示模式按钮，选中后才出现。
+ assert.ok(await p.locator('#tool').isHidden())
  await build('缓冲罐')
- assert.equal(await p.getAttribute('#build','aria-pressed'),'true')
+ assert.ok(await p.locator('#tool').isVisible())
+ assert.equal(await mode(),'build')
  assert.equal(await p.getByRole('button',{name:'缓冲罐',exact:true}).getAttribute('aria-pressed'),'true')
  const at=await tile(2,3,3,0,.32+Math.PI/2)
  await p.mouse.click(...at)
@@ -49,9 +57,21 @@ try{
  await p.getByText('该格已被占用').waitFor()
  await p.keyboard.press('PageDown')
  assert.equal(await info(),'已选 · '+placed)
- assert.equal(await p.locator('#range').textContent(),'L1 – L2')
+ assert.equal(await p.getAttribute('#level','data-layer'),'2')
  await p.keyboard.press('PageUp')
- await p.click('#destroy')
+ // E 升层、Q 降层，V 切换当前层上方造物的可见性；到顶层时上升按钮不可用。
+ assert.ok(await p.isDisabled('#up'))
+ await p.keyboard.press('q')
+ assert.equal(await p.getAttribute('#level','data-layer'),'2')
+ await p.keyboard.press('v')
+ assert.equal(await p.getAttribute('#above','aria-pressed'),'true')
+ await p.getByRole('button',{name:'切换层级可见性'}).click()
+ assert.equal(await p.getAttribute('#above','aria-pressed'),'false')
+ await p.keyboard.press('e')
+ assert.equal(await p.getAttribute('#level','data-layer'),'3')
+ // Tab 按修改、建造、破坏循环：现在是建造，按一次到破坏。
+ await p.keyboard.press('Tab')
+ assert.equal(await mode(),'destroy')
  await p.mouse.click(...at)
  await version(2)
  assert.match(await info(),/空格/)
@@ -59,9 +79,9 @@ try{
  await version(3)
  assert.equal(await info(),placed)
  await p.setViewportSize({width:390,height:844})
- await p.getByRole('button',{name:'L1'}).tap()
+ await toLayer(1,'tap')
  await p.tap('#home')
- await p.tap('#modify')
+ await toMode('modify','tap')
  await snap('framework-mobile')
  await p.tap('#openLab')
  await p.getByRole('button',{name:'无回水出口'}).tap()
@@ -92,7 +112,8 @@ try{
  await p.mouse.move(...from)
  await p.mouse.down()
  await drag([from[0]+8,from[1]])
- await p.locator('#layers button[value="2"]').dispatchEvent('pointerdown')
+ await p.locator('#up').dispatchEvent('pointerdown')
+ await p.locator('#up').dispatchEvent('pointerdown')
  await drag(await tile(-5,4,3),await tile(-3,4,3))
  assert.match(await p.locator('#summary').textContent(),/L1 \/ L2 \/ L3 · 新建 5 格 · 改接 0 格 · 冲突 0/)
  await snap('m1-route')
@@ -118,8 +139,8 @@ try{
  assert.equal(loaded.entries.find(e=>e.cell===2080).ports[4],null)
  await p.setViewportSize({width:1200,height:800})
  await p.click('#home')
- await p.click('#modify')
- await p.getByRole('button',{name:'L1'}).click()
+ await toMode('modify')
+ await toLayer(1)
  await p.mouse.click(...await tile(0,0,1,.4))
  await p.locator('#title').filter({hasText:'洗矿机'}).waitFor()
  await snap('m1')
@@ -158,7 +179,8 @@ try{
  await p.getByText(/^无法铺设：/).waitFor()
  // 右键退出建造，回到修改模式。
  await p.mouse.click(...await tile(-6,2,1),{button:'right'})
- assert.equal(await p.getAttribute('#modify','aria-pressed'),'true')
+ assert.equal(await mode(),'modify')
+ assert.ok(await p.locator('#tool').isHidden())
  // 修改模式：点 L3 的旁路管弹出圆盘，从圆心朝东（默认镜头下是右下）拖出去松手，断开这一面。
  await toLayer(3)
  const node=await tile(2,0,3,.5)

@@ -10,39 +10,50 @@ export function createView(canvas,size,registry,art,models,stats){
  light.position.set(-4,8,3)
  scene.add(light,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
  const chunks=new Chunks(scene,size,registry,models)
- const pixels=(source,repeat)=>{
-  const t=new T.CanvasTexture(source)
-  t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter
-  t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...repeat)
-  t.anisotropy=renderer.capabilities.getMaxAnisotropy()
-  return t
- }
  const flat=(material,y)=>{
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
   mesh.rotation.x=-Math.PI/2
   mesh.position.set((w-1)/2,y,(h-1)/2)
   return mesh
  }
- // 地面：压暗的混凝土地砖，每格一张贴图。
- const floor=flat(new T.MeshBasicMaterial({map:pixels(art.canvas('floor'),[w,h]),color:0x56616d}),-.02)
- // 当前层的半透明网格板：下层透过它压暗可见。每格 32 像素、线宽 1 像素，每 4 格一条亮线。
- const grid=document.createElement('canvas')
- grid.width=grid.height=128
- const ctx=grid.getContext('2d')
- ctx.fillStyle='#0f6a94';ctx.globalAlpha=.36;ctx.fillRect(0,0,128,128)
- const line=(color,alpha,step)=>{
-  ctx.fillStyle=color;ctx.globalAlpha=alpha
-  for(let i=0;i<128;i+=step)for(const r of [[i,0,1,128],[0,i,128,1]]){ctx.clearRect(...r);ctx.fillRect(...r)}
- }
- line('#3fd0f5',.42,32);line('#8cecff',.85,128)
- const sheet=flat(new T.MeshBasicMaterial({map:pixels(grid,[w/4,h/4]),transparent:true,depthWrite:false}),0)
+ // 地面：最初版的深蓝灰方砖，每格一块，左上两条暗缝，角上一个亮点。
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=64
+ const ctx=tile.getContext('2d')
+ ctx.fillStyle='#253441';ctx.fillRect(0,0,64,64)
+ ctx.fillStyle='#192632';ctx.fillRect(0,0,64,2);ctx.fillRect(0,0,2,64)
+ ctx.fillStyle='#455766';ctx.fillRect(5,5,3,3)
+ const ground=new T.CanvasTexture(tile)
+ ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
+ const floor=flat(new T.MeshBasicMaterial({map:ground}),-.02)
+ // 当前层的半透明网格板：下层透过它压暗可见。按画布像素逐点判断，线宽恒为 1 像素、硬边，不随缩放糊开。
+ // 网格分级：间距 1、4、16、64 格……取画面上间距不小于 16 像素的最细一级画暗线，再粗一级画亮线；缩小时细线整级消失。
+ const sheet=flat(new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{step:{value:1},fill:{value:true}},
+  vertexShader:`varying vec2 vP;
+void main(){
+ vec4 p=modelMatrix*vec4(position,1.);
+ vP=p.xz+.5;
+ gl_Position=projectionMatrix*viewMatrix*p;
+}`,
+  fragmentShader:`uniform float step;uniform bool fill;varying vec2 vP;
+bool line(vec2 r,float s){
+ vec2 d=abs(vP/s-floor(vP/s+.5))*s;
+ return d.x<r.x||d.y<r.y;
+}
+void main(){
+ vec2 gx=dFdx(vP),gy=dFdy(vP),r=max(abs(gx),abs(gy))*.5;
+ bool a=line(r,step*4.),b=line(r,step);
+ if(!a&&!b&&!fill)discard;
+ gl_FragColor=a?vec4(.549,.925,1.,.85):b?vec4(.247,.816,.961,.42):vec4(.059,.416,.58,.36);
+}`,
+ }),0)
  sheet.renderOrder=1
- const cursor=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1,1,1)),new T.LineBasicMaterial({color:0xffc055,depthTest:false,transparent:true}))
- cursor.renderOrder=3
- scene.add(floor,sheet,cursor)
+ // 网格板和建造虚影在描边之后另画一遍，不参与描边。
+ const front=new T.Scene(),ghosts=new T.Group()
+ scene.add(floor);front.add(sheet,ghosts)
  // 建造预览：半透明的模型本体，冲突格另加红框。
- const ghosts=new T.Group()
- scene.add(ghosts)
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
  const outline=new T.EdgesGeometry(new T.BoxGeometry(.96,.5,.96))
@@ -61,23 +72,127 @@ export function createView(canvas,size,registry,art,models,stats){
   }
   draw()
  }
+ // 描边：先把机器和管道画成编号缓冲（每格一个编号，记下是否管道），再逐像素比较上下左右四个邻像素。
+ // 邻像素属于另一个更靠前的物体时，这个像素涂黑，所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
+ // 相连的管段编号不同但表面连续，只在深度跳变时才画线。选中的物体改用彩色描边，与相连管段之间也画。
+ // 编号缓冲同时用来拾取：指针下的像素是哪一格就选哪一格。
+ const ids=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
+ const tag=pipe=>new T.ShaderMaterial({
+  side:T.DoubleSide,
+  uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch}},
+  vertexShader:`uniform vec2 size;uniform float pitch;varying vec2 vUv;flat varying vec3 vId;
+void main(){
+ vUv=uv;
+ vec3 o=instanceMatrix[3].xyz;
+ float id=o.x+size.x*(o.z+size.y*floor(o.y/pitch+.5))+1.;
+ vId=vec3(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.))/255.;
+ #include <begin_vertex>
+ #include <project_vertex>
+}`,
+  fragmentShader:`uniform sampler2D map;varying vec2 vUv;flat varying vec3 vId;
+void main(){
+ if(texture2D(map,vUv).a<.5)discard;
+ gl_FragColor=vec4(vId,${pipe?'.5':'1.'});
+}`,
+ })
+ const tags=[tag(false),tag(true)]
+ const edges=new T.ShaderMaterial({
+  depthFunc:T.AlwaysDepth,
+  uniforms:{ids:{value:ids.texture},depth:{value:ids.depthTexture},gap:{value:0},sel:{value:0},hue:{value:new T.Color()}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D ids,depth;uniform float gap,sel;uniform vec3 hue;
+float id(vec4 c){return dot(floor(c.rgb*255.+.5),vec3(1.,256.,65536.));}
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(ids,0)-1;
+ vec4 a=texelFetch(ids,p,0);
+ float da=texelFetch(depth,p,0).r,near=2.,lit=2.;
+ bool own=a.a>0.&&id(a)==sel;
+ for(int k=0;k<4;k++){
+  ivec2 q=clamp(p+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0),ivec2(0),top);
+  vec4 b=texelFetch(ids,q,0);
+  if(b.a==0.||b==a)continue;
+  float db=texelFetch(depth,q,0).r;
+  // 背景旁一律画线；物体之间只画在后面的一侧；两段管道之间还要有明显的深度跳变。
+  if(a.a==0.||db<da&&(a.a>.75||b.a>.75||da-db>gap))near=min(near,db);
+  // 选中物体的外缘：与相连管段之间不论前后都画。
+  if(!own&&id(b)==sel&&(a.a==0.||db<da||a.a<.75&&b.a<.75))lit=min(lit,min(db,a.a==0.?1.:da));
+ }
+ if(min(near,lit)>1.)discard;
+ gl_FragColor=vec4(lit<=1.?hue:vec3(0.),1.);
+ gl_FragDepth=min(near,lit);
+}`,
+ })
+ // 指针扫过的物体提亮：最多 16 格，各带亮度，叠加在主画面上。
+ const glows=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+  uniforms:{ids:{value:ids.texture},lit:{value:new Float32Array(16)},amt:{value:new Float32Array(16)}},
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D ids;uniform float lit[16],amt[16];
+void main(){
+ vec4 a=texelFetch(ids,ivec2(gl_FragCoord.xy),0);
+ if(a.a==0.)discard;
+ float i=dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.)),k=0.;
+ for(int j=0;j<16;j++)if(lit[j]==i)k=max(k,amt[j]);
+ if(k==0.)discard;
+ gl_FragColor=vec4(vec3(.3),k);
+}`,
+ })
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows)
+ quad.frustumCulled=shine.frustumCulled=false
+ const rim=new T.Scene().add(shine,quad)
+ const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
- const state={layer:n-1,selected:-1}
+ // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）。
+ const state={layer:n-1,selected:-1,above:false,grid:false}
  let width,height,angle,zoom,cx,cy,queued=false
  function draw(){
   if(queued)return
   queued=true
-  requestAnimationFrame(()=>{
-   queued=false
-   const {layer,selected}=state
-   chunks.layers.forEach((g,i)=>g.visible=i<=layer)
-   sheet.position.y=layer*pitch-.006
-   const [x,y,z]=chunks.point(selected)
-   cursor.visible=selected>=0&&z===layer
-   cursor.position.set(x,z*pitch+.51,y)
-   renderer.render(scene,camera)
-   stats(renderer.info.render.calls)
-  })
+  requestAnimationFrame(()=>{if(queued)paint()})
+ }
+ // 选中物体的描边色：物品管道橙、流体管道蓝、机器绿。
+ const hues={item:0xff9a2e,fluid:0x3fa9ff,machine:0x4fe36a}
+ // 扫过的格子：当前指针下的格常亮，离开后 fade 毫秒内淡出。
+ const fade=600,trail=new Map()
+ let lit=-1
+ function paint(){
+  queued=false
+  const {layer,selected}=state
+  chunks.layers.forEach((g,i)=>g.visible=i<=layer||state.above)
+  // 只在选中物品时铺网格板；与实体地面重叠（L1 正好贴着地面）时只画网格线，不画底色。
+  sheet.position.y=layer*pitch-.006;sheet.visible=state.grid;sheet.material.uniforms.fill.value=layer>0
+  const kind=registry[chunks.cells[selected]]
+  edges.uniforms.sel.value=kind?selected+1:-1
+  if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
+  const now=performance.now(),{lit:li,amt}=glows.uniforms
+  li.value.fill(-1);amt.value.fill(0)
+  let k=0
+  if(lit>=0){li.value[0]=lit+1;amt.value[0]=1;k=1}
+  for(const [i,t] of trail){
+   const a=1-(now-t)/fade
+   if(a<=0||!chunks.cells[i]){trail.delete(i);continue}
+   if(k<16){li.value[k]=i+1;amt.value[k++]=a}
+  }
+  const list=meshes()
+  for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
+  floor.visible=false
+  renderer.setClearColor(0,0);renderer.setRenderTarget(ids);renderer.render(scene,camera)
+  for(const m of list)m.material=m.userData.material
+  floor.visible=true;renderer.setClearColor(0x0b0e17,1)
+  renderer.setRenderTarget(null);renderer.render(scene,camera)
+  const calls=renderer.info.render.calls
+  // unit 是每格的画布像素数。网格板的最细一级：间距不小于 16 像素。
+  const unit=ids.width/(camera.right-camera.left)
+  let step=1
+  while(step*unit<16)step*=4
+  sheet.material.uniforms.step.value=step
+  // 管段之间的深度阈值：约 4 个画布像素宽的世界距离，换算到深度缓冲的 0–1。
+  edges.uniforms.gap.value=4/unit/(camera.far-camera.near)
+  renderer.autoClear=false
+  renderer.render(rim,camera);renderer.render(front,camera)
+  renderer.autoClear=true
+  stats(calls)
+  if(trail.size)draw()
  }
  function update(){
   const scale=Math.min(width/16,height/11)*zoom
@@ -97,7 +212,7 @@ export function createView(canvas,size,registry,art,models,stats){
   const rw=Math.max(1,Math.ceil(rect.width/px-.01)),rh=Math.max(1,Math.ceil(rect.height/px-.01))
   width=rw*px;height=rh*px
   canvas.style.width=width+'px';canvas.style.height=height+'px'
-  renderer.setSize(rw,rh,false)
+  renderer.setSize(rw,rh,false);ids.setSize(rw,rh)
   update()
  }
  function home(){angle=.32;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize()}
@@ -109,13 +224,29 @@ export function createView(canvas,size,registry,art,models,stats){
   plane.constant=-state.layer*pitch
   return ray.ray.intersectPlane(plane,new T.Vector3())
  }
- function pick(x,y,inspect){
+ // 读编号缓冲里指针下那个像素的格。只算看得见、且不在网格板下面的物体：铺着网格板时，当前层以下的不算。
+ const texel1=new Uint8Array(4)
+ function under(x,y){
+  if(queued)paint()
+  const rect=canvas.getBoundingClientRect(),px=Math.floor((x-rect.left)*ids.width/width),py=ids.height-1-Math.floor((y-rect.top)*ids.height/height)
+  if(px<0||py<0||px>=ids.width||py>=ids.height)return -1
+  renderer.readRenderTargetPixels(ids,px,py,1,1,texel1)
+  const i=texel1[0]+texel1[1]*256+texel1[2]*65536-1
+  return texel1[3]&&(!state.grid||chunks.point(i)[2]>=state.layer)?i:-1
+ }
+ // how：'any' 取指针下任意可点的物体，'layer' 只取当前层的物体，否则不看物体；都没取到时取当前层平面上的格。
+ function pick(x,y,how){
+  const i=how?under(x,y):-1
+  if(i>=0&&(how==='any'||chunks.point(i)[2]===state.layer))return i
   const at=project(x,y)
-  if(inspect){
-   const hit=ray.intersectObject(chunks.layers[state.layer]).find(h=>h.point.y>=state.layer*pitch-.01)
-   if(hit)return hit.object.userData.indices[hit.instanceId]
-  }
   return chunks.index(Math.round(at.x),Math.round(at.z),state.layer)
+ }
+ // 指针扫过：不带坐标表示指针离开。
+ function glow(x,y){
+  const i=x==null?-1:under(x,y)
+  if(i===lit)return
+  if(lit>=0)trail.set(lit,performance.now())
+  trail.delete(i);lit=i;draw()
  }
  function move(x,y,dx=0,dy=0,factor=1){
   const a=project(x-dx,y-dy)
@@ -141,5 +272,5 @@ export function createView(canvas,size,registry,art,models,stats){
   cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
   update()
  }
- return {state,chunks,preview,draw,pick,home,move,pan,screen,heading,rotate(delta){angle+=delta;update()}}
+ return {state,chunks,preview,draw,pick,glow,home,move,pan,screen,heading,rotate(delta){angle+=delta;update()}}
 }

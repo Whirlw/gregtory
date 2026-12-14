@@ -106,10 +106,10 @@ export function createModels(art,resources){
   return {axis:x?'x':'y',span:s>0?[8+a0,8+a1]:[8-a1,8-a0],flip:s<0}
  }
  // 管道：格子正中心一个方块，按六个方向的连接状态各伸出一段同样粗细的管身，伸到格子边界，端面开口。
- // 流体管细、物品管粗，贴图也不同。上下两段在层间正中相接；above、below 表示上下邻格是机器，管身多伸一截接到机身。
+ // 流体管和物品管外形、贴图相同，只靠颜色区分：流体管钢灰，物品管铜黄。上下两段在层间正中相接；above、below 表示上下邻格是机器，管身多伸一截接到机身。
  function pipe(b,item,links,above,below){
-  const fluid=item.pipe?.carries!=='item',r=fluid?3:4,lo=8-r,hi=8+r
-  const side=fluid?'pipe_side':'duct_side',end=fluid?'pipe_small_in':'duct_in',o={tint:fluid?0xaab1b9:0x8d939b}
+  const fluid=item.pipe?.carries!=='item',r=3,lo=8-r,hi=8+r
+  const side='pipe_side',end='pipe_small_in',o={tint:fluid?0xaab1b9:0xd0a066}
   b.box([lo,lo,lo],[hi,hi,hi],side,o)
   for(let d=0;d<4;d++)if(links&1<<d){
    const {axis,span:[a,c],flip}=run(d,r,8),face=axis==='x'?flip?'w':'e':flip?'n':'s'

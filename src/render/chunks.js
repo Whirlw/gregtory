@@ -82,6 +82,8 @@ export class Chunks{
   for(const [model,indices] of batches){
    const mesh=new T.InstancedMesh(model.geometry,model.material,indices.length)
    mesh.userData.indices=indices
+   // 描边按此区分管道和机器：相连的管段之间不画线。
+   mesh.userData.pipe=this.registry[this.cells[indices[0]]].type==='pipe'
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
     mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch,y))

@@ -9,6 +9,7 @@ import {planner} from './route.js'
 import {inspector} from './device.js'
 import {hotbar} from './hotbar.js'
 import {wheel} from './wheel.js'
+import * as icons from './icons.js'
 import './style.css'
 
 const $=id=>document.getElementById(id)
@@ -18,17 +19,22 @@ const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources)
 const view=createView($('map'),size,registry,art,models,calls=>$('calls').textContent=calls+' 次绘制')
 const {state,chunks}=view
-// 三种模式：建造（放物品栏里选中的东西）、破坏（拆除）、修改（看设备、改端口和管道连接）。
+// 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
+const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
 let ready=false,mode='modify',item=0,hovered=-1,dialing=false
-const hints={build:'左键放置　拖拽铺管　空格折点　滚轮换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+const hints={build:'左键放置　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
- for(const button of $('layers').children)button.setAttribute('aria-pressed',Number(button.value)===state.layer)
- $('range').textContent=state.layer?'L1 – L'+(state.layer+1):'仅 L1'
+ // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
+ const {layer}=state,level=$('level')
+ level.innerHTML=icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#ffc53d':z<layer?'#5568a0':state.above?'#2c3858':'#1a2135'))
+ level.dataset.layer=layer+1;level.setAttribute('aria-label','当前层 L'+(layer+1))
+ $('up').disabled=layer>=size[2]-1;$('down').disabled=layer<=0
+ $('above').setAttribute('aria-pressed',!!state.above)
  const i=state.selected
  if(i>=0){
   const [x,y,z]=chunks.point(i)
   $('info').textContent=(z===state.layer?'':'已选 · ')+(registry[chunks.cells[i]]?.name??'空格')+' · L'+(z+1)+'  ('+x+', '+y+')'
- }else $('info').textContent=mode==='modify'?'点选当前层的设备或管道':mode==='destroy'?'点选要拆除的设备或管道':item?'放置 '+registry[item].name:'从物品栏选要建的东西'
+ }else $('info').textContent=mode==='modify'?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':item?'放置 '+registry[item].name:'从物品栏选要建的东西'
  view.draw()
 }
 const storage='factory.local.v1'
@@ -92,15 +98,19 @@ function ghost(){
 function pick(next,id=item){
  plan.cancel();disc.close()
  mode=next;item=id
- for(const m of ['build','destroy','modify'])$(m).setAttribute('aria-pressed',m===mode)
+ // 选中物品后才显示模式按钮和分层遮板；Esc、右键或再点一次选中的格子取消选中。
+ state.grid=!!item;$('tool').hidden=!item
+ $('tool').dataset.mode=mode;$('toolIcon').innerHTML=icons.modes[mode];$('toolName').textContent=names[mode]
  bar.select(mode==='build'?item:-1)
  $('hint').textContent=hints[mode]
  if(mode==='modify')sync()
  else select(-1)
  ghost()
 }
-const bar=hotbar(registry,reg,art,models,id=>pick('build',id))
-for(const m of ['build','destroy','modify'])$(m).onclick=()=>pick(m)
+const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id))
+const cycle=()=>pick(order[(order.indexOf(mode)+1)%3])
+$('tool').onclick=cycle
+$('toolIcon').innerHTML=icons.modes[mode]
 $('hint').textContent=hints[mode]
 $('closeDevice').onclick=()=>select(-1)
 $('save').onclick=()=>send({op:'save'})
@@ -121,12 +131,24 @@ function layer(z){
  state.layer=Math.min(size[2]-1,Math.max(0,z))
  hovered=-1;disc.close();plan.level(state.layer);sync();ghost()
 }
-for(let z=size[2]-1;z>=0;z--){
- const button=document.createElement('button')
- button.value=z;button.textContent='L'+(z+1);button.onclick=()=>layer(z)
+// 层级可见性：切换当前层上方各层的显示。
+function above(){state.above=!state.above;sync()}
+// 层级栏的按钮：悬停或聚焦时在层级栏左边显示说明，与按钮顶边对齐。
+for(const [id,icon,title,key,text,act] of [
+ ['above',icons.eye,'切换层级可见性','V','切换当前层级<em>上方</em>造物的可见性。',above],
+ ['up',icons.up,'上升一层','E','切到上一层，滚轮和 PgUp 也可以。',()=>layer(state.layer+1)],
+ ['down',icons.down,'下降一层','Q','切到下一层，滚轮和 PgDn 也可以。',()=>layer(state.layer-1)],
+]){
+ const button=$(id),tip=$('levelTip'),bar=$('levels')
+ button.innerHTML=icon;button.onclick=act
  // 触屏铺管时另一根手指按层按钮不会产生 click，按下即换层。
- button.onpointerdown=()=>{if(plan.active())layer(z)}
- $('layers').append(button)
+ if(id!=='above')button.onpointerdown=()=>{if(plan.active())act()}
+ button.onpointerenter=button.onfocus=()=>{
+  tip.querySelector('b').textContent=title;tip.querySelector('kbd').textContent=key;tip.querySelector('span').innerHTML=text
+  tip.style.top=bar.offsetTop+button.offsetTop+'px';tip.style.right=bar.offsetParent.clientWidth-bar.offsetLeft+4+'px'
+  tip.hidden=false
+ }
+ button.onpointerleave=button.onblur=()=>tip.hidden=true
 }
 $('rotate').onclick=()=>view.rotate(Math.PI/2)
 $('home').onclick=view.home
@@ -137,22 +159,24 @@ window.onkeydown=e=>{
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
  else if(e.ctrlKey||e.metaKey){if(key==='z'){e.preventDefault();$('undo').click()}}
- else if(key==='escape'||key==='q')pick('modify')
+ else if(key==='escape')pick('modify',0)
+ else if(key==='tab'){e.preventDefault();if(item)cycle()}
+ else if(key==='e'||key==='q')layer(state.layer+(key==='e'?1:-1))
+ else if(key==='v')above()
  else if(key===' '){e.preventDefault();plan.anchor()}
- else if(key==='b')pick('build')
- else if(key==='x')pick('destroy')
  else if(pans[key]){e.preventDefault();view.pan(...pans[key])}
  else if(/^[0-9]$/.test(key))bar.key((+key+9)%10)
 }
 bind($('map'),view,{
- click(x,y){
+ click(x,y,type){
   if(!ready)return
-  const i=view.pick(x,y,mode!=='build')
+  const i=view.pick(x,y,mode!=='build'&&'any')
   $('message').textContent=''
   if(mode==='modify'){
+   const again=i===state.selected
    select(i)
-   // 点到管道：弹出连接圆盘。
-   if(i>=0&&registry[chunks.cells[i]]?.pipe)disc.open(i)
+   // 点到管道：鼠标直接弹出连接圆盘；触屏先选中，再点一次才弹出。
+   if(i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||again))disc.open(i)
    else disc.close()
    return
   }
@@ -160,25 +184,26 @@ bind($('map'),view,{
   if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[[i,mode==='destroy'?0:item,0]]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
-  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy')
+  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy'&&'any')
   if(i===hovered)return
   hovered=i;ghost()
  },
  // 建造模式选中管道时左键拖拽铺管；修改模式从管道上拖出去是拨圆盘；其余情况拖拽平移镜头。
- begin(x,y){
+ begin(x,y,type){
   if(!ready)return false
-  const i=view.pick(x,y,true)
+  const i=view.pick(x,y,mode==='build'?'layer':'any')
   if(mode==='build'&&registry[item]?.pipe){
    hovered=-1;state.selected=-1;sync()
    return plan.begin(item,i)
   }
-  if(mode==='modify'&&i>=0&&registry[chunks.cells[i]]?.pipe){
+  // 触屏只有从已选中的管道拖出才拨圆盘，否则照常平移镜头。
+  if(mode==='modify'&&i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||i===state.selected)){
    select(i);disc.open(i)
    return dialing=true
   }
   return false
  },
- drag:(x,y)=>dialing?disc.aim(x,y):plan.to(view.pick(x,y,true)),
+ drag:(x,y)=>dialing?disc.aim(x,y):plan.to(view.pick(x,y,'layer')),
  end(){
   if(dialing){dialing=false;disc.fire()}
   else plan.commit()
@@ -186,6 +211,6 @@ bind($('map'),view,{
  cancel(){dialing=false;plan.cancel()},
  anchor:()=>plan.anchor(),
  wheel:step=>{if(!dialing)layer(state.layer+step)},
- menu:()=>pick('modify'),
+ menu:()=>pick('modify',0),
 })
 sync()

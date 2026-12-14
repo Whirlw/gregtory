@@ -12,18 +12,21 @@ export function bind(canvas,view,on){
   canvas.setPointerCapture(e.pointerId)
   stop()
   points.set(e.pointerId,e)
+  view.glow(e.clientX,e.clientY)
   start=points.size===1&&e.button===0?e:null
   menu=points.size===1&&e.button===2?e:null
  }
  canvas.onpointermove=e=>{
   const p=points.get(e.pointerId)
   const {clientX:x,clientY:y}=e
+  // 指针或手指扫过的物体提亮。
+  view.glow(x,y)
   if(!p)return on.hover(x,y)
   // 拖拽铺管时再按下右键：在当前位置加一个折点。
   if(drawing&&e.button===2&&e.buttons&2)return on.anchor()
   const origin=start??menu
   if(origin&&Math.hypot(x-origin.clientX,y-origin.clientY)<5)return
-  if(start&&points.size===1)drawing=on.begin(start.clientX,start.clientY)
+  if(start&&points.size===1)drawing=on.begin(start.clientX,start.clientY,start.pointerType)
   start=menu=null
   if(drawing)return on.drag(x,y)
   const before=distance()
@@ -39,10 +42,11 @@ export function bind(canvas,view,on){
   else if(menu&&menu.pointerId===e.pointerId)on.menu()
   else if(drawing){drawing=false;on.end()}
   start=menu=null;points.delete(e.pointerId)
+  if(e.pointerType!=='mouse')view.glow()
  }
- function click(e){on.click(e.clientX,e.clientY)}
- canvas.onpointercancel=e=>{points.delete(e.pointerId);start=menu=null;stop()}
- canvas.onpointerleave=()=>on.hover()
+ function click(e){on.click(e.clientX,e.clientY,e.pointerType)}
+ canvas.onpointercancel=e=>{points.delete(e.pointerId);start=menu=null;stop();view.glow()}
+ canvas.onpointerleave=()=>{on.hover();view.glow()}
  canvas.onwheel=e=>{
   e.preventDefault()
   if(!drawing)return view.move(e.clientX,e.clientY,0,0,Math.exp(-e.deltaY*.0013))

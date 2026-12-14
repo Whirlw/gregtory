@@ -17,7 +17,7 @@ p{margin:0}
 [hidden],output:empty{display:none!important}
 
 /* 面板、按钮和格子共用的像素外形：1px 描边加台阶圆角，四个内角各补一个描边色的点，顶部一条亮线，底部两行暗线。 */
-button,aside,article,output,dialog,#tip,#tracked{--edge:var(--ink);--face:var(--bg1);--hi:var(--bg3);--lo:var(--face);border:1px solid var(--edge);border-radius:0;clip-path:var(--round);background-color:var(--face);background-origin:border-box;background-repeat:no-repeat;
+button,aside,article,output,dialog,#tip,#levelTip,#tracked{--edge:var(--ink);--face:var(--bg1);--hi:var(--bg3);--lo:var(--face);border:1px solid var(--edge);border-radius:0;clip-path:var(--round);background-color:var(--face);background-origin:border-box;background-repeat:no-repeat;
  background-image:linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--edge),var(--edge)),linear-gradient(var(--hi),var(--hi)),linear-gradient(var(--lo),var(--lo));
  background-size:1px 1px,1px 1px,1px 1px,1px 1px,100% 1px,100% 2px;
  background-position:1px 1px,right 1px top 1px,1px calc(100% - 1px),right 1px bottom 1px,0 1px,0 calc(100% - 1px)}
@@ -49,13 +49,32 @@ canvas{display:block;image-rendering:pixelated}
 #top{flex:1;min-height:0;position:relative}
 aside,article,output,#dock{pointer-events:auto}
 aside{padding:3px;display:grid;gap:4px}
-#levels{position:absolute;top:8px;right:8px}
+#levels{position:absolute;top:8px;right:8px;grid-template-columns:40px}
+/* 模式按钮：一个大按钮，Tab 或点击在修改、建造、破坏之间循环，图标和底色跟着变。 */
+#tool{height:32px;display:flex;align-items:flex-start;gap:4px;padding:7px 7px 0;line-height:16px}
+#tool svg{display:block}
+#tool[hidden]+hr{display:none}
+#tool kbd{color:inherit}
+#tool[data-mode=modify],#tool[data-mode=modify]:hover{--face:var(--cyan);--hi:#a8ecff;--lo:#1f9ec8;color:#04222e}
+#tool[data-mode=build],#tool[data-mode=build]:hover{--face:var(--green);--hi:#b4f5cb;--lo:#2fa862;color:#06301a}
+#tool[data-mode=destroy],#tool[data-mode=destroy]:hover{--face:var(--red);--hi:#ffb3aa;--lo:#c8413a;color:#360a05}
+#tool:active{--hi:var(--lo)}
 /* 左侧：三种模式，旁边是设备面板。 */
 #left{position:absolute;inset:8px 64px 8px 8px;display:flex;gap:4px;align-items:flex-start;pointer-events:none}
 kbd{font:inherit;color:var(--dim);margin-left:4px}
 [aria-pressed=true] kbd{color:inherit}
-#range{color:var(--dim);padding:0 4px}
-#layers{display:grid;gap:4px}
+/* 层级栏：眼睛、上升、当前层图标、下降。图标按 40px 栏宽算好内边距，落在整像素上。 */
+#levels button{padding:0 7px}
+#levels svg{display:block}
+#levels #above{padding:5px 0 0 13px}
+#levels :is(#up,#down){padding:6px 0 0 14px}
+#level{padding:2px 0 2px 12px}
+/* 层级按钮的说明框：贴在层级栏左边，与所指按钮顶边对齐。 */
+#levelTip{position:absolute;z-index:6;padding:3px 7px;width:max-content;max-width:216px;pointer-events:none}
+#levelTip .row b{line-height:16px}
+#levelTip kbd{margin:0;padding:0 4px;border:1px solid var(--dim);line-height:14px;color:var(--text)}
+#levelTip span{display:block;color:var(--dim)}
+#levelTip em{font-style:normal;color:var(--text)}
 hr{width:100%;height:2px;margin:0;border:0;background:var(--bg2)}
 
 article{padding:7px}
