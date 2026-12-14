@@ -15,15 +15,24 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
-// 材质表。k 是类别：1 金属、2 漆面、3 橡胶；c 是底色；w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
+// 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光（7 是发光件外面的光晕壳，由 lamp 自动加，不进材质表）；c 是底色。w、g 两个参数的意思按类别分：
+// 金属、漆面、橡胶：w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
 // 光洁度是同一类里拉开差别用的：铸铁和不锈钢都是金属，只靠底色深浅分不开；粗的反射弱、颗粒重、没有拉丝，亮的反过来。
+// 玻璃：w 是留下的像素比例（其余按有序抖动挖掉，透出后面），g 不用。
+// 流体：w 是不透明度，1 不透明，小于 1 时同玻璃一样抖动挖掉；g 是流速，0 静止只有波纹，1 最快（每跳一下前进一单位）。
+// 发光：w 是闪法，0 常亮，0.5 左右慢闪（约 1 秒亮 1 秒暗，暗时不全黑），1 像火一样乱跳；g 不用。
 // 类别决定受光分几档、有没有高光、表面带什么纹理，都在下面的着色器里；零件只说自己是哪种材质。
 const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
  cast:mt(1,0x474a50,.5,.1),iron:mt(1,0x5a6068,.4,.4),steel:mt(1,0x8e969e,.3,.7),bright:mt(1,0xaab1b8,.1,1),
  grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),
  rubber:mt(3,0x34373c,.3,.6),pit:mt(3,0x1f2226,.3,0),
+ glass:mt(4,0x7fb4c6,.5,0),
+ water:mt(5,0x2f78b8,1,.3),slurry:mt(5,0x6e6556,1,.12),
+ lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
 }
+// 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
+const moving=(k,w)=>k===5||k>=6&&w>0
 // 材质着色：接在通用材质后面，类别不为 0 的零件改用这里算出的颜色，贴图零件照旧。
 // 每个面先按受光定三档底亮度（阴影里一律落到暗档），再叠上面内的明暗落差、横纹和颗粒，合起来量化成几档；
 // 档与档的交界因此是参差的硬边，不是直线。高光在量化之后叠加，自己也分档。法线用零件自己的面法线，不用屏幕导数，免得整面正好卡在阈值上时出噪点。
@@ -47,6 +56,7 @@ uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
 #define uSteps 0.
 #define uQuant 1.
 #endif
+uniform float uTick;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
@@ -115,14 +125,93 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  if(uQuant>.5)b=floor(b*steps+.5)/steps;
  vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
  return c+(uQuant>.5?floor(min(spec,1.)*3.+.5)/3.:min(spec,1.))*(metal?.7*mix(base,vec3(1.),.85):.3*mix(base,vec3(1.),.7));
+}
+// 下面三类（玻璃、流体、发光）单独成一个函数，不并进 surface：surface 的写法一动，D3D 编出来的指令就可能变，前三类的像素跟着差最低一位。
+// 半透明一律用有序抖动：4×4 拜耳矩阵按画布像素取阈值，比例 a 以下的像素留下，其余丢弃。深度、阴影、描边、编号缓冲都不用改。
+// 0.5 时正好是棋盘格。
+float bayer(vec2 p){
+ ivec2 i=ivec2(mod(p,4.));
+ int k=i.x+i.y*4;
+ float v=k==0?0.:k==1?8.:k==2?2.:k==3?10.:k==4?12.:k==5?4.:k==6?14.:k==7?6.:k==8?3.:k==9?11.:k==10?1.:k==11?9.:k==12?15.:k==13?7.:k==14?13.:5.;
+ return (v+.5)/16.;
+}
+// uTick 是整数的时间（每秒 10 跳，见 view.js 的 paint），流动和闪烁都按它一格一格跳，不做平滑过渡。vPhase 是每台机器自己的相位，一排同样的灯不一齐闪。
+vec3 extra(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
+ // 发光：不受光、不受影、不分档，只按闪法调亮度。
+ if(m.x>5.5){
+  float b=1.;
+  if(m.y>.75){float h=hash(vec2(uTick,floor(vPhase*997.)));b=h<.34?.62:h<.67?.8:1.;}
+  else if(m.y>.25)b=mod(floor((uTick+floor(vPhase*20.))/10.),2.)<.5?1.:.38;
+  // 光晕（类别 7）：罩在灯外面的一层薄壳，颜色同灯，按离面心的远近抖动挖空，中心密、边上稀，是像素画里常见的抖动光晕，不做混合和模糊。
+  // 灯暗下去时光晕跟着收掉。只画朝镜头的面，背面再叠一层会把花纹填实。
+  if(m.x>6.5){
+   if(!gl_FrontFacing)discard;
+   float r=length((f.xy/max(f.zw,vec2(1e-3))-.5)*2.);
+   if(bayer(gl_FragCoord.xy)>=pow(clamp(1.-r,0.,1.),1.5)*smoothstep(.4,1.,b))discard;
+  }
+  return base*b;
+ }
+ if(dot(N,L)<.02)s=0.;
+ float lit=clamp(dot(N,L),0.,1.)*s;
+ // 导数在丢弃像素之前取：丢弃之后相邻像素的值没有定义。
+ vec2 u1=dFdx(f.xy),u2=dFdy(f.xy),w=sqrt(u1*u1+u2*u2);
+ float q=max(w.x,w.y),fade=1.-smoothstep(.55,1.,q),hole=bayer(gl_FragCoord.xy);
+ bool sun=lit>.16;
+ if(m.x>4.5){
+  // 流体：底色乘一个平的亮度（影子里暗一档），不分三档。不透明度小于 1 时同玻璃一样抖动挖掉。
+  if(hole>=m.y)discard;
+  // 纹理在 1/16 格的面内格上：跨着长边的硬边波纹，波峰亮一点、波谷暗一点，间距 4 单位，每两行按 hash 错开 0–1 单位。
+  // 逐行错开的话缩放 1 时一单位只有 2 个画布像素，波纹碎成噪点，看不出是一道一道的。
+  // 有流速时整片沿 f.x 每跳前进整数个单位。
+  vec2 c=floor(f.xy);
+  c.x-=floor(uTick*m.z);
+  float p=mod(c.x+floor(hash(vec2(floor(c.y*.5),5.))*2.),4.);
+  float b=(sun?1.:.72)+(p<1.?.12:p>=2.&&p<3.?-.1:0.)*fade;
+  vec3 col=base*b;
+  // 稀疏的近白亮点，只在受光面上，每 3 跳整体换一批格子。
+  float t=floor(uTick/3.);
+  if(sun&&hash(c+vec2(t*7.,t*13.))>.988)col=mix(col,mix(base,vec3(1.),.85),fade);
+  return col;
+ }
+ // 玻璃：留下的像素是底色提亮的一层薄色，随受光略有明暗，不分档；面边一圈 1 单位宽的亮线，和反光带一样不挖空。
+ // 反光：沿用金属的弯法线，平板上是一条随镜头移动的带子，不是整面闪。管子绕圈方向没有边，只沿轴的两端有亮线。
+ float e=1e3;
+ if(f.z>0.)e=min(f.x,f.z-f.x);
+ if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
+ vec2 n=vec2(f.z>0.?f.x/f.z-.5:f.x*.04,f.w>0.?f.y/f.w-.5:f.y*.04);
+ if(f.z>0.&&f.w<0.)n=vec2(0.);
+ vec3 nn=N,H=normalize(L+vec3(0.,0.,1.));
+ vec3 p1=dFdx(P),p2=dFdy(P);
+ vec3 T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
+ float tl=length(T),bl=length(B),hand=sign(u2.x*u1.y-u1.x*u2.y);
+ if(tl>0.&&bl>0.)nn=normalize(N+hand*B/bl*n.y*.6*uBend);
+ vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
+ float face=s*smoothstep(0.,.2,dot(N,L));
+ float glint=env(R)*(s>.5?1.:.7)*uEnv+pow(max(dot(nn,H),0.),40.)*face*uSpec;
+ // 阈值高于天空加半条天窗带：低俯角时竖直的面整片都映着天窗，阈值低了整面发白。
+ if(glint>1.3)return mix(base,vec3(1.),.8);
+ if(e<max(.5,q))return mix(base,vec3(1.),.3)*(.8+.2*lit);
+ if(hole>=m.y)discard;
+ return base*(.5+.3*lit);
 }`
+// 时间：每秒 10 跳的整数，平时也是 uniform（只有上面三类用到，前三类的像素不受影响）。view.js 每次重画前按墙钟设。
+const clock={uTick:{value:0}}
 export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})
  if(art.texture)material.map=art.texture
  material.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,knobs)
-  sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;\nvoid main() {\nvMat=mat;vFace=face;vFlat=normalMatrix*normal;')
-  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
+  Object.assign(sh.uniforms,knobs,clock)
+  // vPhase：每台机器（实例）一个 0–1 的相位，按实例所在的格算；物品栏图标是普通网格，没有实例矩阵，相位取 0。
+  sh.vertexShader=sh.vertexShader.replace('void main() {',`attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;
+void main() {
+vMat=mat;vFace=face;vFlat=normalMatrix*normal;
+#ifdef USE_INSTANCING
+vPhase=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+#else
+vPhase=0.;
+#endif
+`)
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
   #if NUM_DIR_LIGHTS>0
   if(vMat.x>.5){
    float lit=1.;
@@ -130,10 +219,19 @@ export function createModels(art,resources,hatches={}){
    DirectionalLightShadow ds=directionalLightShadows[0];
    if(receiveShadow)lit=getShadow(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]);
    #endif
-   outgoingLight=surface(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
+   if(vMat.x>3.5)outgoingLight=extra(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
+   else outgoingLight=surface(vColor.rgb,normalize(vFlat)*(gl_FrontFacing?1.:-1.),directionalLights[0].direction,lit,vMat,vFace,vViewPosition);
   }
   #endif
   #include <opaque_fragment>`)
+ }
+ // 阴影图用的深度材质：玻璃不投影，否则罩在玻璃里的东西整个落在影子里。流体总是投影（抖动挖空的流体也算实心，省得深度图里再抖一遍）。
+ // 其余照 Three 默认的做法：RGBA 打包的深度，贴图零件的透明像素按 alphaTest 挖掉（map、alphaTest、正反面由 WebGLShadowMap 每次从机器材质抄过来）。
+ // 所有投影的网格共用这一个，挂在 customDepthMaterial 上（chunks.js、swatch.js）。
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
+ depth.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('void main() {','attribute vec3 mat;varying float vKind;\nvoid main() {\nvKind=mat.x;')
+  sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying float vKind;\nvoid main() {\nif(vKind>3.5&&vKind<4.5||vKind>6.5)discard;')
  }
  const stock=new Map()
  function builder(parts){
@@ -298,7 +396,12 @@ export function createModels(art,resources,hatches={}){
    g.setAttribute('face',new T.Float32BufferAttribute(fc,4))
    finish(g,c,tint.k?{...o,mat:tint}:{...o,tint})
   }
-  return {box,drum,decal,plate,solid}
+  // 灯：一个发光的小块，外面罩一层光晕壳。spread 是光晕在三个方向上各伸出多少，贴墙的灯在垂直墙面的方向上只伸一点，光晕才不会离开墙面飘在前面。
+  function lamp(a,b,m,spread=[2,2,2]){
+   solid(a,b,m,{bevel:0})
+   solid(a.map((v,i)=>v-spread[i]),b.map((v,i)=>v+spread[i]),{...m,k:7},{bevel:0})
+  }
+  return {box,drum,decal,plate,solid,lamp}
  }
  // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
  // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。
@@ -312,6 +415,9 @@ export function createModels(art,resources,hatches={}){
     geometry.rotateY(-rot*Math.PI/2).translate(x,0,z)
    }
    if(fixed.length)geometry=mergeGeometries([geometry,...fixed])
+   // 建模时记下有没有随时间变的材质，重画时只查这个标记，不扫顶点。
+   const k=geometry.attributes.mat.array
+   for(let i=0;i<k.length&&!geometry.userData.moving;i+=3)geometry.userData.moving=moving(k[i],k[i+1])
    stock.set(key,{geometry,material})
   }
   return stock.get(key)
@@ -344,6 +450,14 @@ export function createModels(art,resources,hatches={}){
    if(axis==='x')b.box([a,4,4],[c,12,12],tex,{fit:face})
    else b.box([4,a,4],[12,c,12],tex,{fit:face})
   }
+ }
+ // 流体的颜色取资源的 tint：清水和回水。g 是流速。
+ const fluid=(id,g)=>mt(5,resources[id]?.tint??0x2f78b8,1,g),clean=fluid('base:water',.3),muddy=fluid('base:return',.12)
+ // 敞口的池子：四面墙围着一块流体，墙厚 t，墙从 h0 到 h1，液面在 level。
+ const basin=(b,[x0,y0,x1,y1],h0,h1,level,wall,liquid,t=1.5)=>{
+  b.solid([x0,y0,h0],[x1,y0+t,h1],wall,{bevel:.5});b.solid([x0,y1-t,h0],[x1,y1,h1],wall,{bevel:.5})
+  b.solid([x0,y0+t,h0],[x0+t,y1-t,h1],wall,{bevel:.5});b.solid([x1-t,y0+t,h0],[x1,y1-t,h1],wall,{bevel:.5})
+  b.solid([x0+t,y0+t,h0],[x1-t,y1-t,level],liquid,{bevel:0})
  }
  const plinth=(b,a=1,c=15,h=2)=>b.box([a,a,0],[c,c,h],{side:'hull',t:'steel_top',b:'steel_bottom'})
  const machines={
@@ -433,11 +547,15 @@ export function createModels(art,resources,hatches={}){
   },
   // 清水箱：带箍的立式圆罐，顶部人孔。
   tank(b){
-   for(const x of [3,11])for(const y of [3,11])b.box([x,y,0],[x+2,y+2,2.5],'steel')
-   b.drum([8,8],[1.5,13.5],6.5,{side:'drum_side',t:'drum_top',b:'steel_bottom'},{n:12,wrap:4})
-   b.drum([8,8],[13.5,14.5],5,{side:'pipe_side',t:'drum_top'},{n:12,tint:STEEL})
-   b.drum([8,8],[14.5,16],2,{side:'pipe_side',t:'pipe_large_in'},{n:8,tint:LIGHT,cap:'fit'})
-   b.box([7,14.3,2],[9,14.9,13],'bars',{fit:'s'})
+   // 材质版：漆成蓝色的罐身、两道铁箍，正面一根玻璃液位管，里面是清水。接口法兰仍是贴图件，第 4 步再换。
+   for(const x of [3,11])for(const y of [3,11])b.solid([x,y,0],[x+2,y+2,2.5],M.iron,{bevel:0})
+   b.drum([8,8],[1.5,13.5],6.5,M.blue,{n:12})
+   for(const h of [3.5,10.5])b.drum([8,8],[h,h+1],6.9,M.iron,{n:12})
+   b.drum([8,8],[13.5,14.5],5,M.steel,{n:12})
+   b.drum([8,8],[14.5,16],2,M.iron,{n:8})
+   b.solid([7.2,14.3,3],[8.8,15.1,9.5],clean,{bevel:0})
+   b.solid([6.7,14.1,2.5],[9.3,15.6,12.5],M.glass,{bevel:0})
+   for(const h of [2,12.5])b.solid([6.4,13.8,h],[9.6,15.9,h+.8],M.steel,{bevel:0})
   },
   // 净水机：两根滤柱加前置沉淀槽。
   purifier(b){
@@ -575,16 +693,25 @@ export function createModels(art,resources,hatches={}){
   // 洗矿机 3×2×1：北排一条线——西头的给料箱（进料、进水、回水都接在它上面）把矿浆送进滚筒筛，筛上的精矿从东头的出料箱出去；
   // 筛下的泥水落进南半边的沉淀池，尾砂由一条斜刮板拉上来，送进西南角的尾砂箱。
   washer:['3,2,1',b=>{
-   b.plate([0,0,0],[48,32,5],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.plate([17,2,5],[46,30,5.5],'water',{edge:0})
-   b.plate([0,0,5],[16,16,16],'panel')
-   b.plate([40,0,5],[48,16,16],{side:'steel',t:'grate'})
-   b.drum([8,10.5],[16,40],5.5,{side:'grate',t:'rotor',b:'rotor'},{axis:'x',n:12,wrap:4,fit:true})
-   for(const x of [19,35])b.drum([8,10.5],[x,x+2],6.3,'pipe_side',{axis:'x',n:12,tint:DARK,fit:true})
-   for(const x of [19,35])b.plate([x,1.5,5],[x+2,14.5,7],'steel')
-   b.plate([0,16,5],[16,32,13],{side:'steel',t:'grate'})
-   b.raw([15,20,8.5],[33,28,9.5],'deck',{rot:[0,0,-.27],fit:true})
-   for(const y of [19,28])b.raw([15,y,8.5],[33,y+1,11],'metal',{rot:[0,0,-.27],tint:DARK})
+   // 材质版。池子占东边两格宽、整个进深，滚筒筛架在池子北半边上方，筛下的泥水直接落进池里；东南角是带动滚筒的电机。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,0,0],[48,32,4],M.cast)
+   b.solid([0,0,4],[16,16,16],M.grey)
+   b.solid([40,0,4],[48,16,16],M.grey)
+   basin(b,[16,0,40,32],4,9,7.5,M.grey,muddy)
+   pipe([8,10.5],[16,40],5.5,M.steel,{axis:'x'})
+   for(const x of [19,35]){pipe([8,10.5],[x,x+2],6.3,M.iron,{axis:'x'});b.solid([x,1.5,4],[x+2,14.5,7],M.iron,{bevel:.5})}
+   // 尾砂箱和斜刮板：橡胶刮带夹在两条铁护板之间，从池里斜着拉上箱顶。
+   b.solid([0,16,4],[16,32,14],M.grey)
+   b.solid([.7,16.7,11.4],[15.3,31.3,12.6],M.warn,{bevel:0})
+   b.solid([15,20,8.5],[33,28,9.5],M.rubber,{rot:[0,0,-.27],bevel:0})
+   for(const y of [19,28])b.solid([15,y,8.5],[33,y+1,11],M.iron,{rot:[0,0,-.27],bevel:0})
+   // 电机：机脚、带散热箍的机壳，轴朝北对着滚筒。
+   b.solid([41,18,4],[47,30,5.5],M.iron,{bevel:.5})
+   pipe([44,9],[19,29],3.6,M.blue,{axis:'y'})
+   for(const y of [21,24,27])pipe([44,9],[y,y+1],4.1,M.iron,{axis:'y'})
+   pipe([44,9],[16,19],1.4,M.bright,{axis:'y',n:8})
+   b.lamp([2,18,14],[4,20,15],M.lampBusy,[2.5,2.5,.3])
   }],
   // 补水泵 2×1×1：卧式电机带蜗壳。吸水管从蜗壳正面弯下去插进井口，出水管从蜗壳顶上拐进东头的出水箱。
   pump:['2,1,1',b=>{
@@ -602,15 +729,23 @@ export function createModels(art,resources,hatches={}){
   }],
   // 净水机 2×2×1：西北角是集水箱，东侧两根滤柱，西南角是沉淀槽。
   purifier:['2,2,1',b=>{
-   b.plate([0,0,0],[32,32,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.plate([0,0,2],[16,16,16],'panel')
-   for(const y of [8,24]){
-    b.drum([24,y],[2,16],5.5,{side:'pipe_side',t:'filter'},{n:10,tint:LIGHT,...round})
-    for(const h of [4,13])b.drum([24,y],[h,h+1.2],6.1,'pipe_side',{n:10,tint:STEEL,...round})
+   // 材质版。两根滤柱是玻璃筒：北边那根里是还没滤的回水，南边那根里是滤好的清水；沉淀槽敞着口，看得见回水。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,0,0],[32,32,2],M.cast)
+   b.solid([0,0,2],[16,16,16],M.grey)
+   for(const [y,m] of [[8,muddy],[24,clean]]){
+    pipe([24,y],[2,4],6.1,M.iron)
+    pipe([24,y],[4,11.5],4.2,m)
+    pipe([24,y],[4,13],5.3,M.glass,{open:true})
+    pipe([24,y],[13,14.5],6.1,M.iron)
+    pipe([24,y],[14.5,16],3,M.steel,{n:8})
    }
-   b.drum([24,15],[8,24],1.2,'pipe_side',{axis:'y',n:6,tint:STEEL,fit:true})
-   b.plate([1,18,2],[15,31,8],{side:'bars',t:'filter'})
-   b.drum([8,10.5],[16,19],1.4,'pipe_side',{axis:'x',n:6,tint:STEEL,fit:true})
+   pipe([24,3.4],[13,19],1.2,M.steel,{axis:'y',n:6})
+   basin(b,[1,18,15,31],2,8,6.5,M.grey,muddy)
+   pipe([8,10.5],[16,19],1.4,M.steel,{axis:'x',n:6})
+   // 集水箱朝南的墙上两盏灯：绿灯常亮，黄灯慢闪。
+   b.lamp([3,16,11],[5,16.6,13],M.lampOk,[2.5,.3,2.5])
+   b.lamp([9,16,11],[11,16.6,13],M.lampBusy,[2.5,.3,2.5])
   }],
   // 组装机 3×2×2：一整块工作台，背后一面两层高的控制柜墙；台前立两根柱子托一条导轨，桥架一头搭在柜墙上、一头搭在导轨上，
   // 桥上吊着工具头，正对台面装配板上的半成品。三面进出料都开在台身上。
@@ -736,5 +871,6 @@ export function createModels(art,resources,hatches={}){
   },rot,size)
  }
  // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。
- return {material,tile,unit,hatch,model,knobs}
+ // depth 是投影网格的深度材质，tick 是时间 uniform，view.js 每次重画前设。
+ return {material,depth,tick:clock.uTick,tile,unit,hatch,model,knobs}
 }

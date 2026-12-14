@@ -141,18 +141,19 @@ void main(){
  const tag=pipe=>new T.ShaderMaterial({
   side:T.DoubleSide,
   uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch}},
-  vertexShader:`uniform vec2 size;uniform float pitch;varying vec2 vUv;flat varying vec3 vId;
+  vertexShader:`uniform vec2 size;uniform float pitch;attribute vec3 mat;varying vec2 vUv;varying float vKind;flat varying vec3 vId;
 void main(){
- vUv=uv;
+ vUv=uv;vKind=mat.x;
  vec3 o=instanceMatrix[3].xyz;
  float id=o.x+size.x*(o.z+size.y*floor(o.y/pitch+.5))+1.;
  vId=vec3(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.))/255.;
  #include <begin_vertex>
  #include <project_vertex>
 }`,
-  fragmentShader:`uniform sampler2D map;varying vec2 vUv;flat varying vec3 vId;
+  fragmentShader:`uniform sampler2D map;varying vec2 vUv;varying float vKind;flat varying vec3 vId;
 void main(){
- if(texture2D(map,vUv).a<.5)discard;
+ // 光晕壳不进编号缓冲：它不是实体，不该有描边、分界线和接触压暗，也不挡拾取。
+ if(vKind>6.5||texture2D(map,vUv).a<.5)discard;
  gl_FragColor=vec4(vId,${pipe?'.5':'1.'});
 }`,
  })
@@ -252,8 +253,8 @@ void main(){
  const rim=new T.Scene().add(soot,red,shine,quad)
  const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
- // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）。
- const state={layer:n-1,selected:-1,above:false,grid:false}
+ // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）；motion：是否播放流体和发光的动画（用 animate 改）。
+ const state={layer:n-1,selected:-1,above:false,grid:false,motion:false}
  let width,height,angle,tilt,zoom,cx,cy,queued=false
  function draw(){
   if(queued)return
@@ -269,8 +270,24 @@ void main(){
  let stale=true,casts=[]
  canvas.addEventListener('webglcontextrestored',()=>{stale=true;draw()})
  const meter=probe?createMeter(renderer,probe):null,info=renderer.info.render
+ // 动画：流体和闪烁的发光按 models.tick 一格一格跳，每秒 10 跳。平时画面仍是按需重画，不开每帧循环：
+ // 画完一帧，若开着动画、页面看得见、视野里有带时间材质的网格（建模时标在几何体的 userData.moving 上，按网格的包围球和视锥比），
+ // 就在下一跳的整点挂一个定时器重画一次（同时最多一个）；否则什么也不挂，静止的画面不重画。
+ // 跳着重画不碰 stale，阴影图不跟着重画。关掉动画时时间停在 0。
+ const RATE=10,frustum=new T.Frustum(),view4=new T.Matrix4()
+ let timer=0
+ const now=()=>Math.floor(performance.now()*RATE/1e3)
+ const wake=()=>{timer=0;draw()}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()})
+ function schedule(list){
+  if(timer||!state.motion||document.hidden)return
+  frustum.setFromProjectionMatrix(view4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(list.some(m=>m.geometry.userData.moving&&frustum.intersectsObject(m)))timer=setTimeout(wake,(now()+1)*1e3/RATE-performance.now()+1)
+ }
  function paint(){
   queued=false
+  // 时间按墙钟取整，平移等别的原因引起的重画也落在正确的那一跳上。取模免得浮点精度不够，2400 跳（4 分钟）一轮，能被各种周期整除。
+  models.tick.value=state.motion?now()%2400:0
   renderer.info.reset();meter?.frame()
   const {layer,selected}=state
   chunks.layers.forEach((g,i)=>g.visible=i<=layer||state.above)
@@ -311,6 +328,7 @@ void main(){
   renderer.autoClear=true
   meter?.done(info.calls,info.triangles)
   stats(info.calls)
+  schedule(list)
  }
  function update(){
   const scale=CELL*texel()*zoom
@@ -411,6 +429,8 @@ void main(){
  }
  return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
+  // 开关动画。关掉时撤掉挂着的定时器，再画一帧把时间归零。
+  animate(on){state.motion=!!on;if(!on){clearTimeout(timer);timer=0}draw()},
   // 材质测试场景（?lab）用：单独关掉投影、接触压暗、描边和分界线这三遍。开关投影会让材质重编，阴影图也要重画。
   passes({shadow,soot:s,edges:e}){light.castShadow=shadow;soot.visible=s;quad.visible=e;stale=true;draw()},
   // 调试用：读出或还原镜头。依次是转角、俯角、缩放、镜头中心的格坐标；画面还取决于画布的宽高，一并读出但不能设。
@@ -439,7 +459,8 @@ function createMeter(renderer,probe){
   meter.begin(2)
  }
  const rows=Array.from({length:7},()=>({calls:0,tris:0,last:null,max:null,ring:[]}))
- const out={gpu:!!ext,rows,shadow:{drawn:false,count:0}}
+ // paints 是重画的总次数，recent 是最近 1 秒内的次数（按重画时刻算，画面不动时这个数停在最后一次的值）。
+ const out={gpu:!!ext,rows,shadow:{drawn:false,count:0},paints:0,recent:0},times=[]
  const free=[],pending=[]
  let c0=0,v0=0,w0=0,start=0,rec=null,polling=false
  const add=(r,v)=>{r.last=v;r.ring.push(v);if(r.ring.length>60)r.ring.shift();r.max=Math.max(...r.ring)}
@@ -464,6 +485,7 @@ function createMeter(renderer,probe){
    if(ext)rec={left:0,sum:0,bad:false}
    else gl.finish()
    start=performance.now()
+   out.paints++;times.push(start);while(times[0]<start-1e3)times.shift();out.recent=times.length
    out.shadow.drawn=false;for(let i=0;i<5;i++)rows[i].calls=rows[i].tris=0
   },
   begin(i){

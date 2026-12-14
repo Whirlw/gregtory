@@ -144,6 +144,8 @@ export class Chunks{
    const mesh=new T.InstancedMesh(model.geometry,model.material,indices.length)
    mesh.userData.indices=indices
    mesh.castShadow=mesh.receiveShadow=true
+   // 投影用自己的深度材质：玻璃不挡光（见 models.js 的 depth）。
+   mesh.customDepthMaterial=models.depth
    // 描边按此区分管道和机器：相连的管段之间不画线。
    mesh.userData.pipe=this.registry[this.cells[indices[0]]].type==='pipe'
    indices.forEach((i,j)=>{

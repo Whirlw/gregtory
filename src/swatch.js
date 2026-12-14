@@ -19,10 +19,13 @@ const shapes=[
  ['细杆',(b,m)=>b.solid([2,15,0],[30,17,2],m,{bevel:.5})],
  // 螺栓大小：边长 1、1.5、2 单位的小块和一颗小圆柱，看最小的零件在画布上还剩几个像素。
  ['螺栓',(b,m)=>{b.solid([10,14,0],[11,15,1],m,{bevel:0});b.solid([14,14,0],[15.5,15.5,1.5],m,{bevel:.5});b.solid([18,14,0],[20,16,2],m,{bevel:.5});b.drum([23,15],[0,1.2],1,m,{n:8})}],
+ // 罩子：本列材质的一只空心大盒罩着一块警示色的漆面小块。玻璃列看得见里面的小块、也看得出玻璃不投影；不透明的列把它整个挡住。
+ ['罩子',(b,m)=>{b.solid([10,10,0],[22,22,10],M.warn);b.solid([6,6,0],[26,26,16],m)}],
 ]
-const X=18,Y=18,STEP=3,kinds=['','金属','漆面','橡胶']
+const X=18,Y=18,STEP=3,kinds=['','金属','漆面','橡胶','玻璃','流体','发光']
 // 开关默认全开；倍数以 0.1 为单位存成整数（10 即 1 倍），分档数是加在各类别档数上的偏移。
-const flags=[['shadow','投影'],['soot','接触压暗'],['edges','描边和分界线'],['tex','纹理'],['env','环境反射'],['spec','太阳高光'],['quant','分档']]
+// 动画开关只管测试场景，和游戏顶栏的「动画」按钮（本机设置）互不影响；测试场景里那个按钮收起。
+const flags=[['shadow','投影'],['soot','接触压暗'],['edges','描边和分界线'],['tex','纹理'],['env','环境反射'],['spec','太阳高光'],['quant','分档'],['motion','动画']]
 const dials=[['bend','板面弯曲',10,0,20],['rows','拉丝',10,0,20],['grain','颗粒',10,0,20],['refl','反射强度',10,0,20],['gloss','高光强度',10,0,20],['steps','分档数',0,-3,3]]
 const plain=()=>Object.fromEntries([...flags.map(([k])=>[k,true]),...dials.map(([k,,d])=>[k,d])])
 const show=(k,v)=>k==='steps'?(v>0?'+':'')+v:(v/10).toFixed(1)
@@ -47,7 +50,7 @@ export function open(view,models,registry,query){
  // 每个试样一个单实例的 InstancedMesh：编号缓冲按实例的平移算格号，每块落在自己的锚点格上，块与块之间有描边。
  const put=(model,x,y)=>{
   const mesh=new T.InstancedMesh(model.geometry,model.material,1)
-  mesh.setMatrixAt(0,matrix.makeTranslation(x,0,y));mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere()
+  mesh.setMatrixAt(0,matrix.makeTranslation(x,0,y));mesh.castShadow=mesh.receiveShadow=true;mesh.customDepthMaterial=models.depth;mesh.computeBoundingSphere()
   group.add(mesh)
  }
  const names=Object.keys(M)
@@ -56,9 +59,10 @@ export function open(view,models,registry,query){
  if(crusher)put(models.tile(crusher),X+names.length*STEP+1,Y+4*STEP)
  view.chunks.layers[0].add(group)
  // 默认镜头：和游戏打开时同样的转角和俯角，缩到整片试样都在面板左边。
- if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.5,X+names.length*STEP/2+7,Y+shapes.length*STEP/2-1])
+ // 十五列以后 0.5 倍放不下，缩到 0.36（1920 宽的桌面浏览器上整片连同粉碎机都在面板左边）。
+ if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.36,X+names.length*STEP/2+9.5,Y+shapes.length*STEP/2-2])
  // 测试场景里没意义的界面收起来：产线实验、运行控制、存读档、模式按钮和物品栏。层级栏和转向、复位留着，只动镜头。
- for(const id of ['openLab','pause','speed','tracked','time','save','load','modes'])$(id).hidden=true
+ for(const id of ['openLab','pause','speed','tracked','time','save','load','motion','modes'])$(id).hidden=true
  // 物品栏只是看不见，也不占地方：调试读数按它的位置算高度，所以不能 display:none。
  Object.assign($('dock').style,{visibility:'hidden',position:'absolute',left:0,right:0,bottom:0})
  $('revision').textContent='材质测试场景'
@@ -118,6 +122,7 @@ export function open(view,models,registry,query){
   // 三遍的开关变了才交给 view（关投影要重编材质、重画阴影图）；其余只改 uniform，重画一帧。
   const p=[s.shadow,s.soot,s.edges].join()
   if(p!==passes){passes=p;view.passes(s)}else view.draw()
+  view.animate(s.motion)
  }
  apply()
 }

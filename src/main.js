@@ -25,6 +25,7 @@ if(debug){
  debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
 }
 // 镜头参数下面是各遍的读数（见 view.js 的 createMeter）：每遍一行，列是绘制次数、三角形、最近一次和最近 60 次里最长的毫秒数。
+// 最后是阴影图和整个画面的重画次数：画面静止时两个数都不该涨，看着流体时画面每秒约 10 次、阴影图不动。
 const probe=debug&&(()=>{
  const el=(tag,parent,text='')=>parent.appendChild(Object.assign(document.createElement(tag),{textContent:text}))
  const pose=el('div',debug),title=el('div',debug),grid=el('div',debug),foot=el('div',debug)
@@ -48,7 +49,7 @@ const probe=debug&&(()=>{
    c[1].textContent=i<6?r.calls:'';c[2].textContent=i<6?k(r.tris):''
    c[3].textContent=i===1&&!o.shadow.drawn?'未重画':ms(r.last);c[4].textContent=ms(r.max)
   })
-  foot.textContent='阴影图共重画 '+o.shadow.count+' 次'
+  foot.textContent='阴影图共重画 '+o.shadow.count+' 次\n画面共重画 '+o.paints+' 次，最近 1 秒 '+o.recent+' 次'
  },{pose})
 })()
 const view=createView($('map'),size,registry,art,models,calls=>{
@@ -60,6 +61,19 @@ const view=createView($('map'),size,registry,art,models,calls=>{
 },probe)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
+// 本机设置，和存档分开存：目前只有动画开关（流体流动、指示灯闪烁）。没存过时默认开，系统要求减少动态效果时默认关。
+// 测试场景里按钮收起，由面板上自己的开关管（见 swatch.js）。
+const prefs='factory.settings.v1',settings=(()=>{try{return JSON.parse(localStorage.getItem(prefs))??{}}catch{return {}}})()
+function motion(on){
+ $('motion').setAttribute('aria-pressed',on)
+ if(!lab)view.animate(on)
+}
+motion(settings.motion??!matchMedia('(prefers-reduced-motion: reduce)').matches)
+$('motion').onclick=()=>{
+ settings.motion=$('motion').getAttribute('aria-pressed')!=='true'
+ try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
+ motion(settings.motion)
+}
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
 const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
 // rot 是待放置机器的朝向：俯视顺时针转过几个 90°，管道不转。

@@ -11,7 +11,8 @@ assert.throws(()=>validateModel({...model,parts:Array(33).fill(model.parts[0])})
 const server=await preview({preview:{host:'127.0.0.1',port:5192}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
- const p=await browser.newPage({viewport:{width:1200,height:800},hasTouch:true})
+ // 减少动态效果：动画开关默认关，流体和闪灯停在第 0 跳，截图（随提交）每次一样。
+ const p=await browser.newPage({viewport:{width:1200,height:800},hasTouch:true,reducedMotion:'reduce'})
  p.setDefaultTimeout(6000)
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
