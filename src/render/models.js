@@ -1,20 +1,13 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {hasTile} from './art.js'
 import {turn} from './chunks.js'
 
 // 模型坐标以 1/16 格为单位：x 向东，y 向南（默认镜头看到的正面），h 向上，各取 0–16。
-// 贴图按格内位置投影，1 单位对应 1 个贴图像素；颜色只留给材料色和以后的机器阶位。
+// 零件都是材质件（见下面的材质表），只有贴花从图集取图。
 // GAP 是层间空隙的一半：层高 1.16 格，格内模型高 16。
-const U=1/16,GAP=1.28,STEEL=0x9aa1a9,LIGHT=0xc9ced4,DARK=0x565b63,RUBBER=0x33363b,COPPER=0xd9823f,CERAMIC=0xe9e2d0
+const U=1/16,GAP=1.28
 const faces=['e','w','t','b','s','n']
-const axes=[['z',-1,'y',1],['z',1,'y',1],['x',1,'z',-1],['x',1,'z',1],['x',1,'y',1],['x',-1,'y',1]]
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
-const clamp=v=>Math.min(1,Math.max(0,v))
-function project(mid,size,t){
- const lo=mid-size/2
- return clamp(lo-Math.floor(lo+1e-6)+size*t)
-}
 // 材质表。k 是类别：1 金属、2 漆面、3 橡胶、4 玻璃、5 流体、6 发光、7 木、8 砖石；c 是底色。w、g 两个参数的意思按类别分：
 // 金属、漆面、橡胶：w 是新旧，0 全新，1 很旧；g 是光洁度，0 粗糙、1 镜亮。
 // 光洁度是同一类里拉开差别用的：铸铁和不锈钢都是金属，只靠底色深浅分不开；粗的反射弱、颗粒重、没有拉丝，亮的反过来。
@@ -307,120 +300,46 @@ vPhase=0.;
    if(!g.attributes.face)g.setAttribute('face',new T.BufferAttribute(new Float32Array(n*4),4))
    parts.push(g)
   }
-  // tex 是贴图名，或按面给出 {e,w,s,n,t,b,side,all}。fit 里列出的面把整张贴图拉满，其余按格内位置投影。
-  function box(a,b,tex,o={}){
-   const dim={x:(b[0]-a[0])*U,y:(b[2]-a[2])*U,z:(b[1]-a[1])*U}
+  // 贴花：一个盒体只留朝 key（e、w、t、b、s、n）的那一面，整张贴图 name 拉满。往墙上贴接口图、警示牌用。
+  function face(a,b,name,key){
    const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
-   const g=new T.BoxGeometry(dim.x,dim.y,dim.z).toNonIndexed(),uv=g.attributes.uv
-   for(let f=0;f<6;f++){
-    const key=faces[f],flat=f===2||f===3
-    const name=typeof tex==='string'?tex:tex[key]??(flat?tex.all??tex.t:tex.side)??tex.all
-    const [ua,ud,va,vd]=axes[f],fit=o.fit===true||o.fit?.includes(key),r=art.uv(name)
-    for(let i=f*6;i<f*6+6;i++){
-     let p=uv.getX(i),q=uv.getY(i)
-     if(!fit){
-      p=project(ud*c[ua]+.5,dim[ua],p)
-      // top：侧面改为顶边对齐贴图顶边，用来露出前脸贴图的上半部分。
-      q=va==='y'?o.top?clamp(1-dim.y*(1-q)):project(c.y,dim.y,q):project(vd*c[va]+.5,dim[va],q)
-     }
-     uv.setXY(i,r[0]+p*r[2],r[1]+q*r[3])
-    }
+   const g=new T.BoxGeometry((b[0]-a[0])*U,(b[2]-a[2])*U,(b[1]-a[1])*U).toNonIndexed(),k=faces.indexOf(key)*6,r=art.uv(name)
+   for(const n of ['position','normal','uv']){
+    const t=g.attributes[n]
+    g.setAttribute(n,new T.BufferAttribute(t.array.slice(k*t.itemSize,(k+6)*t.itemSize),t.itemSize))
    }
-   // only：只留这一个面，用来往墙上贴一张图。
-   if(o.only){
-    const k=faces.indexOf(o.only)*6
-    for(const n of ['position','normal','uv']){
-     const t=g.attributes[n]
-     g.setAttribute(n,new T.BufferAttribute(t.array.slice(k*t.itemSize,(k+6)*t.itemSize),t.itemSize))
-    }
-   }
-   finish(g,c,o)
+   const uv=g.attributes.uv
+   for(let i=0;i<6;i++)uv.setXY(i,r[0]+uv.getX(i)*r[2],r[1]+uv.getY(i)*r[3])
+   finish(g,c,{})
   }
-  // 板材：贴图跟着零件走，不按格子切，1 单位仍是 1 像素。有连接贴图（名字带 #0…#2）的按连接纹理取图：
-  // 四角取原图，四边取留边的那两块，中间取全连通的那块，整个面只有最外一圈边框；尺寸取 16 的整数倍时内部花纹正好接上。
-  // 没有连接贴图的，四周画 edge 像素宽的原图边框，中间用原图芯部平铺；edge 为 0 就是整张平铺。
-  function plate(a,b,tex,o={}){
-   const dim={x:b[0]-a[0],y:b[2]-a[2],z:b[1]-a[1]}
-   const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
-   // 一条边切成 [起, 止, 贴图起点, 是否在中间] 的若干段。
-   const cuts=(n,k,m)=>{
-    if(n<=k*2)return [[0,n/2,0,0],[n/2,n,16-n/2,0]]
-    const r=k?[[0,k,0,0]]:[]
-    if(m===16)for(let v=k;v<n-k-1e-6;){const e=Math.min((Math.floor(v/16+1e-6)+1)*16,n-k);r.push([v,e,v%16,1]);v=e}
-    else for(let v=k;v<n-k-1e-6;v+=m)r.push([v,Math.min(v+m,n-k),k,1])
-    if(k)r.push([n-k,n,16-k,0])
-    return r
-   }
-   const pos=[],nor=[],uv=[]
-   for(let f=0;f<6;f++){
-    const key=faces[f],flat=f===2||f===3,na='xxyyzz'[f],sign=f&1?-1:1
-    const name=typeof tex==='string'?tex:tex[key]??(flat?tex.all??tex.t:tex.side)??tex.all
-    const [ua,ud,va,vd]=axes[f],link=hasTile(name+'#0'),k=link?8:o.edge??2,m=link?16:16-k*2
-    for(const [u0,u1,s,ui] of cuts(dim[ua],k,m))for(const [v0,v1,t,vi] of cuts(dim[va],k,m)){
-     const r=art.uv(link&&(ui||vi)?name+'#'+(ui&&vi?0:vi?1:2):name)
-     for(const [u,v] of [[u0,v0],[u1,v0],[u1,v1],[u0,v0],[u1,v1],[u0,v1]]){
-      const q={[na]:sign*dim[na]/2,[ua]:ud*(u-dim[ua]/2),[va]:vd*(v-dim[va]/2)}
-      pos.push(q.x*U,q.y*U,q.z*U)
-      nor.push(na==='x'?sign:0,na==='y'?sign:0,na==='z'?sign:0)
-      uv.push(r[0]+(s+u-u0)/16*r[2],r[1]+(t+v-v0)/16*r[3])
-     }
-    }
-   }
-   const g=new T.BufferGeometry()
-   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-   g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
-   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   finish(g,c,o)
-  }
-  // 圆柱。竖放时 at=[x,y]、span=[h0,h1]；axis 为 'x' 或 'y' 时横放，at=[横向位置, 高度]、span 是沿轴的起止。
-  // wrap 是贴图绕一圈的次数，必须整除边数 n。顶面在 +轴一侧。fit 把侧面贴图沿轴拉满；
-  // cap 为 'fit' 时端面铺满整张贴图（横放时默认如此），open 去掉两端。
-  function drum(at,span,r,tex,o={}){
-   const {axis,n=12,wrap=1}=o,len=(span[1]-span[0])*U,mid=(span[0]+span[1])/2*U,r0=r*U,r1=(o.top??r)*U
+  // 圆柱，mat 是材质表里的一项。竖放时 at=[x,y]、span=[h0,h1]；axis 为 'x' 或 'y' 时横放，at=[横向位置, 高度]、span 是沿轴的起止。
+  // 顶面在 +轴一侧，top 是顶面半径（不给时同 r），n 是边数，turn 是起始角，open 去掉两端。
+  function drum(at,span,r,mat,o={}){
+   const {axis,n=12}=o,len=(span[1]-span[0])*U,mid=(span[0]+span[1])/2*U,r0=r*U,r1=(o.top??r)*U
    const c=axis==='x'?{x:mid-.5,y:at[1]*U,z:at[0]*U-.5}:axis==='y'?{x:at[0]*U-.5,y:at[1]*U,z:mid-.5}:{x:at[0]*U-.5,y:mid,z:at[1]*U-.5}
    const g=new T.CylinderGeometry(r1,r0,len,n,1,!!o.open,o.turn??0).toNonIndexed(),uv=g.attributes.uv,pos=g.attributes.position
-   const along=axis==='x'?c.x+.5:axis==='y'?c.z+.5:c.y
-   const mat=tex.k?tex:null,pick=k=>mat?'flat':typeof tex==='string'?tex:tex[k]??tex.t??tex.side
-   // 材质零件：侧面的位置是（沿轴，绕圈的弧长），绕圈方向首尾相接，没有边；端面是平面位置，也不算边。
-   if(mat){
-    const f=new Float32Array(pos.count*4)
-    // 砖石不用面内位置，用模型坐标：侧面是（绕圈，高度），一圈铺整数块砖（按大的那头的周长算，上下两段同半径时竖缝对得上）；端面是平面坐标。
-    const brick=mat.k===8,ring=Math.max(1,Math.round(2*Math.PI*Math.max(r,o.top??r)/8))*8
-    for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
-    g.setAttribute('face',new T.BufferAttribute(f,4))
-    // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
-    if(n<8&&!brick){
-     g.computeVertexNormals()
-     // 料斗等棱台按每块斜板算反射。沿板宽投影，避免上下口宽度不同造成三角形接缝。
-     const width=2*Math.max(r0,r1)*Math.sin(Math.PI/n)/U,normal=g.attributes.normal
-     for(const {start,count,materialIndex:m} of g.groups)if(!m)for(let j=start;j<start+count;j++){
-      const x=normal.getX(j),z=normal.getZ(j),u=(pos.getX(j)*z-pos.getZ(j)*x)/Math.hypot(x,z)/U
-      f.set([u+width/2,uv.getY(j)*len/U,width,len/U],j*4)
-     }
-    }
-    o={...o,mat,fit:true}
-   }
-   for(const {start,count,materialIndex:m} of g.groups){
-    const r=art.uv(pick(['side','t','b'][m])),fit=o.cap?o.cap==='fit':!!axis,radius=(m===1?r1:r0)||1
-    for(let i=start;i<start+count;i+=3){
-     const shift=Math.floor(Math.min(uv.getX(i),uv.getX(i+1),uv.getX(i+2))*wrap+1e-6)
-     for(let j=i;j<i+3;j++){
-      let p,q
-      if(!m){
-       p=clamp(uv.getX(j)*wrap-shift)
-       q=o.fit?uv.getY(j):project(along,len,uv.getY(j))
-      }else if(fit){
-       p=.5+pos.getX(j)/radius/2;q=.5-pos.getZ(j)/radius/2
-      }else{
-       p=clamp(.5+c.x+pos.getX(j));q=clamp(.5+(m===1?-1:1)*(c.z+pos.getZ(j)))
-      }
-      uv.setXY(j,r[0]+p*r[2],r[1]+q*r[3])
-     }
+   // 侧面的位置是（沿轴，绕圈的弧长），绕圈方向首尾相接，没有边；端面是平面位置，也不算边。
+   const f=new Float32Array(pos.count*4)
+   // 砖石不用面内位置，用模型坐标：侧面是（绕圈，高度），一圈铺整数块砖（按大的那头的周长算，上下两段同半径时竖缝对得上）；端面是平面坐标。
+   const brick=mat.k===8,ring=Math.max(1,Math.round(2*Math.PI*Math.max(r,o.top??r)/8))*8
+   for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
+   g.setAttribute('face',new T.BufferAttribute(f,4))
+   // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
+   if(n<8&&!brick){
+    g.computeVertexNormals()
+    // 料斗等棱台按每块斜板算反射。沿板宽投影，避免上下口宽度不同造成三角形接缝。
+    const width=2*Math.max(r0,r1)*Math.sin(Math.PI/n)/U,normal=g.attributes.normal
+    for(const {start,count,materialIndex:m} of g.groups)if(!m)for(let j=start;j<start+count;j++){
+     const x=normal.getX(j),z=normal.getZ(j),u=(pos.getX(j)*z-pos.getZ(j)*x)/Math.hypot(x,z)/U
+     f.set([u+width/2,uv.getY(j)*len/U,width,len/U],j*4)
     }
    }
+   // 材质件不取图，贴图坐标都落在图集里那块纯白上。
+   const t=art.uv('flat')
+   for(let j=0;j<uv.count;j++)uv.setXY(j,t[0]+t[2]/2,t[1]+t[3]/2)
    if(axis==='x')g.rotateZ(-Math.PI/2)
    if(axis==='y')g.rotateX(Math.PI/2)
-   finish(g,c,o)
+   finish(g,c,{...o,mat})
   }
   // 平贴的图标，逐层略微抬高。face 为 's' 时竖贴在朝南的面上。
   function decal(at,h,size,layers,face){
@@ -472,7 +391,7 @@ vPhase=0.;
    g.setAttribute('face',new T.Float32BufferAttribute(fc,4))
    finish(g,c,tint.k?{...o,mat:tint}:{...o,tint})
   }
-  return {box,drum,decal,plate,solid}
+  return {face,drum,decal,solid}
  }
  // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
  // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。
@@ -538,69 +457,8 @@ vPhase=0.;
   b.solid([x0,y0+t,h0],[x0+t,y1-t,h1],wall,{bevel:.5});b.solid([x1-t,y0+t,h0],[x1,y1-t,h1],wall,{bevel:.5})
   b.solid([x0+t,y0+t,h0],[x1-t,y1-t,level],liquid,{bevel:0})
  }
- const plinth=(b,a=1,c=15,h=2)=>b.box([a,a,0],[c,c,h],{side:'hull',t:'steel_top',b:'steel_bottom'})
+ // 单格外形：只有仓库和清水箱。其余内置 type 的机身都是多格的（见下面的 bigs）。
  const machines={
-  // 采矿机：四腿井架，中间吊着钻杆。
-  miner(b){
-   b.box([1,1,0],[15,15,1.5],{side:'hull',t:'grate',b:'steel_bottom'})
-   for(const [h,r0,r1] of [[1.5,9.2,7],[6,7,4.8],[10.5,4.8,3.4]])b.drum([8,8],[h,h+4.5],r0,'frame',{n:4,wrap:4,turn:Math.PI/4,top:r1,fit:true,open:true})
-   for(const [h,r] of [[5.6,5.2],[10.1,3.7]])b.box([8-r,8-r,h],[8+r,8+r,h+.8],'steel')
-   b.box([5,5,14.2],[11,11,16],{side:'gearbox',t:'engine_top',b:'steel_bottom'},{top:true})
-   b.box([5.6,5.6,13.4],[10.4,10.4,14.2],'stripes',{fit:'ewsn'})
-   b.drum([8,8],[4.5,14.2],1.2,'pipe_side',{n:8,tint:DARK})
-   b.drum([8,8],[1.5,5],.5,'pipe_side',{n:8,tint:LIGHT,top:2.6})
-  },
-  // 粉碎机：上宽下窄的料斗，斗口能看到破碎辊，侧面挂飞轮。
-  crusher(b){
-   b.box([1,2,0],[15,14,9],{side:'steel',s:'crusher_front',t:'steel_top',b:'steel_bottom'},{top:true})
-   b.drum([8,8],[9,15],5.6,'hull',{n:4,wrap:4,turn:Math.PI/4,top:10.4,fit:true,open:true})
-   b.box([3.2,3.2,9],[12.8,12.8,11.5],{side:'steel',t:'wheels'})
-   for(const [a,c] of [[[.7,.7,14.6],[15.3,1.7,15.4]],[[.7,14.3,14.6],[15.3,15.3,15.4]],[[.7,1.7,14.6],[1.7,14.3,15.4]],[[14.3,1.7,14.6],[15.3,14.3,15.4]]])b.box(a,c,'steel')
-   b.drum([8,4.5],[15,16],3.5,{side:'pipe_side',t:'rotor'},{axis:'x',n:10,tint:STEEL})
-   b.drum([8,4.5],[0,1],3.5,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'x',n:10,tint:STEEL})
-  },
-  // 洗矿机：敞口水槽，上方横跨搅拌龙门。
-  washer(b){
-   b.box([1,1,0],[15,15,2],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.box([1,1,2],[15,3,9],'steel');b.box([1,13,2],[15,15,9],{all:'steel',s:'washer_front'},{top:true})
-   b.box([1,3,2],[3,13,9],{all:'steel',w:'washer_side'},{top:true});b.box([13,3,2],[15,13,9],{all:'steel',e:'washer_side'},{top:true})
-   b.box([3,3,2],[13,13,7.5],'water')
-   b.box([1.2,7,9],[2.8,9,14],'hull');b.box([13.2,7,9],[14.8,9,14],'hull')
-   b.box([1.2,6.5,14],[14.8,9.5,15.5],{all:'hull',t:'steel_top'})
-   b.drum([8,8],[6,14],.8,'pipe_side',{n:6,tint:STEEL})
-   b.box([4.5,7.6,6],[11.5,8.4,8.6],'metal',{tint:STEEL})
-   b.box([7.6,4.5,6],[8.4,11.5,8.6],'metal',{tint:STEEL})
-  },
-  // 压板机：四立柱液压机，上下压板之间留空。
-  press(b){
-   b.box([1,2,0],[15,14,4],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.box([4,4.5,4],[12,11.5,6],{side:'bars',t:'press_top'})
-   for(const x of [3,13])for(const y of [4,12])b.drum([x,y],[4,11],1,'pipe_side',{n:6,tint:LIGHT})
-   b.box([1,2,11],[15,14,16],{side:'stripes',t:'press_top',b:'steel_bottom'})
-   b.drum([8,8],[8,11],2.6,'pipe_side',{n:8,tint:LIGHT})
-   b.box([4.5,5,7],[11.5,11,8.2],'metal',{tint:STEEL})
-  },
-  // 制砖机：砖砌窑体加高烟囱。
-  kiln(b){
-   b.box([1,5,0],[15,15,9],{side:'bricks',s:'kiln_front',t:'bricks'})
-   b.box([2,5,9],[14,15,10.5],'bricks');b.box([4,5,10.5],[12,15,12],'bricks')
-   b.box([9,.5,0],[14,5,14],'bricked');b.box([8.5,0,14],[14.5,5.5,16],{side:'firebricks',t:'pipe_casing'},{fit:'t'})
-   b.box([2,1,0],[8,5,5],{side:'firebox',t:'steel_top'})
-  },
-  // 组装机：工作台上立着机械臂。
-  assembler(b){
-   b.box([1,1,0],[15,15,5],{side:'hull',t:'steel_top',b:'steel_bottom'},{top:true})
-   b.box([7.5,2.5,5],[14,9.5,5.6],{side:'steel',t:'grate'},{fit:'t'})
-   b.drum([4.5,6],[5,6.5],2.8,{side:'pipe_side',t:'cell_top'},{n:8,tint:STEEL,cap:'fit'})
-   b.box([3.2,4.7,6.5],[5.8,7.3,8.5],'gearbox',{fit:true})
-   b.box([4.6,5.2,8],[6.2,6.8,14.5],'stripes',{rot:[0,0,-.3],fit:true})
-   b.drum([6.4,14.2],[5,7],1.4,{side:'pipe_side',t:'gearbox'},{axis:'y',n:8,tint:DARK})
-   b.box([6.2,5.3,13.2],[12,6.7,14.6],'steel',{rot:[0,0,-.32],fit:true})
-   b.box([10.9,5.4,8.6],[11.9,6.6,12.4],'metal',{tint:DARK})
-   b.box([9.9,5.2,7.8],[10.7,6.8,9.4],'metal',{tint:LIGHT});b.box([12.1,5.2,7.8],[12.9,6.8,9.4],'metal',{tint:LIGHT})
-   b.box([9.4,5.2,9.2],[13.4,6.8,10],'metal',{tint:LIGHT})
-   b.box([2,10.5,5],[8,14.5,9.5],{side:'steel',s:'screen',t:'control'},{fit:'st'})
-  },
   // 仓库：木托盘上的木板箱，四角包铁，箱盖贴着所存物品。
   crate(b,item){
    // 材质版。托盘是三根垫木加一层面板；箱身四面横木板，四根角铁从箱底包到箱盖；箱盖比箱身大一圈，四周一道铁边。
@@ -616,17 +474,6 @@ vPhase=0.;
     b.decal([8,14],7,6,art.layers(slots[0]),'s')
    }
   },
-  // 补水泵：卧式电机带蜗壳，出口朝上。
-  pump(b){
-   b.box([1,3,0],[15,13,2],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.drum([8,6],[1.5,9],3.2,{side:'cell_side',t:'fan',b:'fan'},{axis:'x',n:10})
-   b.drum([8,6],[3,4],3.7,'pipe_side',{axis:'x',n:10,tint:DARK});b.drum([8,6],[6.5,7.5],3.7,'pipe_side',{axis:'x',n:10,tint:DARK})
-   b.drum([8,6.5],[9.5,13],4.6,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'x',n:12,tint:STEEL})
-   b.drum([8,6.5],[13,16],1.8,{side:'pipe_side',t:'pipe_in'},{axis:'x',n:8,tint:LIGHT})
-   b.drum([11.2,8],[10.5,15],1.6,'pipe_side',{n:8,tint:STEEL})
-   b.drum([11.2,8],[15,16],2.4,{side:'pipe_side',t:'pipe_in'},{n:8,tint:LIGHT,cap:'fit'})
-   b.box([4,3.5,2],[6,12.5,3.2],'steel')
-  },
   // 清水箱：带箍的立式圆罐，顶部人孔。
   tank(b){
    // 材质版：漆成蓝色的罐身、两道铁箍，正面一根玻璃液位管，里面是清水。
@@ -639,81 +486,13 @@ vPhase=0.;
    b.solid([6.7,14.1,2.5],[9.3,15.6,12.5],M.glass,{bevel:0})
    for(const h of [2,12.5])b.solid([6.4,13.8,h],[9.6,15.9,h+.8],M.steel,{bevel:0})
   },
-  // 净水机：两根滤柱加前置沉淀槽。
-  purifier(b){
-   plinth(b)
-   for(const x of [4.5,11.5]){
-    b.drum([x,5],[2,14],3,{side:'pipe_side',t:'filter'},{n:10,tint:LIGHT})
-    for(const h of [3,12])b.drum([x,5],[h,h+1],3.5,'pipe_side',{n:10,tint:STEEL})
-    b.drum([x,5],[14,15.2],1.2,'pipe_side',{n:6,tint:STEEL})
-   }
-   b.drum([5,14.6],[4.5,11.5],.9,'pipe_side',{axis:'x',n:6,tint:STEEL})
-   b.box([2,9,2],[14,14.5,6],{side:'steel',t:'filter'})
-   b.box([9.5,9.5,6],[13.5,12.5,10],{side:'steel',s:'screen',t:'steel_top'},{fit:'s'})
-   b.drum([4.5,11.5],[6,8],1,'pipe_side',{n:6,tint:STEEL})
-  },
-  // 发电机：卧式涡轮接铜线绕组，顶部排气管。
-  generator(b){
-   b.box([1,3,0],[15,13,2],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.drum([8,7],[1.5,9.5],4.6,{side:'steel',t:'turbine',b:'turbine'},{axis:'x',n:12,wrap:4})
-   b.drum([8,7],[9.5,10.5],5,'pipe_side',{axis:'x',n:12,tint:DARK})
-   b.drum([8,7],[10.5,14.5],3.6,{side:'coil',t:'energy_out'},{axis:'x',n:12,wrap:4})
-   b.drum([4.5,8],[11,16],1.4,{side:'pipe_side',t:'pipe_in'},{n:8,tint:DARK,cap:'fit'})
-   b.box([10.5,11,2],[14.5,13.5,7],{side:'steel',s:'hazard',t:'steel_top'},{fit:'s'})
-  },
-  // 配电站：带散热片的变压器，顶部三根瓷套管。
-  transformer(b){
-   b.box([2,2,0],[14,14,1.5],{side:'hull',t:'steel_top',b:'steel_bottom'})
-   b.box([4,4,1.5],[12,12,10],{side:'hull',t:'steel_top',s:'energy_multi'},{fit:'s'})
-   for(const x of [1,13])for(const y of [4.5,6.5,8.5,10.5])b.box([x,y,2.5],[x+2,y+1,9],'fins',{fit:'ewsn'})
-   b.box([3.5,3.5,10],[12.5,12.5,11],{side:'steel',t:'steel_top'})
-   for(const x of [5,8,11]){
-    b.drum([x,9],[11,15.5],.7,'pipe_side',{n:6,tint:CERAMIC})
-    for(const h of [11.8,13.2,14.6])b.drum([x,9],[h,h+.7],1.4,'cell_top',{n:6,tint:CERAMIC,cap:'fit'})
-   }
-   b.drum([5,13],[4.5,11.5],1.6,{side:'pipe_side',t:'drum_top'},{axis:'x',n:8,tint:STEEL})
-  },
-  // 变电站：门型构架吊着绝缘子串，下方是开关柜。
-  station(b){
-   for(const x of [1,12.5]){
-    for(const h of [1,5.4,9.7])b.box([x,6.5,h],[x+2.5,9.5,h+4.3],'frame',{fit:'ewsn'})
-    b.box([x-.5<0?0.5:x-.5,6,0],[x+3,10,1],'steel')
-   }
-   b.box([1,6.5,14],[15,9.5,15.5],{side:'stripes',t:'steel_top',b:'steel_bottom'})
-   for(const x of [5,8,11]){
-    b.drum([x,8],[10,14],.5,'pipe_side',{n:6,tint:DARK})
-    for(const h of [10.2,11.4,12.6])b.drum([x,8],[h,h+.7],1.3,'cell_top',{n:6,tint:CERAMIC,cap:'fit'})
-   }
-   b.box([4,7.6,9.2],[12,8.4,10],'metal',{tint:COPPER})
-   b.box([5,4.5,0],[11,11.5,7],{side:'hull',s:'energy_in',t:'hazard'},{fit:'st'})
-  },
-  // 储能站：托盘上四只电池罐，铜排相连。
-  battery(b){
-   plinth(b)
-   for(const x of [4.6,11.4])for(const y of [4.6,11.4]){
-    b.drum([x,y],[2,12],3,{side:'cell_side',t:'cell_top'},{n:10,wrap:2,fit:true,cap:'fit'})
-    b.drum([x,y],[12,13.4],.9,'metal',{n:6,tint:COPPER})
-   }
-   for(const y of [4.6,11.4])b.box([4.6,y-.5,13.4],[11.4,y+.5,14],'metal',{tint:COPPER})
-   b.box([7.5,4.6,13.4],[8.5,11.4,14],'metal',{tint:COPPER})
-  },
  }
  // 多格机身：模型从锚点格向东、向南、向上伸出去，x、y 每格 16，上一层从 18.56 起。
- // 大面用 plate：贴图跟着零件走，整面一圈边框，不按格切。box 仍按格投影并在格线处切开，只留给小零件；转过角度的盒体和贴花用 raw 不切。
  // 舱位所在的那一格，机身在那一面留一堵贴近格边的实墙，舱室嵌在墙上。
- const cut=(a,b)=>{
-  const r=[]
-  for(let v=a;v<b;){const n=Math.min(b,(Math.floor(v/16+1e-6)+1)*16);r.push([v,n]);v=n}
-  return r
- }
- const wide=b=>({...b,raw:b.box,box(a,c,tex,o){
-  for(const [x0,x1] of cut(a[0],c[0]))for(const [y0,y1] of cut(a[1],c[1]))for(const [h0,h1] of cut(a[2],c[2]))b.box([x0,y0,h0],[x1,y1,h1],tex,o)
- }})
- const round={fit:true,cap:'fit'}
  // 贴花：在墙面上贴一张 n×n 的图案（只有图案、没有底板），at 是它在墙面上的最小角，face 是墙朝哪边。
  const sign=(b,face,[x,y,h],tex,n=16)=>{
   const e=.06,c={s:[[x,y,h],[x+n,y+e,h+n]],n:[[x,y-e,h],[x+n,y,h+n]],e:[[x,y,h],[x+e,y+n,h+n]],w:[[x-e,y,h],[x,y+n,h+n]],t:[[x,y,h],[x+n,y+n,h+e]]}[face]
-  b.raw(...c,tex,{fit:face,only:face})
+  b.face(...c,tex,face)
  }
  const bigs={
   // 采矿机 3×3×3：钢甲板中间偏东立一座两节格构井架，架顶两片耳板夹着大天轮；西边是卷扬机房，两根斜撑从架顶落到房顶，
@@ -996,13 +775,13 @@ vPhase=0.;
   const axis=f>3?2:f&1,out=f===0||f===1||f===4,key='eswntb'[f],o=[cx*16,cy*16,cz*(16+GAP*2)],e=.06
   const r=[[0,16],[0,16]]
   r.splice(axis,0,out?[16,16+e]:[-e,0])
-  b.box(r.map((p,k)=>o[k]+p[0]),r.map((p,k)=>o[k]+p[1]),look(id),{fit:key,only:key})
+  b.face(r.map((p,k)=>o[k]+p[0]),r.map((p,k)=>o[k]+p[1]),look(id),key)
  }
  // 物品栏里舱室的图标：一个机壳方块，顶面和正面贴着接口图。
  const hatch=id=>model('hatch|'+id,b=>{
   b.solid([1.5,1.5,1.5],[14.5,14.5,14.5],M.grey,{bevel:0})
-  b.box([1.5,1.5,14.5],[14.5,14.5,14.56],look(id),{fit:'t',only:'t'})
-  b.box([1.5,14.5,1.5],[14.5,14.56,14.5],look(id),{fit:'s',only:'s'})
+  b.face([1.5,1.5,14.5],[14.5,14.5,14.56],look(id),'t')
+  b.face([1.5,14.5,1.5],[14.5,14.56,14.5],look(id),'s')
  })
  // 旧数据包里零件的贴图名对应的材质，过渡用。
  const OLD={hull:'grey',casing:'grey',steel:'steel',steel_top:'steel',steel_bottom:'iron',metal:'steel',drum_side:'steel',drum_top:'iron',pipe_side:'bright',grate:'cast',bricks:'brick',firebricks:'firebrick',wood:'wood',planks:'wood',glass:'glass',rubber:'rubber',copper:'copper'}
@@ -1015,7 +794,7 @@ vPhase=0.;
   hatch??=sockets?.map(s=>s.hatch??'')
   return model(item.id+'|'+rot+'|'+(sockets?hatch.join():mask+'|'+(port??'')),(b,fixed)=>{
    sockets?.forEach((s,k)=>hatchAt(fixed,...turn(item,rot,s.cell,s.face),hatch[k]))
-   if(!item.parts&&shape===String(size))return large(wide(b),item)
+   if(!item.parts&&shape===String(size))return large(b,item)
    if(item.parts){
     // 数据包的自定义零件：material 是材质表里的名字，color 可选，换掉材质的底色。
     // 旧包写的是 texture（贴图名）和必填的 color：贴图名按 OLD 对到最接近的材质，白色当年表示「保留贴图原色」，所以不当底色用。
@@ -1024,7 +803,9 @@ vPhase=0.;
      if(shape==='box')b.solid([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],m)
      else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*8,m,{n:16})
     }
-   }else machines[item.type](b,item)
+   }else if(machines[item.type])machines[item.type](b,item)
+   // 内置 type 声明了别的 size、没有对应的机身时：一个铺满占地的灰漆方块，至少看得出占了哪些格。
+   else b.solid([1,1,0],[size[0]*16-1,size[1]*16-1,size[2]*16+(size[2]-1)*GAP*2-1],M.grey)
    // 阶位色：以后用来区分机器阶位，目前默认包不设。
    if(item.tint!=null)b.solid([.5,.5,0],[15.5,15.5,1],mt(2,item.tint),{bevel:0})
    // 没有舱位的机器：已接通的面露出接口法兰（只画锚点格）。掩码是世界方向，不跟机身转。

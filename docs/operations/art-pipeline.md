@@ -1,9 +1,19 @@
 # 美术流水线
 
 > 目的：重新合成贴图图集和 PWA 图标。
-> 适用读者：加减贴图的开发者。
+> 适用读者：加减贴花或物品图标的开发者。
 > 前置条件：读过[美术与界面约定](../reference/art-style.md)。
 > 最后更新：2026-12-14
+
+## 图集里有什么
+
+机器和管道的表面是程序化材质（[ADR 0007](../decisions/0007-procedural-materials.md)），不从图集取图。图集只有：
+
+- `flat`：一块纯白，材质件的贴图坐标都落在它上面。
+- 贴花：名字以 `d_` 开头，只有图案，底下透明，贴在机身的墙上。
+- 舱室接口图：`bus_in`、`bus_out`、`hatch_in`、`hatch_out`。
+- 物品图标的图层：名字以 `i_` 开头，怎么叠、怎么染色在 `icons` 表里。
+- `press_front`：只用来生成 PWA 图标，画面里不出现。
 
 ## 合成
 
@@ -14,16 +24,13 @@ npm run art
 把 `art/gtr` 的贴图合成 `public/art/atlas.png` 和 `src/render/atlas.json`，并从 `press_front` 生成 PWA 图标 `public/art/icon-*.png`。这些产物都进仓库。
 
 - 增减贴图时改 `scripts/art.js` 的贴图清单（tiles），然后重跑。
-- 源文件不在 `art/gtr` 时，用 `node scripts/art.js <GregTechRefreshed 检出目录>` 先拷入再合成。
-- 每张贴图 16×16，动画条只取首帧，机器前脸由外壳和覆盖层预先叠好。
-- 连接贴图：只有一层的贴图如果在 `art/gtr` 里有同名的 `_ctm.png`（32×32，四块各 16×16：全连通、左右留边、上下留边、内角），会一起进图集，名字是 `贴图名#0`、`#1`、`#2`。板材零件见到 `#0` 就按连接纹理取图。给目录参数时 `_ctm.png` 会一并拷入。
-- 自制连接贴图：`own` 列表里的贴图上游没有连接图，脚本按同样的格式生成：边框取原图中线上的 3 像素，芯部是原图中间的平均色加对角拉丝；`deck` 的芯部换成防滑纹。
-- 贴花：名字以 `d_` 开头的贴图只有覆盖层，底下透明，用来在墙上贴一张图案。
+- 源文件不在 `art/gtr` 时，用 `node scripts/art.js <GregTechRefreshed 检出目录>` 先拷入再合成。`art/gtr` 只留清单里用到的文件。
+- 每张贴图 16×16，动画条只取首帧；一块贴图可以由几层叠成。
 
 ## 来源
 
-贴图以 GregTechRefreshed 为主，缺的大面材质自己做，来源和许可证见[美术与界面约定](../reference/art-style.md#来源与许可)。
+来源和许可证见[美术与界面约定](../reference/art-style.md#来源与许可)。
 
 ## 相关文档
 
-- [添加单格模型](../guides/machine-model.md)：自定义零件现在写材质名，不再从图集取图；旧写法 `texture` 填的是 tiles 里的名字
+- [添加单格模型](../guides/machine-model.md)：自定义零件写材质名，不从图集取图

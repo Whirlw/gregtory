@@ -31,7 +31,7 @@
 - 模型坐标以 1/16 格为单位最好看。长方体顶面四条边自带 1 单位的倒角。
 - 旧写法 `texture`（图集贴图名）加必填的 `color` 暂时还能读：贴图名按 `models.js` 的 `OLD` 对到最接近的材质，对不上的当 `steel`；`color` 是 `#ffffff` 时用材质自己的底色。新写的包不要再用。
 
-核心按占地校验零件，材质名只查写法，见 `crates/sim-core/src/factory/mod.rs`。客户端 `src/content/validate.js` 按同样的占地范围校验，并查材质名在不在材质表里。内置 type 各有一套多格机身，`size` 与下表一致时启用，否则画单格外形（`crate`、`tank` 只有单格外形）：`miner` 为 `[3,3,3]`，`kiln` 为 `[3,3,2]`，`assembler`、`generator` 为 `[3,2,2]`，`washer` 为 `[3,2,1]`，`crusher`、`press`、`station` 为 `[2,2,2]`，`transformer` 为 `[2,1,2]`，`purifier` 为 `[2,2,1]`，`pump`、`battery` 为 `[2,1,1]`。默认包的舱位都开在这些机身留了实墙的格和面上；自己给内置 type 另排舱位时，舱室可能悬在机身外面。
+核心按占地校验零件，材质名只查写法，见 `crates/sim-core/src/factory/mod.rs`。客户端 `src/content/validate.js` 按同样的占地范围校验，并查材质名在不在材质表里。内置 type 各有一套多格机身，`size` 与下表一致时启用，否则只画一个铺满占地的灰漆方块（`crate`、`tank` 只有单格外形，不看 `size`）：`miner` 为 `[3,3,3]`，`kiln` 为 `[3,3,2]`，`assembler`、`generator` 为 `[3,2,2]`，`washer` 为 `[3,2,1]`，`crusher`、`press`、`station` 为 `[2,2,2]`，`transformer` 为 `[2,1,2]`，`purifier` 为 `[2,2,1]`，`pump`、`battery` 为 `[2,1,1]`。默认包的舱位都开在这些机身留了实墙的格和面上；自己给内置 type 另排舱位时，舱室可能悬在机身外面。
 
 ## 检查
 
