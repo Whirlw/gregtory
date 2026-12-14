@@ -74,6 +74,7 @@ fn custom_machine_and_batch_boundary() {
     let reg = standard();
     let mut s = scenario();
     s.nodes = vec![Node {
+        rot: 0,
         key: "test".into(),
         cell: 0,
         machine: "demo:reservoir".into(),

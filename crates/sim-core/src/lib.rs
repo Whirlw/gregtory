@@ -6,29 +6,81 @@ pub type Size = [u32; 3];
 // Links are six direction bits owned by the cell (east, south, west, north, up, down).
 // The world stores and versions them; what they connect is up to the simulation.
 pub type Edit = (u32, u16, u8);
+fn zero(r: &i64) -> bool {
+    *r == 0
+}
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq)]
+pub struct Placement(
+    pub u32,
+    pub u16,
+    pub u8,
+    #[serde(default, skip_serializing_if = "zero")] pub i64,
+);
+impl PartialEq<Edit> for Placement {
+    fn eq(&self, &(i, k, m): &Edit) -> bool {
+        *self == Self(i, k, m, 0)
+    }
+}
+pub fn rotated(mut size: Size, r: i64) -> Size {
+    if r % 2 != 0 {
+        size.swap(0, 1)
+    }
+    size
+}
+fn offsets([w, h, n]: Size) -> impl Iterator<Item = Size> {
+    (0..n).flat_map(move |z| (0..h).flat_map(move |y| (0..w).map(move |x| [x, y, z])))
+}
+fn flat([w, h, _]: Size, [x, y, z]: Size) -> u32 {
+    x + w * (y + h * z)
+}
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Command {
     Init {
         size: Size,
         kinds: u16,
-        edits: Vec<Edit>,
+        #[serde(default)]
+        sizes: Vec<Size>,
+        #[serde(default)]
+        pipes: BTreeSet<u16>,
+        edits: Vec<Placement>,
     },
     Snapshot,
+    // Keep the native triple constructor for existing callers.
+    #[serde(skip)]
     Edit {
         base: u32,
         edits: Vec<Edit>,
     },
+    #[serde(rename = "edit")]
+    Place {
+        base: u32,
+        edits: Vec<Placement>,
+    },
     Undo {
         base: u32,
     },
+}
+impl Command {
+    fn normalize(self) -> Self {
+        match self {
+            Self::Edit { base, edits } => Self::Place {
+                base,
+                edits: edits
+                    .into_iter()
+                    .map(|(i, k, m)| Placement(i, k, m, 0))
+                    .collect(),
+            },
+            cmd => cmd,
+        }
+    }
 }
 #[derive(Serialize, Debug)]
 pub struct Update {
     pub size: Size,
     pub version: u32,
     pub base: Option<u32>,
-    pub edits: Vec<Edit>,
+    pub edits: Vec<Placement>,
     pub undo: bool,
 }
 #[derive(Default)]
@@ -38,51 +90,120 @@ pub struct World {
     cells: Vec<u16>,
     links: Vec<u8>,
     version: u32,
-    history: VecDeque<Vec<Edit>>,
+    history: VecDeque<Vec<Placement>>,
+    sizes: Vec<Size>,
+    pipes: BTreeSet<u16>,
+    owners: Vec<u32>,
+    rotations: Vec<u8>,
 }
 impl World {
-    fn validate(&self, edits: &[Edit]) -> Result<(), &'static str> {
+    pub fn anchor(&self, i: usize) -> Option<usize> {
+        (*self.cells.get(i)? != 0).then(|| self.owners[i] as usize)
+    }
+    fn extent(&self, k: u16, r: i64) -> Size {
+        if k == 0 {
+            [1; 3]
+        } else {
+            rotated(self.sizes[k as usize - 1], r)
+        }
+    }
+    fn footprint(&self, i: usize) -> impl Iterator<Item = usize> {
+        let size = self.size;
+        offsets(self.extent(self.cells[i], self.rotations[i] as i64))
+            .map(move |o| i + flat(size, o) as usize)
+    }
+    fn validate(&self, edits: &[Placement]) -> Result<(), &'static str> {
         let mut seen = BTreeSet::new();
         if edits.is_empty() {
             return Err("empty");
         }
-        for &(i, id, links) in edits {
-            let old = *self.cells.get(i as usize).ok_or("bounds")?;
+        let [w, h, _] = self.size;
+        for &Placement(i, id, links, r) in edits {
+            let a = i as usize;
+            let old = *self.cells.get(a).ok_or("bounds")?;
             if id > self.kinds {
                 return Err("unknown");
+            }
+            if !(0..=3).contains(&r) || r != 0 && (id == 0 || self.pipes.contains(&id)) {
+                return Err("rot");
             }
             if links > 63 || id == 0 && links != 0 {
                 return Err("links");
             }
-            if !seen.insert(i) {
-                return Err("duplicate");
+            if id == 0 {
+                if old == 0 {
+                    return Err("empty");
+                }
+                if self.owners[a] != i {
+                    return Err("anchor");
+                }
             }
-            // Same id with other links relinks the cell in place.
-            if id != 0 && old != 0 && (id != old || links == self.links[i as usize]) {
-                return Err("occupied");
+            let extent = if id == 0 {
+                self.extent(old, self.rotations[a] as i64)
+            } else {
+                self.extent(id, r)
+            };
+            let origin = [i % w, i / w % h, i / w / h];
+            if (0..3).any(|d| origin[d] + extent[d] > self.size[d]) {
+                return Err("bounds");
             }
-            if id == 0 && old == 0 {
-                return Err("empty");
+            let relink = old == id
+                && extent == [1; 3]
+                && links != self.links[a]
+                && r == self.rotations[a] as i64;
+            for o in offsets(extent) {
+                let j = i + flat(self.size, o);
+                if !seen.insert(j) || id != 0 && self.cells[j as usize] != 0 && !relink {
+                    return Err("occupied");
+                }
             }
         }
         Ok(())
     }
-    fn apply(&mut self, edits: &[Edit]) -> Vec<Edit> {
+    fn apply(&mut self, edits: &[Placement]) -> Vec<Placement> {
         edits
             .iter()
-            .map(|&(i, id, links)| {
-                let i = i as usize;
-                (
-                    i as u32,
-                    std::mem::replace(&mut self.cells[i], id),
-                    std::mem::replace(&mut self.links[i], links),
-                )
+            .map(|&Placement(i, k, m, r)| {
+                let a = i as usize;
+                let inverse = Placement(i, self.cells[a], self.links[a], self.rotations[a] as i64);
+                let extent = if k == 0 {
+                    self.extent(inverse.1, inverse.3)
+                } else {
+                    self.extent(k, r)
+                };
+                for o in offsets(extent) {
+                    let j = a + flat(self.size, o) as usize;
+                    self.cells[j] = k;
+                    self.owners[j] = i;
+                }
+                self.links[a] = m;
+                self.rotations[a] = r as u8;
+                inverse
             })
             .collect()
     }
     pub fn execute(&mut self, cmd: Command) -> Result<Update, &'static str> {
         use Command::*;
-        if let Init { size, kinds, edits } = cmd {
+        let cmd = cmd.normalize();
+        if let Init {
+            size,
+            kinds,
+            edits,
+            mut sizes,
+            pipes,
+        } = cmd
+        {
+            if sizes.is_empty() {
+                sizes.resize(kinds as usize, [1; 3])
+            }
+            if sizes.len() != kinds as usize
+                || sizes.iter().flatten().any(|x| !(1..=4).contains(x))
+                || pipes
+                    .iter()
+                    .any(|&k| k == 0 || sizes.get(k as usize - 1) != Some(&[1; 3]))
+            {
+                return Err("size");
+            }
             let count = size
                 .iter()
                 .try_fold(1u32, |n, &x| n.checked_mul(x))
@@ -91,6 +212,10 @@ impl World {
             let mut next = Self {
                 size,
                 kinds,
+                sizes,
+                pipes,
+                owners: vec![0; count as usize],
+                rotations: vec![0; count as usize],
                 cells: vec![0; count as usize],
                 links: vec![0; count as usize],
                 ..Default::default()
@@ -111,12 +236,12 @@ impl World {
                 self.cells
                     .iter()
                     .enumerate()
-                    .filter(|(_, v)| **v != 0)
-                    .map(|(i, &v)| (i as u32, v, self.links[i]))
+                    .filter(|(i, v)| **v != 0 && self.owners[*i] as usize == *i)
+                    .map(|(i, &v)| Placement(i as u32, v, self.links[i], self.rotations[i] as i64))
                     .collect(),
             ),
-            Edit { base, .. } | Undo { base } if base != self.version => return Err("stale"),
-            Edit { base, edits } => {
+            Place { base, .. } | Undo { base } if base != self.version => return Err("stale"),
+            Place { base, edits } => {
                 self.validate(&edits)?;
                 let inverse = self.apply(&edits);
                 self.history.push_back(inverse);
@@ -130,7 +255,7 @@ impl World {
                 self.apply(&edits);
                 (Some(base), edits)
             }
-            Init { .. } => unreachable!(),
+            Init { .. } | Edit { .. } => unreachable!(),
         };
         if base.is_some() {
             self.version += 1;
@@ -153,7 +278,9 @@ mod tests {
         w.execute(Init {
             size: [2, 2, 3],
             kinds: 2,
-            edits: vec![(0, 1, 0)],
+            sizes: vec![],
+            pipes: Default::default(),
+            edits: vec![super::Placement(0, 1, 0, 0)],
         })
         .unwrap();
         w

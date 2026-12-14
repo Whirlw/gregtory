@@ -14,6 +14,12 @@ export function thumbnails(models,size=30){
  return {
   draw(item,target){
    mesh.geometry=models.tile(item,{links:item.type==='pipe'?5:0}).geometry
+   // 多格机器按占地缩小，整台放进同一格图标里。
+   const [w,d,h]=item.size??[1,1,1],s=Math.max(w,d,h)
+   center.set((w-1)/2,.46*(1+(h-1)*1.16),(d-1)/2)
+   camera.left=camera.bottom=-.78*s;camera.right=camera.top=.78*s;camera.far=20*s
+   camera.position.set(Math.sin(.6)*.613,.79,Math.cos(.6)*.613).multiplyScalar(6*s).add(center)
+   camera.lookAt(center);camera.updateProjectionMatrix()
    renderer.render(scene,camera)
    target.width=target.height=size
    const ctx=target.getContext('2d')

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Chunks,pitch} from './chunks.js'
+import {Chunks,pitch,extent} from './chunks.js'
 import {texel} from '../pixel.js'
 
 export function createView(canvas,size,registry,art,models,stats){
@@ -56,25 +56,32 @@ void main(){
  // 建造预览：半透明的模型本体。冲突格上已有的物体整个叠一层红色（同指针扫过的提亮），待拆格另加红框。
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
- const outline=new T.EdgesGeometry(new T.BoxGeometry(.96,.5,.96))
+ // 待拆红框按占地大小各做一个，缓存复用。
+ const outlines=new Map()
+ function outline(w,d,h){
+  const key=w+'|'+d+'|'+h
+  if(!outlines.has(key))outlines.set(key,new T.EdgesGeometry(new T.BoxGeometry(w-.04,(h-1)*pitch+.5,d-.04)))
+  return outlines.get(key)
+ }
  const frame=new T.LineBasicMaterial({color:0xff5a3c,depthTest:false,transparent:true})
  // 叠红的格：每格一个字节，按线性索引排成 w × (h·n) 的贴图。
  const mask=new T.DataTexture(new Uint8Array(w*h*n),w,h*n,T.RedFormat,T.UnsignedByteType)
  let marked=[]
- // cells: [格, 冲突, 机器定义, 管道的连接状态]；冲突为 'frame' 时画红框，其余为真时叠红。
+ // cells: [格, 冲突, 机器定义, 管道的连接状态, 朝向]；冲突为 'frame' 时画红框，其余为真时叠红。
+ // 叠红按物体算：冲突格属于多格机器时，整台机器变红。
  // fail：整批建不成，所有虚影都染红。
  function preview(cells,fail){
   ghosts.clear()
   for(const i of marked)mask.image.data[i]=0
   marked=[]
-  for(const [i,conflict,item,links] of cells){
+  for(const [i,conflict,item,links,rot] of cells){
    const [x,y,z]=chunks.point(i)
    const add=mesh=>{mesh.renderOrder=2;mesh.position.set(x,z*pitch,y);ghosts.add(mesh)}
-   if(item)add(new T.Mesh(models.tile(item,{links}).geometry,conflict||fail?bad:good))
+   if(item)add(new T.Mesh(models.tile(item,{links,rot}).geometry,conflict||fail?bad:good))
    if(conflict==='frame'){
-    const wire=new T.LineSegments(outline,frame)
-    add(wire);wire.position.y+=.27;wire.renderOrder=4
-   }else if(conflict){mask.image.data[i]=255;marked.push(i)}
+    const [ew,ed,eh]=extent(registry[chunks.cells[i]],chunks.rots[i]),wire=new T.LineSegments(outline(ew,ed,eh),frame)
+    add(wire);wire.position.x+=(ew-1)/2;wire.position.z+=(ed-1)/2;wire.position.y+=.27+(eh-1)*pitch/2;wire.renderOrder=4
+   }else if(conflict){const j=chunks.root(i);mask.image.data[j]=255;marked.push(j)}
   }
   mask.needsUpdate=true
   draw()

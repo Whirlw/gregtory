@@ -29,6 +29,79 @@
 
 将来加入远程端时，仍需服务端幂等、会话和权限检查。
 
+## 实时模拟请求与响应
+
+以下 JSON 是 Worker 转发给 `live` 的命令，省略协议外层的序号。格为世界线性索引，六面数组和面编号 0 到 5 依次对应东、南、西、北、上、下。
+
+### 建拆与同步
+
+- `{"op":"edit","base":0,"edits":[[0,1,0,1],[2,2,4]]}` 的每项为 `[锚点格,机器编号,连接,朝向]`。朝向为俯视顺时针旋转的直角数，可省略，缺省 0。编号 0 表示拆除，连接和朝向都填 0。机器编号按注册表 ID 升序从 1 开始。
+- `snapshot`、`edit`、`undo` 返回的 `edits` 只列锚点，朝向 0 总是三元组，非零才写第四项。客户端用转向后的尺寸展开占地，拆除时依据原占地清理各格缓存。
+- `live` 初始化从包生成尺寸和管道表。仅使用低层 `dispatch` 时，`init` 可传 `sizes`（按编号从 1 排列的尺寸数组）和 `pipes`（管道编号列表），缺省按全部单格、无管道约束处理。
+
+### 查询与配置
+
+- `{"op":"step","ticks":0,"index":21,"monitor":16}` 返回状态。任选占地格，`index` 回显选中格，`anchor` 指向整机，`rot` 为朝向。监控目标独立解析，`monitorAnchor` 是其锚点，`inventory` 仍为资源 ID 到数量的映射。`stop` 也接受任意占地格，返回 `{"stopped":true,"anchor":0}` 表示切换成功，实际停机状态看下一次状态响应。
+- `{"op":"port","index":1,"face":0,"config":{"resource":"demo:plate","mode":2,"rate":5}}` 指定转向后的世界格和面。`mode` 为 1 输入、2 输出、3 双向。`config:null` 清空端口，保留舱室。改配置会清零端口额度。
+- `{"op":"hatch","index":1,"face":0,"hatch":"demo:bus"}` 安装或更换舱室，`"hatch":null` 拆下。与 `port` 一样，成功返回带 `anchor` 和 `configured:true` 的局部更新，`edits:[]`，`base` 与 `version` 相同，撤销历史不变。
+- 状态的 `sockets` 按格和面排序。每项含 `cell`、`face`、`accepts`（ID 数组或 null，null 表示不限定 ID）、`hatch`（当前 ID 或 null）和 `builtin`（是否自带）。无舱位时为空数组。
+
+### 多格示例
+
+地图尺寸 `[4,4,2]`，一台 2×2×2 机器占用 0、1、4、5、16、17、20、21。格 2 的物品管向西打开。在格 1 东面装输出总线后，查询格 21 得到下列状态字段。单格设备仍用六项 `ports` 和单值 `mask`。多格设备的 `mask` 是锚点掩码，`masks` 为全部占地格的 `[格,掩码]`，`ports` 为 `[格,六面数组]` 的列表。内部面与空端口均为 null。
+
+```json
+{
+  "index":21,"anchor":0,"rot":0,"mask":0,
+  "sockets":[{"cell":1,"face":0,"accepts":["demo:bus"],"hatch":"demo:bus","builtin":false}],
+  "masks":[[0,0],[1,1],[4,0],[5,0],[16,0],[17,0],[20,0],[21,0]],
+  "ports":[
+    [0,[null,null,null,null,null,null]],
+    [1,[{"resource":"demo:plate","mode":2,"rate":10,"credit":0},null,null,null,null,null]],
+    [4,[null,null,null,null,null,null]],
+    [5,[null,null,null,null,null,null]],
+    [16,[null,null,null,null,null,null]],
+    [17,[null,null,null,null,null,null]],
+    [20,[null,null,null,null,null,null]],
+    [21,[null,null,null,null,null,null]]
+  ]
+}
+```
+
+局部更新的 `ports` 对受影响的非管道机器逐格分组，单格也包一层格号。本例与上面的 `ports` 完全相同，下面只列其余字段。`masks` 还覆盖邻格和清空的格。`hatches` 只列声明了舱位的机器的受影响格，每格六项为舱室 ID 或 null，即使端口清空也能画出舱室。
+
+```json
+{
+  "size":[4,4,2],"anchor":0,"configured":true,"base":1,"version":1,
+  "undo":true,"visited":16,"edits":[],
+  "masks":[[0,0],[1,1],[2,4],[4,0],[5,0],[6,0],[8,0],[9,0],
+           [16,0],[17,0],[18,0],[20,0],[21,0],[22,0],[24,0],[25,0]],
+  "hatches":[
+    [0,[null,null,null,null,null,null]],
+    [1,["demo:bus",null,null,null,null,null]],
+    [4,[null,null,null,null,null,null]],
+    [5,[null,null,null,null,null,null]],
+    [16,[null,null,null,null,null,null]],
+    [17,[null,null,null,null,null,null]],
+    [20,[null,null,null,null,null,null]],
+    [21,[null,null,null,null,null,null]]
+  ]
+}
+```
+
+### 错误码
+
+失败返回 `{"error":"代码"}`。客户端适配时需补前三项的中文提示。
+
+| 代码 | 含义 |
+| --- | --- |
+| `anchor` | 拆除必须指定机器锚点 |
+| `rot` | 朝向超出 0 到 3，或管道、拆除带了非零朝向 |
+| `socket` | 没有舱位、自带舱室锁定、舱室不存在或不适配 |
+| `port` | 内部面、未安装舱室或端口配置不合法 |
+| `bounds` / `occupied` | 占地越界或与现有格、批内其他编辑重叠 |
+| `save` | 存档的占地、朝向、舱室、端口或内容指纹不合法 |
+
 ## M0 实验
 
 `src/lab.js` 读 `pack.json`、`mods/*.json` 和 `workshop.json`，在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {hasTile} from './art.js'
+import {turn} from './chunks.js'
 
 // 模型坐标以 1/16 格为单位：x 向东，y 向南（默认镜头看到的正面），h 向上，各取 0–16。
 // 贴图按格内位置投影，1 单位对应 1 个贴图像素；颜色只留给材料色和以后的机器阶位。
@@ -14,7 +15,7 @@ function project(mid,size,t){
  const lo=mid-size/2
  return clamp(lo-Math.floor(lo+1e-6)+size*t)
 }
-export function createModels(art,resources){
+export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})
  if(art.texture)material.map=art.texture
  const stock=new Map()
@@ -91,11 +92,19 @@ export function createModels(art,resources){
   }
   return {box,drum,decal}
  }
- function model(key,make){
+ // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
+ // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。
+ function model(key,make,rot=0,[w,d]=[1,1]){
   if(!stock.has(key)){
-   const parts=[]
-   make(builder(parts))
-   stock.set(key,{geometry:mergeGeometries(parts),material})
+   const parts=[],fixed=[]
+   make(builder(parts),builder(fixed))
+   let geometry=mergeGeometries(parts)
+   if(rot){
+    const [x,z]=[[0,0],[d-1,0],[w-1,d-1],[0,w-1]][rot]
+    geometry.rotateY(-rot*Math.PI/2).translate(x,0,z)
+   }
+   if(fixed.length)geometry=mergeGeometries([geometry,...fixed])
+   stock.set(key,{geometry,material})
   }
   return stock.get(key)
  }
@@ -120,7 +129,7 @@ export function createModels(art,resources){
   if(links&32)b.box([lo,lo,below?-10:-GAP],[hi,hi,lo],{side,t:end,b:end},o)
  }
  // 机器在已连接的面上露出接口法兰。
- function sockets(b,mask,units=''){
+ function sockets_(b,mask,units=''){
   for(let d=0;d<4;d++)if(mask&1<<d){
    const {axis,span,flip}=run(d,5,8),[a,c]=span,face=axis==='x'?flip?'w':'e':flip?'n':'s',tex={all:'steel',[face]:units.split(',')[d]==='item'?'item_hatch':'fluid_hatch'}
    // 接口法兰与管道同高，居中在格子半高处。
@@ -281,22 +290,86 @@ export function createModels(art,resources){
    b.box([7.5,4.6,13.4],[8.5,11.4,14],'metal',{tint:COPPER})
   },
  }
+ // 2×2×2 的机身：模型从锚点格向东、向南、向上各多占一格，x、y 取 0–32，高度到 34 左右（上一层的顶）。
+ // 贴图按格投影，跨格的盒体在格线处切开。
+ const cut=(a,b)=>{
+  const r=[]
+  for(let v=a;v<b;){const n=Math.min(b,(Math.floor(v/16+1e-6)+1)*16);r.push([v,n]);v=n}
+  return r
+ }
+ const wide=b=>({...b,box(a,c,tex,o){
+  for(const [x0,x1] of cut(a[0],c[0]))for(const [y0,y1] of cut(a[1],c[1]))for(const [h0,h1] of cut(a[2],c[2]))b.box([x0,y0,h0],[x1,y1,h1],tex,o)
+ }})
+ const bigs={
+  // 压板机：四柱液压机，台面上压着板坯，西侧辊道进料，东南角是泵站和操作屏。
+  press(b){
+   b.box([1,2,0],[31,30,4],{side:'hull',t:'steel_top',b:'steel_bottom'})
+   // 俯视时顶面占了大半画面：横梁只做窄窄一条，台面和板坯从梁的前后露出来。
+   b.box([7,4,4],[25,28,8],'bars')
+   b.box([10,6,8],[22,26,8.8],'metal',{tint:COPPER})
+   for(const x of [2,25])b.box([x,10,4],[x+5,22,26],'hull')
+   b.box([1.5,9.5,26],[30.5,22.5,31],{side:'stripes',t:'steel_top',b:'steel_bottom'})
+   b.drum([16,16],[31,34],4.5,{side:'pipe_side',t:'rotor'},{n:10,tint:LIGHT,fit:true,cap:'fit'})
+   b.drum([16,16],[14,26],3.5,'pipe_side',{n:10,tint:LIGHT,fit:true})
+   for(const x of [10,22])b.drum([x,16],[14,26],.8,'pipe_side',{n:6,tint:DARK,fit:true})
+   b.box([9,11,12],[23,21,14],'metal',{tint:STEEL})
+   b.box([24,24,4],[30,30,11],{side:'steel',s:'screen',t:'control'},{fit:'st'})
+   b.drum([27,5.5],[4,18],2.6,{side:'cell_side',t:'cell_top'},{n:8,wrap:2,fit:true,cap:'fit'})
+   b.drum([27,5.5],[18,21],.8,'pipe_side',{n:6,tint:DARK,fit:true,cap:'fit'})
+  },
+  // 制砖机：双膛砖窑，拱顶逐级收窄，北侧是燃烧室，烟道横接到东北角的高烟囱。
+  kiln(b){
+   b.box([1,9,0],[31,31,14],{side:'bricks',s:'kiln_front',t:'bricks'})
+   b.box([3,9,14],[29,31,17],'bricks');b.box([6,9,17],[26,31,19.5],'bricks');b.box([10,9,19.5],[22,31,21],'bricks')
+   for(const y of [14,25])b.box([.5,y,5],[31.5,y+1,6.5],'steel')
+   b.box([13,16,21],[19,24,21.8],{side:'steel',t:'grate'})
+   b.box([2,2,0],[14,9,9],{side:'firebox',t:'steel_top'})
+   b.box([4,3,9],[12,8,10],{side:'steel',t:'heat_vent'},{fit:'t'})
+   b.drum([5.5,6],[14,21],2.4,'pipe_side',{axis:'x',n:8,tint:DARK,fit:true})
+   b.box([21,1,0],[30,9,29],'bricked')
+   b.box([20.5,.5,14],[30.5,9.5,15.2],'steel')
+   b.box([20,0,29],[31,10,32],{side:'firebricks',t:'pipe_casing'},{fit:'t'})
+  },
+ }
+ // 舱室：贴着舱位所在的面，一块带接口贴图的面板。贴图分物品（总线）和流体（仓）、输入（蓝圈）和输出（橙圈）。
+ // 面板略微凸出格子边界，永远盖在机身的面上。
+ // 空舱位是一块凹进去的格栅。
+ const looks={'item|in':'bus_in','item|out':'bus_out','fluid|in':'hatch_in','fluid|out':'hatch_out'}
+ function hatchAt(b,[cx,cy,cz],f,id){
+  const def=hatches[id],tex=def?looks[def.carries+'|'+def.mode]??'port_in':'grate'
+  const axis=f>3?2:f&1,out=f===0||f===1||f===4,key='eswntb'[f],o=[cx*16,cy*16,cz*(16+GAP*2)]
+  // n 沿面的法线从格心向外量（0–8），u、v 是另外两个轴上的范围。
+  const slab=(n0,n1,u,v,tex,opt)=>{
+   const r=[u,v]
+   r.splice(axis,0,out?[8+n0,8+n1]:[8-n1,8-n0])
+   b.box(r.map((p,k)=>o[k]+p[0]),r.map((p,k)=>o[k]+p[1]),tex,opt)
+  }
+  // 面板比格子边界多凸出一点，四边也各放大一点：机身贴着格边或恰好齐平的面都被它盖住，不会共面闪烁。
+  const e=.06
+  slab(def?3:6,def?8+e:7,[2-e,14+e],[2-e,14+e],{all:'steel',side:'steel',[key]:tex},{fit:key})
+ }
  // links 是管道自己的六向连接状态；mask 是核心算出的机器各面连通情况，port 是各面端口的资源单位。
- function tile(item,{links=0,mask=0,above=false,below=false,port}={}){
+ // rot 是机器的朝向；hatch 按 item.sockets 的顺序给出各舱位装着的舱室，不给时取数据包里自带的。
+ function tile(item,{links=0,mask=0,above=false,below=false,port,rot=0,hatch}={}){
   if(item.type==='pipe')return model(item.id+'|'+links+'|'+above+'|'+below,b=>pipe(b,item,links,above,below))
   mask&=15
-  return model(item.id+'|'+mask+'|'+(port??''),b=>{
+  const size=item.size??[1,1,1],sockets=item.sockets,large=!item.parts&&String(size)==='2,2,2'&&bigs[item.type]
+  hatch??=sockets?.map(s=>s.hatch??'')
+  return model(item.id+'|'+rot+'|'+(sockets?hatch.join():mask+'|'+(port??'')),(b,fixed)=>{
+   sockets?.forEach((s,k)=>hatchAt(fixed,...turn(item,rot,s.cell,s.face),hatch[k]))
+   if(large)return large(wide(b),item)
    if(item.parts){
     for(const {shape,center:[x,y,h],size:[w,d,t],color,texture} of item.parts){
      const tex=hasTile(texture)?texture:'metal',tint=new T.Color(color).getHex()
-     if(shape==='box')b.box([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],tex,{tint})
+     if(shape==='box')wide(b).box([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],tex,{tint})
      else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*8,tex,{tint,n:12,wrap:texture?4:1})
     }
    }else machines[item.type](b,item)
    // 阶位色：以后用来区分机器阶位，目前默认包不设。
    if(item.tint!=null)b.box([.5,.5,0],[15.5,15.5,1],'metal',{tint:item.tint})
-   sockets(b,mask,port)
-  })
+   // 没有舱位的机器：已接通的面露出接口法兰（只画锚点格）。掩码是世界方向，不跟机身转。
+   if(!sockets)sockets_(fixed,mask,port)
+  },rot,size)
  }
  return {material,tile,unit}
 }

@@ -16,13 +16,14 @@ const $=id=>document.getElementById(id)
 const fail=e=>{$('message').textContent=e.message;throw e}
 const {size,registry,packs,scenario,reg}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
-const models=createModels(art,reg.resources)
+const models=createModels(art,reg.resources,reg.hatches)
 const view=createView($('map'),size,registry,art,models,calls=>$('calls').textContent=calls+' 次绘制')
 const {state,chunks}=view
 // 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
 const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
-let ready=false,mode='modify',item=0,hovered=-1,dialing=false
-const hints={build:'左键放置　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+// rot 是待放置机器的朝向：俯视顺时针转过几个 90°，管道不转。
+let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0
+const hints={build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
  // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
  const {layer}=state,level=$('level')
@@ -44,7 +45,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效'}
+const errors={empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const send=connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -71,7 +72,7 @@ const send=connect(data=>{
  $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
  if(s.index===state.selected&&!plan.active())display(s,registry[chunks.cells[state.selected]])
 })
-const display=inspector(reg,send,art)
+const display=inspector(reg,send,art,chunks)
 const plan=planner(view,registry,send,notify)
 function select(i){
  state.selected=i;$('device').hidden=true;sync()
@@ -89,11 +90,19 @@ const disc=wheel(view,registry,(i,d)=>{
 })
 state.moved=disc.close
 // 指针下的建造虚影：空格显示待放置的模型，占用格整个叠红，待拆格显示红框。
+// 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- const taken=hovered>=0&&chunks.cells[hovered]
- const show=hovered>=0&&(mode==='build'?item:mode==='destroy'&&taken)
- view.preview(show?[[hovered,mode==='destroy'?'frame':!!taken,mode==='build'&&!taken?registry[item]:null,0]]:[])
+ if(hovered<0||mode==='modify'||mode==='build'&&!item)return view.preview([])
+ if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
+ const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),taken=(cover??[hovered]).filter(c=>chunks.cells[c])
+ const single=cover?.length===1&&taken.length
+ view.preview([[hovered,false,single?null:registry[item],0,turn],...taken.map(c=>[c,true,null,0])],!cover||taken.length>0)
+}
+// 建造模式下把待放置的机器顺时针转 90°。
+function spin(){
+ if(mode!=='build'||!item||registry[item].pipe)return
+ rot=(rot+1)%4;ghost()
 }
 function pick(next,id=item){
  plan.cancel();disc.close()
@@ -101,6 +110,7 @@ function pick(next,id=item){
  // 选中物品后才显示模式按钮和分层遮板；Esc、右键或再点一次选中的格子取消选中。
  state.grid=!!item;$('tool').hidden=!item
  $('tool').dataset.mode=mode;$('toolIcon').innerHTML=icons.modes[mode];$('toolName').textContent=names[mode]
+ $('spin').hidden=mode!=='build'||!item||!!registry[item].pipe
  bar.select(mode==='build'?item:-1)
  $('hint').textContent=hints[mode]
  if(mode==='modify')sync()
@@ -110,6 +120,7 @@ function pick(next,id=item){
 const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id))
 const cycle=()=>pick(order[(order.indexOf(mode)+1)%3])
 $('tool').onclick=cycle
+$('spin').onclick=spin
 $('toolIcon').innerHTML=icons.modes[mode]
 $('hint').textContent=hints[mode]
 $('closeDevice').onclick=()=>select(-1)
@@ -163,6 +174,7 @@ window.onkeydown=e=>{
  else if(key==='tab'){e.preventDefault();if(item)cycle()}
  else if(key==='e'||key==='q')layer(state.layer+(key==='e'?1:-1))
  else if(key==='v')above()
+ else if(key==='r')spin()
  else if(key===' '){e.preventDefault();plan.anchor()}
  else if(pans[key]){e.preventDefault();view.pan(...pans[key])}
  else if(/^[0-9]$/.test(key))bar.key((+key+9)%10)
@@ -170,7 +182,8 @@ window.onkeydown=e=>{
 bind($('map'),view,{
  click(x,y,type){
   if(!ready)return
-  const i=view.pick(x,y,mode!=='build'&&'any')
+  // 修改和破坏点到多格机器的任意一格都算点中整台机器；建造时点的格是占地的西北下角。
+  const at=view.pick(x,y,mode!=='build'&&'any'),i=mode==='build'?at:chunks.root(at)
   $('message').textContent=''
   if(mode==='modify'){
    const again=i===state.selected
@@ -181,7 +194,8 @@ bind($('map'),view,{
    return
   }
   state.selected=i;sync()
-  if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[[i,mode==='destroy'?0:item,0]]}))$('message').textContent='等待上次操作完成'
+  const edit=mode==='destroy'?[i,0,0]:registry[item]?.pipe||!rot?[i,item,0]:[i,item,0,rot]
+  if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[edit]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
   // 拿着管道时和按下起拖取同一格，叠红的就是会从它拉出的那格。

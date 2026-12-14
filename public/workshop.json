@@ -47,11 +47,6 @@
       5
     ],
     [
-      2084,
-      "base:item_pipe",
-      5
-    ],
-    [
       2085,
       "base:item_pipe",
       5
@@ -112,11 +107,6 @@
       10
     ],
     [
-      2273,
-      "base:item_pipe",
-      5
-    ],
-    [
       2274,
       "base:item_pipe",
       5
@@ -144,27 +134,27 @@
     [
       6178,
       "base:fluid_pipe",
-      5
-    ],
-    [
-      6179,
-      "base:fluid_pipe",
-      5
-    ],
-    [
-      6180,
-      "base:fluid_pipe",
       12
     ],
     [
-      6116,
+      6114,
       "base:fluid_pipe",
       10
+    ],
+    [
+      6050,
+      "base:fluid_pipe",
+      3
+    ],
+    [
+      6051,
+      "base:fluid_pipe",
+      5
     ],
     [
       6052,
       "base:fluid_pipe",
-      10
+      12
     ],
     [
       6043,

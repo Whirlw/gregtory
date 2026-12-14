@@ -1,9 +1,73 @@
 mod simulation;
+use crate::Size;
+fn single() -> Size {
+    [1; 3]
+}
+fn is_single(s: &Size) -> bool {
+    *s == single()
+}
+fn origin(s: &Size) -> bool {
+    *s == [0; 3]
+}
+fn exterior(size: Size, c: Size, d: usize) -> bool {
+    (0..3).all(|i| c[i] < size[i])
+        && match d {
+            0 => c[0] + 1 == size[0],
+            1 => c[1] + 1 == size[1],
+            2 => c[0] == 0,
+            3 => c[1] == 0,
+            4 => c[2] + 1 == size[2],
+            5 => c[2] == 0,
+            _ => false,
+        }
+}
+fn direction(face: &str) -> usize {
+    FACES.iter().position(|&s| s == face).unwrap_or(6)
+}
+fn unit_for(carries: &str) -> Option<&'static str> {
+    match carries {
+        "item" => Some("item"),
+        "fluid" => Some("ml"),
+        _ => None,
+    }
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hatch {
+    id: String,
+    name: String,
+    carries: String,
+    mode: String,
+    rate: u32,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Socket {
+    #[serde(default, skip_serializing_if = "origin")]
+    cell: Size,
+    face: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    accepts: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hatch: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resource: Option<String>,
+}
+impl Socket {
+    fn allows(&self, id: &str) -> bool {
+        self.accepts
+            .as_ref()
+            .is_none_or(|ids| ids.iter().any(|s| s == id))
+    }
+}
+
 pub use simulation::live;
 pub const FACES: [&str; 6] = ["east", "south", "west", "north", "up", "down"];
 #[derive(Deserialize, Serialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Port {
+    #[serde(default, skip_serializing_if = "origin")]
+    cell: Size,
     face: String,
     resource: String,
     mode: String,
@@ -31,6 +95,8 @@ pub struct Pack {
     api: u32,
     requires: Map<String, String>,
     resources: Vec<Resource>,
+    #[serde(default)]
+    hatches: Vec<Hatch>,
     machines: Vec<Machine>,
     recipes: Vec<Recipe>,
 }
@@ -62,8 +128,12 @@ pub struct Machine {
     pub id: String,
     name: String,
     slots: Amounts,
-    #[serde(default)]
-    ports: Vec<Port>,
+    #[serde(default = "single", skip_serializing_if = "is_single")]
+    pub size: Size,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ports: Option<Vec<Port>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sockets: Option<Vec<Socket>>,
     #[serde(default)]
     pipe: Option<Pipe>,
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
@@ -84,16 +154,18 @@ struct Part {
     texture: Option<String>,
 }
 impl Part {
-    fn valid(&self) -> bool {
+    fn valid(&self, extent: Size) -> bool {
         (self.shape == "box" || self.shape == "drum" && self.size[0] == self.size[1])
             && art(&self.texture)
             && self.color.len() == 7
             && self.color.starts_with('#')
             && self.color[1..].bytes().all(|b| b.is_ascii_hexdigit())
             && (0..3).all(|i| {
+                let half = extent[i] as f64 / 2.;
                 self.size[i] > 0.
-                    && (self.center[i] - if i == 2 { 0.5 } else { 0. }).abs() + self.size[i] / 2.
-                        <= 0.500001
+                    && (self.center[i] - if i == 2 { half } else { half - 0.5 }).abs()
+                        + self.size[i] / 2.
+                        <= half + 0.000001
             })
     }
 }
@@ -121,6 +193,8 @@ pub struct Scenario {
 #[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Node {
+    #[serde(default)]
+    pub rot: i64,
     pub key: String,
     pub cell: u32,
     pub machine: String,
@@ -147,6 +221,8 @@ pub struct Registry {
     pub resources: Map<String, Resource>,
     pub machines: Map<String, Machine>,
     pub recipes: Map<String, Recipe>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub hatches: Map<String, Hatch>,
 }
 fn token(s: &str) -> bool {
     !s.is_empty()
@@ -201,8 +277,22 @@ impl Registry {
                 }
                 reg.resources.insert(r.id.clone(), r);
             }
-            for m in p.machines {
+            for h in p.hatches {
+                check(&h.id)?;
+                if h.name.trim().is_empty()
+                    || h.rate == 0
+                    || unit_for(&h.carries).is_none()
+                    || !matches!(h.mode.as_str(), "in" | "out")
+                {
+                    return Err(format!("{} invalid hatch", h.id));
+                }
+                reg.hatches.insert(h.id.clone(), h);
+            }
+            for mut m in p.machines {
                 check(&m.id)?;
+                if m.size.iter().any(|d| !(1..=4).contains(d)) {
+                    return Err(format!("{} size", m.id));
+                }
                 let visual = match (&m.model, &m.parts) {
                     (Some(t), None) => {
                         matches!(
@@ -225,7 +315,8 @@ impl Registry {
                         ) && rgb(m.tint)
                     }
                     (None, Some(parts)) => {
-                        (1..=32).contains(&parts.len()) && parts.iter().all(Part::valid)
+                        (1..=32).contains(&parts.len())
+                            && parts.iter().all(|part| part.valid(m.size))
                     }
                     _ => false,
                 };
@@ -239,9 +330,46 @@ impl Registry {
                 }
 
                 let mut faces = Set::new();
-                for port in &m.ports {
-                    if !FACES.contains(&port.face.as_str())
-                        || !faces.insert(&port.face)
+                if let Some(sockets) = &m.sockets {
+                    if m.ports.is_some() || m.pipe.is_some() {
+                        return Err(format!("{} sockets conflict", m.id));
+                    }
+                    for s in sockets {
+                        let valid_id = |id: &String| allowed(id) && reg.hatches.contains_key(id);
+                        if !exterior(m.size, s.cell, direction(&s.face))
+                            || !faces.insert((s.cell, &s.face))
+                            || !s.accepts.iter().flatten().all(valid_id)
+                            || s.hatch
+                                .as_ref()
+                                .is_some_and(|id| !valid_id(id) || !s.allows(id))
+                        {
+                            return Err(format!("{} invalid socket {}", m.id, s.face));
+                        }
+                        if let Some(r) = &s.resource {
+                            let matches = |h: &Hatch| {
+                                unit_for(&h.carries) == Some(reg.resources[r].unit.as_str())
+                            };
+                            if !m.slots.contains_key(r)
+                                || !reg.hatches.values().any(|h| s.allows(&h.id) && matches(h))
+                                || s.hatch
+                                    .as_ref()
+                                    .is_some_and(|id| !matches(&reg.hatches[id]))
+                                || s.accepts
+                                    .iter()
+                                    .flatten()
+                                    .any(|id| !matches(&reg.hatches[id]))
+                            {
+                                return Err(format!("{} socket resource", m.id));
+                            }
+                        }
+                    }
+                } else {
+                    // Legacy registry JSON always includes ports, even if omitted by the pack.
+                    m.ports.get_or_insert_default();
+                }
+                for port in m.ports.iter().flatten() {
+                    if !exterior(m.size, port.cell, direction(&port.face))
+                        || !faces.insert((port.cell, &port.face))
                         || !m.slots.contains_key(&port.resource)
                         || port.rate == 0
                         || !matches!(port.mode.as_str(), "in" | "out" | "both")
@@ -251,9 +379,10 @@ impl Registry {
                 }
                 if let Some(pipe) = &m.pipe {
                     if !m.slots.is_empty()
-                        || !m.ports.is_empty()
+                        || m.size != single()
+                        || m.ports.as_ref().is_some_and(|p| !p.is_empty())
                         || pipe.rate == 0
-                        || !matches!(pipe.carries.as_str(), "fluid" | "item")
+                        || unit_for(&pipe.carries).is_none()
                     {
                         return Err(format!("{} invalid pipe", m.id));
                     }

@@ -16,18 +16,18 @@
 
 参考 `public/mods/demo.json`：
 
-- `center` 与 `size` 都按 x、y、高度排列。中心相对格底中心，水平范围 −0.5 到 0.5，高度 0 到 1。
+- `center` 与 `size` 都按 x、y、高度排列。中心相对朝向 0 的锚点格底中心。整个零件必须在占地内，x 从 −0.5 到宽 − 0.5，y 从 −0.5 到深 − 0.5，高度从 0 到高。单格仍为水平 −0.5 到 0.5、高度 0 到 1。
 - `box` 是长方体，`drum` 是竖直圆柱，圆柱前两个尺寸取相等的直径。
 - 每个模型 1 到 32 个零件。`color` 用 `#RRGGBB`。
 - `texture` 可选，填图集里的贴图名（见 `scripts/art.js` 的 tiles，如 `steel`、`hull`、`drum_side`、`pipe_side`、`bricks`、`grate`）。颜色与贴图相乘，`#ffffff` 保留贴图原色；不写时用可染色的素面金属。
 - 模型坐标以 1/16 格为单位最好看，贴图按格内位置投影。
 
-校验在 `src/content/validate.js`，单元测试在 `scripts/check.js`。
+核心按占地校验零件，见 `crates/sim-core/src/factory/mod.rs`。客户端 `src/content/validate.js` 按同样的占地范围校验。内置 type 里只有 `press` 和 `kiln` 有 2×2×2 的机身（`size` 写 `[2,2,2]` 时启用），其余 type 写了更大的 `size` 仍画单格外形。
 
 ## 检查
 
 - 四个方向的轮廓、缩远后的辨识度、与邻格的接缝。
-- 功能端口由 `ports` 单独声明，不从外形推断。多格占用尚未接入。
+- 功能端口由 `ports` 或装有舱室的 `sockets` 声明，不从外形推断。
 
 ## 相关文档
 

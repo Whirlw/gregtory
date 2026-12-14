@@ -1,6 +1,17 @@
 import * as T from 'three'
 const span=16
 export const pitch=1.16
+const FACES=['east','south','west','north','up','down']
+// 占地的宽、深、高：朝向为奇数时宽深互换。朝向是俯视顺时针转过几个 90°。
+export function extent(item,rot=0){
+ const [w,d,h]=item?.size??[1,1,1]
+ return rot&1?[d,w,h]:[w,d,h]
+}
+// 把数据包里按朝向 0 写的占地格偏移和面，换算到朝向 rot。锚点始终是占地的西北下角。
+export function turn(item,rot,[dx,dy,dz]=[0,0,0],face){
+ const [w,d]=item.size??[1,1,1],f=typeof face==='string'?FACES.indexOf(face):face
+ return [[...[[dx,dy],[d-1-dy,dx],[w-1-dx,d-1-dy],[dy,w-1-dx]][rot],dz],f<4?(f+rot)%4:f]
+}
 export class Chunks{
  constructor(scene,[w,h,n],registry,models){
   this.layers=Array.from({length:n},()=>new T.Group())
@@ -8,7 +19,13 @@ export class Chunks{
   this.registry=registry
   this.models=models
   this.w=w;this.h=h
+  this.n=n
+  // cells 记下每格的机器编号，多格机器的每个占地格都填；owner 是该格所属机器的锚点格，空格为 -1。
   this.cells=new Uint16Array(w*h*n)
+  this.owner=new Int32Array(w*h*n).fill(-1)
+  this.rots=new Uint8Array(w*h*n)
+  // 每格六个面上装的舱室 ID，只有声明了舱位的机器才有。
+  this.hatches=new Map()
   this.groups=new Map()
   this.ports=new Map()
   this.masks=new Uint8Array(w*h*n)
@@ -17,6 +34,17 @@ export class Chunks{
  }
  index(x,y,z){
   return x>=0&&x<this.w&&y>=0&&y<this.h?x+this.w*(y+z*this.h):-1
+ }
+ // 机器放在锚点 i、朝向 rot 时占的所有格；有一格出界就返回 null。
+ cover(i,item,rot=0){
+  const [x,y,z]=this.point(i),[w,d,h]=extent(item,rot),list=[]
+  if(x+w>this.w||y+d>this.h||z+h>this.n)return null
+  for(let c=0;c<h;c++)for(let b=0;b<d;b++)for(let a=0;a<w;a++)list.push(this.index(x+a,y+b,z+c))
+  return list
+ }
+ // 所在机器的锚点格；空格和管道返回自身。
+ root(i){
+  return i>=0&&this.owner[i]>=0?this.owner[i]:i
  }
  point(i){
   return [i%this.w,Math.floor(i/this.w)%this.h,Math.floor(i/(this.w*this.h))]
@@ -27,25 +55,38 @@ export class Chunks{
   const j=this.index(x+dx,y+dy,z+dz)
   return z+dz>=0&&j<this.cells.length?j:-1
  }
- patch({edits,base,masks=[],ports=[]}){
+ patch({edits,base,masks=[],ports=[],hatches=[]}){
   const dirty=new Map()
   if(base===null){
-   this.ports.clear();this.cells.fill(0);this.links.fill(0);this.masks.fill(0)
+   this.ports.clear();this.hatches.clear();this.cells.fill(0);this.owner.fill(-1);this.rots.fill(0);this.links.fill(0);this.masks.fill(0)
    for(const [k,g] of this.groups)dirty.set(k,g.userData)
   }
+  // 模型挂在锚点格所在的区块上，所以占地格有变化时刷新的是锚点的区块。
   const mark=i=>{
    if(i<0||i>=this.cells.length)return
-   const [x,y,z]=this.point(i),left=x-x%span,top=y-y%span
+   const [x,y,z]=this.point(this.root(i)),left=x-x%span,top=y-y%span
    dirty.set(this.index(left,top,z),{left,top,z})
   }
   // 管道外形只看自己的连接状态，另加上下邻格是不是机器，所以改动只波及本格，以及上下紧挨着的管道。
   const pipe=i=>this.registry[this.cells[i]]?.type==='pipe'
-  for(const [i,id,links] of edits){
-   this.cells[i]=id;this.links[i]=links;this.ports.delete(i)
-   mark(i)
-   for(const j of [i+this.w*this.h,i-this.w*this.h])if(pipe(j))mark(j)
+  const layer=this.w*this.h
+  const fill=(i,item,rot,id)=>{
+   for(const c of this.cover(i,item,rot)??[i]){
+    mark(c)
+    this.cells[c]=id;this.owner[c]=id?i:-1;this.ports.delete(c);this.hatches.delete(c)
+    for(const j of [c+layer,c-layer])if(pipe(j))mark(j)
+   }
+  }
+  // 编辑项只列锚点：[格, 编号, 连接, 朝向]，朝向为 0 时省略。拆除或换成别的东西时先清掉原来的整块占地。
+  for(const [i,id,links,rot=0] of edits){
+   const old=this.cells[i]
+   if(old&&old!==id)fill(i,this.registry[old],this.rots[i],0)
+   if(id)fill(i,this.registry[id],rot,id)
+   else mark(i)
+   this.links[i]=links;this.rots[i]=id?rot:0
   }
   for(const [i,p] of ports)this.ports.set(i,p)
+  for(const [i,h] of hatches){this.hatches.set(i,h);mark(i)}
   for(const [i,mask] of masks){
    if(this.masks[i]===mask)continue
    this.masks[i]=mask;mark(i)
@@ -69,12 +110,17 @@ export class Chunks{
   }
   for(let y=top;y<Math.min(top+span,this.h);y++)for(let x=left;x<Math.min(left+span,this.w);x++){
    const i=this.index(x,y,z),id=this.cells[i]
-   if(!id)continue
+   if(!id||this.owner[i]!==i)continue
    const item=this.registry[id],port=this.ports.get(i)
    if(item.type==='pipe'){add(models.tile(item,{links:this.links[i],above:machine(i+layer),below:machine(i-layer)}),i);continue}
    // 机器接口的外观跟随该面端口的资源单位。
    const face=port&&[0,1,2,3].map(j=>this.masks[i]&1<<j&&port[j]?models.unit(port[j].resource):'').join()
-   add(models.tile(item,{mask:this.masks[i],port:face}),i)
+   // 有舱位的机器：按舱位顺序列出各自装着的舱室，空舱位为空串。
+   const rot=this.rots[i],hatch=item.sockets?.map(s=>{
+    const [[a,b,c],f]=turn(item,rot,s.cell,s.face)
+    return this.hatches.get(this.index(x+a,y+b,z+c))?.[f]??''
+   })
+   add(models.tile(item,{mask:this.masks[i],port:face,rot,hatch}),i)
   }
   if(!batches.size)return
   const group=new T.Group(),matrix=new T.Matrix4()

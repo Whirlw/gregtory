@@ -75,7 +75,7 @@ fn request(mut cmd: Value) -> Result<Value, String> {
             return Ok(data);
         }
         let sim = state.as_mut().ok_or("uninitialized")?;
-        let index = cmd["index"].as_u64().map(|i| i as usize);
+        let index = cmd["index"].as_u64().and_then(|i| usize::try_from(i).ok());
         match op.as_str() {
             "step" => {
                 for _ in 0..cmd["ticks"].as_u64().unwrap_or(0).min(1200) {
@@ -83,19 +83,37 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                 }
                 let mut status = sim.status(index);
                 if let Some(i) = cmd["monitor"].as_u64() {
-                    status["inventory"] = sim.inventory(i as usize)
+                    let i = usize::try_from(i).unwrap_or(usize::MAX);
+                    status["monitorAnchor"] = json!(sim.anchor(i));
+                    status["inventory"] = sim.inventory(i)
                 }
                 Ok(status)
             }
             "save" => Ok(json!({"save":sim.save()})),
+            "hatch" => sim.hatch(
+                index.ok_or("socket")?,
+                cmd["face"]
+                    .as_u64()
+                    .and_then(|d| usize::try_from(d).ok())
+                    .ok_or("socket")?,
+                match cmd.get("hatch") {
+                    Some(Value::Null) => None,
+                    Some(Value::String(id)) => Some(id),
+                    _ => return Err("socket".into()),
+                },
+            ),
             "port" => sim.configure(
                 index.ok_or("port")?,
-                cmd["face"].as_u64().ok_or("port")? as usize,
-                serde_json::from_value(cmd["config"].take()).map_err(parse)?,
+                cmd["face"]
+                    .as_u64()
+                    .and_then(|d| usize::try_from(d).ok())
+                    .ok_or("port")?,
+                serde_json::from_value(cmd["config"].take()).map_err(|_| "port")?,
             ),
             "stop" => {
-                sim.stop(index.ok_or("empty")?)?;
-                Ok(json!({"stopped":true}))
+                let i = index.ok_or("empty")?;
+                sim.stop(i)?;
+                Ok(json!({"stopped":true,"anchor":sim.anchor(i)}))
             }
             _ => sim.edit(serde_json::from_value(cmd).map_err(parse)?),
         }

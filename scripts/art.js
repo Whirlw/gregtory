@@ -34,6 +34,9 @@ const tiles={
  energy_out:[side,O+'overlay_energy_out'],energy_in:[side,O+'overlay_energy_in'],energy_multi:[side,O+'overlay_energy_out_multi'],
  port_out:[side,O+'overlay_pipe_out'],port_in:[side,O+'overlay_pipe_in'],fluid_hatch:[side,O+'overlay_fluid_hatch'],item_hatch:[side,O+'overlay_item_hatch'],
  tank_face:[side,O+'overlay_qtank'],chest_face:[side,O+'overlay_qchest'],
+ // 舱室的接口面：总线运物品，仓运流体，各分输入、输出。
+ bus_in:[side,O+'overlay_item_hatch',O+'overlay_pipe_in'],bus_out:[side,O+'overlay_item_hatch',O+'overlay_pipe_out'],
+ hatch_in:[side,O+'overlay_fluid_hatch',O+'overlay_pipe_in'],hatch_out:[side,O+'overlay_fluid_hatch',O+'overlay_pipe_out'],
  i_raw_ore:[D+'raw_ore'],i_raw_ore_secondary:[D+'raw_ore_secondary'],
  i_crushed:[D+'crushed'],i_crushed_overlay:[D+'crushed_overlay'],
  i_purified:[D+'crushed_purified'],i_purified_secondary:[D+'crushed_purified_secondary'],

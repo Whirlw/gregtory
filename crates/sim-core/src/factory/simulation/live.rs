@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Command, Edit, Update, World};
+use crate::{flat, offsets, rotated, Command, Placement, Update, World};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 
@@ -19,12 +19,27 @@ impl End {
                 || self.mode & 2 != 0 && other.mode & 1 != 0)
     }
 }
+fn rotate([w, h, _]: Size, [x, y, z]: Size, face: &str, r: i64) -> (Size, usize) {
+    let c = match r {
+        1 => [h - 1 - y, x, z],
+        2 => [w - 1 - x, h - 1 - y, z],
+        3 => [y, w - 1 - x, z],
+        _ => [x, y, z],
+    };
+    let d = direction(face);
+    (c, if d < 4 { (d + r as usize) % 4 } else { d })
+}
+struct Mount {
+    socket: usize,
+    hatch: Option<String>,
+}
 struct Unit {
     recipe: Option<String>,
     slots: Vec<Slot>,
     job: Option<Job>,
-    faces: [End; 6],
-    mask: u8,
+    // Only configured exterior faces have an endpoint. Keys are world coordinates.
+    faces: Map<Source, End>,
+    mounts: Map<Source, Mount>,
     pipe: bool,
     // 0 for machines, 1 item pipe, 2 fluid pipe.
     carrier: u8,
@@ -63,6 +78,7 @@ pub struct Live {
     resources: Vec<String>,
     fluid: Vec<bool>,
     cells: Vec<Option<Box<Unit>>>,
+    masks: Vec<u8>,
     active: Set<usize>,
     pipes: Set<usize>,
     paths: Map<Source, Routes>,
@@ -127,14 +143,18 @@ impl Live {
             .transpose()
             .map_err(|_| "save")?;
         let mut edits = vec![];
-        let mut add = |i: u32, k: &String, links: u8| -> Result<()> {
+        let mut add = |i: u32, k: &String, links: u8, r: i64| -> Result<()> {
             if links != 0 && reg.machines.get(k).is_none_or(|m| m.pipe.is_none()) {
                 return Err("links".into());
             }
-            edits.push((
+            if !reg.machines.contains_key(k) {
+                return Err("unknown".into());
+            }
+            edits.push(Placement(
                 i,
                 keys.binary_search(k).map_err(|_| "unknown")? as u16,
                 links,
+                r,
             ));
             Ok(())
         };
@@ -147,25 +167,36 @@ impl Live {
                 return Err("save".into());
             }
             for entry in &save.entries {
-                add(entry.cell, &entry.id, entry.links)?
+                add(entry.cell, &entry.id, entry.links, entry.rot).map_err(|_| "save")?
             }
         } else {
             for (i, k, links) in &scenario.fixtures {
-                add(*i, k, *links)?
+                add(*i, k, *links, 0)?
             }
             for n in &scenario.nodes {
-                add(n.cell, &n.machine, 0)?
+                add(n.cell, &n.machine, 0, n.rot)?
             }
         }
         let mut world = World::default();
-        let update = world.execute(Command::Init {
-            size: scenario.size,
-            kinds: (keys.len() - 1) as u16,
-            edits,
-        })?;
+        let update = world
+            .execute(Command::Init {
+                size: scenario.size,
+                kinds: (keys.len() - 1) as u16,
+                sizes: reg.machines.values().map(|m| m.size).collect(),
+                pipes: reg
+                    .machines
+                    .values()
+                    .enumerate()
+                    .filter(|(_, m)| m.pipe.is_some())
+                    .map(|(i, _)| (i + 1) as u16)
+                    .collect(),
+                edits,
+            })
+            .map_err(|err| if backup.is_some() { "save" } else { err })?;
         let cells = (0..world.cells.len()).map(|_| None).collect();
         let mut sim = Self {
             content,
+            masks: vec![0; world.cells.len()],
             world,
             reg,
             keys,
@@ -180,13 +211,13 @@ impl Live {
             tick: 0,
             visited: 0,
         };
-        for &(i, k, _) in &update.edits {
+        for &Placement(i, k, ..) in &update.edits {
             sim.install(i as usize, k, None)
         }
         if let Some(save) = backup {
             sim.tick = save.tick;
             for entry in save.entries {
-                sim.restore_entry(entry)?
+                sim.restore_entry(entry).map_err(|_| "save")?
             }
         } else {
             for n in scenario.nodes {
@@ -207,18 +238,44 @@ impl Live {
                 }
             }
         }
-        sim.repair(&update.edits);
+        sim.repair(sim.expanded(&update));
         Ok(sim)
     }
     fn unit(&self, i: usize) -> &Unit {
-        self.cells[i].as_deref().unwrap()
+        self.cells[self.world.owners[i] as usize]
+            .as_deref()
+            .unwrap()
+    }
+    pub fn anchor(&self, i: usize) -> Option<usize> {
+        self.world.anchor(i)
+    }
+    fn face(&self, i: usize, d: usize) -> End {
+        self.unit(i).faces.get(&(i, d)).copied().unwrap_or_default()
+    }
+    fn set_face(&mut self, i: usize, d: usize, e: End) {
+        let faces = &mut self.cells[self.world.owners[i] as usize]
+            .as_mut()
+            .unwrap()
+            .faces;
+        if e.mode == 0 {
+            faces.remove(&(i, d));
+        } else {
+            faces.insert((i, d), e);
+        }
+    }
+    fn machine(&self, i: usize) -> &Machine {
+        &self.reg.machines[&self.keys[self.world.cells[i] as usize]]
+    }
+    fn expanded(&self, u: &Update) -> Set<usize> {
+        u.edits
+            .iter()
+            .flat_map(|e| self.world.footprint(e.0 as usize))
+            .collect()
     }
     fn install(&mut self, i: usize, k: u16, recipe: Option<&str>) {
         self.active.remove(&i);
         self.pipes.remove(&i);
-        for d in 0..6 {
-            self.paths.remove(&(i, d));
-        }
+
         if k == 0 {
             self.cells[i] = None;
             return;
@@ -249,7 +306,10 @@ impl Live {
                 energy: 0,
             }
         });
-        let mut faces = [End::default(); 6];
+        let r = self.world.rotations[i] as i64;
+        let mut faces = Map::new();
+        let mut mounts = Map::new();
+        let mut builtins = vec![];
         let (mut carrier, mut rate) = (0, 0);
         if let Some(p) = &m.pipe {
             carrier = if p.carries == "fluid" { 2 } else { 1 };
@@ -259,15 +319,32 @@ impl Live {
             if !slots.is_empty() {
                 self.active.insert(i);
             }
-            for p in &m.ports {
-                let d = FACES.iter().position(|&f| f == p.face).unwrap();
-                faces[d] = End {
-                    resource: self.resources.binary_search(&p.resource).unwrap(),
-                    slot: slot(&p.resource),
-                    mode: mode(&p.mode),
-                    rate: p.rate,
-                    credit: 0,
-                };
+            for (socket, s) in m.sockets.iter().flatten().enumerate() {
+                let (c, d) = rotate(m.size, s.cell, &s.face, r);
+                let j = i + flat(self.world.size, c) as usize;
+                if let Some(id) = &s.hatch {
+                    builtins.push((j, d, socket, id.clone()))
+                }
+                mounts.insert(
+                    (j, d),
+                    Mount {
+                        socket,
+                        hatch: s.hatch.clone(),
+                    },
+                );
+            }
+            for p in m.ports.iter().flatten() {
+                let (c, d) = rotate(m.size, p.cell, &p.face, r);
+                faces.insert(
+                    (i + flat(self.world.size, c) as usize, d),
+                    End {
+                        resource: self.resources.binary_search(&p.resource).unwrap(),
+                        slot: slot(&p.resource),
+                        mode: mode(&p.mode),
+                        rate: p.rate,
+                        credit: 0,
+                    },
+                );
             }
         }
         self.cells[i] = Some(Box::new(Unit {
@@ -278,20 +355,56 @@ impl Live {
             pipe: m.pipe.is_some(),
             carrier,
             rate,
-            mask: 0,
+            mounts,
             credit: 0,
             flow: 0,
             stopped: false,
         }));
+        for (j, d, pos, id) in builtins {
+            self.set_face(j, d, self.default_end(i, pos, &id));
+        }
+    }
+    fn default_end(&self, a: usize, pos: usize, id: &str) -> End {
+        let u = self.unit(a);
+        let socket = &self.machine(a).sockets.as_ref().unwrap()[pos];
+        let h = &self.reg.hatches[id];
+        let resource = socket.resource.as_ref().or_else(|| {
+            let recipe = &self.reg.recipes[u.recipe.as_ref()?];
+            let amounts = if h.mode == "in" {
+                &recipe.inputs
+            } else {
+                &recipe.outputs
+            };
+            amounts.keys().find(|k| self.accepts_resource(h, k))
+        });
+        resource.map_or_else(End::default, |resource| End {
+            resource: self.resources.binary_search(resource).unwrap(),
+            slot: u
+                .slots
+                .iter()
+                .position(|s| &s.resource == resource)
+                .unwrap(),
+            mode: mode(&h.mode),
+            rate: h.rate,
+            credit: 0,
+        })
+    }
+    fn accepts_resource(&self, h: &Hatch, r: &str) -> bool {
+        self.reg
+            .resources
+            .get(r)
+            .is_some_and(|res| unit_for(&h.carries) == Some(res.unit.as_str()))
     }
     pub fn edit(&mut self, cmd: Command) -> Result<Value> {
+        let cmd = cmd.normalize();
         let edits = match &cmd {
-            Command::Edit { edits, .. } => edits,
+            Command::Place { edits, .. } => edits,
             Command::Undo { .. } => self.world.history.back().ok_or("history")?,
             Command::Snapshot => return self.snapshot(),
             _ => return Err("command".into()),
         };
-        for &(i, k, links) in edits {
+        let mut affected = Set::new();
+        for &Placement(i, k, links, _) in edits {
             // Only pipes carry links; machines connect through their ports.
             if links != 0
                 && self
@@ -304,6 +417,7 @@ impl Live {
             }
             if k == 0 {
                 if let Some(Some(u)) = self.cells.get(i as usize) {
+                    affected.extend(self.world.footprint(i as usize));
                     if u.job.as_ref().is_some_and(|j| j.remaining != 0) {
                         return Err("running".into());
                     }
@@ -326,7 +440,7 @@ impl Live {
             }
         } else {
             let mut removed = vec![];
-            for &(i, k, _) in &update.edits {
+            for &Placement(i, k, ..) in &update.edits {
                 if k == 0 {
                     removed.push((i as usize, self.cells[i as usize].take().unwrap()))
                 }
@@ -336,32 +450,41 @@ impl Live {
                 self.removed.pop_front();
             }
         }
-        for &(i, k, _) in &update.edits {
+        for &Placement(i, k, ..) in &update.edits {
             if !undo || k == 0 {
                 self.install(i as usize, k, None)
             }
         }
-        let changed = self.repair(&update.edits);
+        affected.extend(self.expanded(&update));
+        let changed = self.repair(affected);
         Ok(self.patch(update, changed))
     }
     pub fn snapshot(&mut self) -> Result<Value> {
         let u = self.world.execute(Command::Snapshot)?;
-        let changed = u.edits.iter().map(|&(i, ..)| i as usize).collect();
+        let changed = self.expanded(&u);
         Ok(self.patch(u, changed))
     }
     fn patch(&self, update: Update, changed: Set<usize>) -> Value {
-        let masks: Vec<_> = changed
-            .iter()
-            .map(|&i| (i, self.cells[i].as_ref().map_or(0, |u| u.mask)))
-            .collect();
         let mut v = json!(update);
-        v["masks"] = json!(masks);
-        let ports: Vec<_> = changed
+        v["masks"] = json!(changed
             .iter()
-            .filter(|i| self.active.contains(i))
-            .map(|&i| (i, self.ports(self.unit(i))))
-            .collect();
+            .map(|&i| (i, self.masks[i]))
+            .collect::<Vec<_>>());
+        let mut ports = vec![];
+        let mut hatches = vec![];
+        for i in changed {
+            if self.world.cells[i] == 0 || self.unit(i).pipe {
+                continue;
+            }
+            ports.push((i, self.ports(i)));
+            if self.machine(i).sockets.is_some() {
+                let ids: [Option<&str>; 6] =
+                    std::array::from_fn(|d| self.unit(i).mounts.get(&(i, d))?.hatch.as_deref());
+                hatches.push((i, ids));
+            }
+        }
         v["ports"] = json!(ports);
+        v["hatches"] = json!(hatches);
         v["visited"] = json!(self.visited);
         v
     }
@@ -379,67 +502,67 @@ impl Live {
         };
         match (u.pipe, v.pipe) {
             (true, true) => u.carrier == v.carrier && has(i, d) && has(j, OPP[d]),
-            (true, false) => has(i, d) && class(v.faces[OPP[d]]) == u.carrier,
-            (false, true) => has(j, OPP[d]) && class(u.faces[d]) == v.carrier,
-            (false, false) => u.faces[d].compatible(v.faces[OPP[d]]),
+            (true, false) => has(i, d) && class(self.face(j, OPP[d])) == u.carrier,
+            (false, true) => has(j, OPP[d]) && class(self.face(i, d)) == v.carrier,
+            (false, false) => {
+                self.world.owners[i] != self.world.owners[j]
+                    && self.face(i, d).compatible(self.face(j, OPP[d]))
+            }
         }
     }
     // Only recalculate contact masks on the changed cells and their six neighbors.
     // Start on both sides of a cut so caches in both resulting components expire.
-    fn repair(&mut self, edits: &[Edit]) -> Set<usize> {
+    fn repair(&mut self, edits: Set<usize>) -> Set<usize> {
         let size = self.world.size;
         let mut touched = Set::new();
-        for &(i, ..) in edits {
-            touched.insert(i as usize);
+        for i in edits {
+            touched.insert(i);
             for d in 0..6 {
-                if let Some(n) = neighbor(size, i as usize, d) {
+                if let Some(n) = neighbor(size, i, d) {
                     touched.insert(n);
                 }
             }
         }
         for &i in &touched {
-            if self.cells[i].is_some() {
+            self.masks[i] = 0;
+            if self.world.cells[i] != 0 {
                 let mut mask = 0;
                 for d in 0..6 {
-                    if let Some(j) = neighbor(size, i, d).filter(|&j| self.cells[j].is_some()) {
+                    if let Some(j) = neighbor(size, i, d).filter(|&j| self.world.cells[j] != 0) {
                         if self.linked(i, d, j) {
                             mask |= 1 << d
                         }
                     }
                 }
-                self.cells[i].as_mut().unwrap().mask = mask;
+                self.masks[i] = mask;
             }
         }
         let mut seen = touched.clone();
         let mut todo: Vec<_> = seen.iter().copied().collect();
         while let Some(i) = todo.pop() {
-            if let Some(u) = &self.cells[i] {
-                if u.pipe {
-                    for d in 0..6 {
-                        if u.mask & (1 << d) != 0 {
-                            let n = neighbor(size, i, d).unwrap();
-                            if seen.insert(n) {
-                                todo.push(n)
-                            }
+            if self.world.cells[i] != 0 && self.unit(i).pipe {
+                for d in 0..6 {
+                    if self.masks[i] & (1 << d) != 0 {
+                        let n = neighbor(size, i, d).unwrap();
+                        if seen.insert(n) {
+                            todo.push(n)
                         }
                     }
-                } else {
-                    for d in 0..6 {
-                        self.paths.remove(&(i, d));
-                    }
+                }
+            } else {
+                for d in 0..6 {
+                    self.paths.remove(&(i, d));
                 }
             }
         }
         self.visited = seen.len();
         for &i in &seen {
-            if let Some(u) = &self.cells[i] {
-                if !u.pipe {
-                    for d in 0..6 {
-                        if u.mask & (1 << d) != 0 && u.faces[d].mode & 2 != 0 {
-                            let routes = self.search(i, d);
-                            if !routes.paths.is_empty() {
-                                self.paths.insert((i, d), routes);
-                            }
+            if self.world.cells[i] != 0 && !self.unit(i).pipe {
+                for d in 0..6 {
+                    if self.masks[i] & (1 << d) != 0 && self.face(i, d).mode & 2 != 0 {
+                        let routes = self.search(i, d);
+                        if !routes.paths.is_empty() {
+                            self.paths.insert((i, d), routes);
                         }
                     }
                 }
@@ -459,7 +582,7 @@ impl Live {
                 let mut junctions = chain
                     .iter()
                     .enumerate()
-                    .filter(|(_, i)| self.unit(**i).mask.count_ones() >= 3);
+                    .filter(|(_, i)| self.masks[**i].count_ones() >= 3);
                 if let (Some((first, _)), Some((last, _))) = (junctions.next(), junctions.last()) {
                     skip.extend(chain[first + 1..last].iter().copied());
                 }
@@ -471,13 +594,13 @@ impl Live {
         routes
     }
     fn walk(&self, start: usize, face: usize, routes: &mut Routes, skip: &Set<usize>) -> bool {
-        let resource = self.unit(start).faces[face].resource;
+        let resource = self.face(start, face).resource;
         let mut queue = VecDeque::from([(start, face, usize::MAX)]);
         let mut seen = Set::new();
         let mut cycle = false;
         while let Some((i, d, tail)) = queue.pop_front() {
             let n = neighbor(self.world.size, i, d).unwrap();
-            if n == start || skip.contains(&n) {
+            if self.world.owners[n] == self.world.owners[start] || skip.contains(&n) {
                 continue;
             }
             let v = self.unit(n);
@@ -489,11 +612,13 @@ impl Live {
                 let next = routes.branches.len();
                 routes.branches.push((n, tail));
                 for j in 0..6 {
-                    if v.mask & (1 << j) != 0 && j != OPP[d] {
+                    if self.masks[n] & (1 << j) != 0 && j != OPP[d] {
                         queue.push_back((n, j, next))
                     }
                 }
-            } else if v.faces[OPP[d]].mode & 1 != 0 && v.faces[OPP[d]].resource == resource {
+            } else if self.face(n, OPP[d]).mode & 1 != 0
+                && self.face(n, OPP[d]).resource == resource
+            {
                 routes.paths.push(Path {
                     to: n,
                     face: OPP[d],
@@ -513,7 +638,7 @@ impl Live {
                 s.available = s.stock;
                 s.space = s.cap - s.stock - s.reserved;
             }
-            for p in &mut u.faces {
+            for p in u.faces.values_mut() {
                 p.credit = (p.credit + p.rate as u64).min(p.rate as u64 * 5)
             }
         }
@@ -534,8 +659,8 @@ impl Live {
             let paths = &routes.paths;
             for j in 0..paths.len() {
                 let path = &paths[(j + round) % paths.len()];
-                let a = self.unit(i).faces[d];
-                let b = self.unit(path.to).faces[path.face];
+                let a = self.face(i, d);
+                let b = self.face(path.to, path.face);
                 let mut qty = self.unit(i).slots[a.slot]
                     .available
                     .min((a.credit / 5) as u32);
@@ -563,12 +688,14 @@ impl Live {
                     pipe.credit -= cost;
                     pipe.flow += qty
                 }
-                let src = self.cells[i].as_mut().unwrap();
-                src.faces[d].credit -= cost;
+                let src = self.cells[self.world.owners[i] as usize].as_mut().unwrap();
+                src.faces.get_mut(&(i, d)).unwrap().credit -= cost;
                 src.slots[a.slot].stock -= qty;
                 src.slots[a.slot].available -= qty;
-                let dest = self.cells[path.to].as_mut().unwrap();
-                dest.faces[path.face].credit -= cost;
+                let dest = self.cells[self.world.owners[path.to] as usize]
+                    .as_mut()
+                    .unwrap();
+                dest.faces.get_mut(&(path.to, path.face)).unwrap().credit -= cost;
                 dest.slots[b.slot].stock += qty;
                 dest.slots[b.slot].space -= qty;
             }
@@ -589,7 +716,8 @@ impl Live {
         }
     }
     pub fn inventory(&self, i: usize) -> Value {
-        if let Some(Some(u)) = self.cells.get(i) {
+        if let Some(a) = self.anchor(i) {
+            let u = self.unit(a);
             return json!(u
                 .slots
                 .iter()
@@ -600,7 +728,9 @@ impl Live {
     }
     pub fn status(&self, index: Option<usize>) -> Value {
         let mut v = json!({"tick":self.tick,"index":index,"sources":self.paths.len(),"visited":self.visited});
-        if let Some(i) = index.filter(|&i| self.cells.get(i).is_some_and(Option::is_some)) {
+        if let Some(i) = index.and_then(|i| self.anchor(i)) {
+            v["anchor"] = json!(i);
+            v["rot"] = json!(self.world.rotations[i]);
             let u = self.unit(i);
             let mut slots = Map::new();
             for s in &u.slots {
@@ -628,18 +758,35 @@ impl Live {
                 v["job"] = json!({"recipe":u.recipe,"remaining":j.remaining,"duration":j.duration,"batches":j.batches,"reason":reason});
             }
             v["slots"] = json!(slots);
-            v["ports"] = json!(self.ports(u));
-            v["mask"] = json!(u.mask);
+            v["sockets"]=json!(u.mounts.iter().map(|(&(cell,face),mount)|{
+                let s=&self.machine(i).sockets.as_ref().unwrap()[mount.socket];
+                json!({"cell":cell,"face":face,"accepts":s.accepts,"hatch":mount.hatch,"builtin":s.hatch.is_some()})
+            }).collect::<Vec<_>>());
+            v["mask"] = json!(self.masks[i]);
+            if self.machine(i).size == [1; 3] {
+                v["ports"] = json!(self.ports(i));
+            } else {
+                v["ports"] = json!(self
+                    .world
+                    .footprint(i)
+                    .map(|j| (j, self.ports(j)))
+                    .collect::<Vec<_>>());
+                v["masks"] = json!(self
+                    .world
+                    .footprint(i)
+                    .map(|j| (j, self.masks[j]))
+                    .collect::<Vec<_>>());
+            }
             v["links"] = json!(self.world.links[i]);
             v["flow"] = json!(u.flow);
             v["stopped"] = json!(u.stopped);
         }
         v
     }
-    fn ports(&self, u: &Unit) -> Vec<Option<Config>> {
-        u.faces
-            .iter()
-            .map(|e| {
+    fn ports(&self, i: usize) -> Vec<Option<Config>> {
+        (0..6)
+            .map(|d| {
+                let e = self.face(i, d);
                 if e.mode == 0 {
                     None
                 } else {
@@ -673,17 +820,74 @@ impl Live {
             slot,
         })
     }
-    pub fn configure(&mut self, i: usize, d: usize, c: Option<Config>) -> Result<Value> {
-        if d >= 6 || !self.active.contains(&i) {
+    fn checked_port(&self, i: usize, d: usize, c: Option<&Config>) -> Result<End> {
+        let a = self.anchor(i).ok_or("port")?;
+        let u = self.unit(i);
+        if d >= 6
+            || u.pipe
+            || neighbor(self.world.size, i, d).is_some_and(|j| self.anchor(j) == Some(a))
+        {
             return Err("port".into());
         }
-        let mut e = match c {
-            Some(c) => self.endpoint(self.unit(i), &c)?,
-            None => End::default(),
-        };
+        if self.machine(i).sockets.is_some() {
+            let id = u
+                .mounts
+                .get(&(i, d))
+                .and_then(|m| m.hatch.as_ref())
+                .ok_or("port")?;
+            let h = &self.reg.hatches[id];
+            if c.is_some_and(|c| {
+                c.mode != mode(&h.mode) || c.rate > h.rate || !self.accepts_resource(h, &c.resource)
+            }) {
+                return Err("port".into());
+            }
+        }
+        c.map_or_else(|| Ok(End::default()), |c| self.endpoint(u, c))
+    }
+    pub fn configure(&mut self, i: usize, d: usize, c: Option<Config>) -> Result<Value> {
+        let mut e = self.checked_port(i, d, c.as_ref())?;
         e.credit = 0;
-        self.cells[i].as_mut().unwrap().faces[d] = e;
-        let changed = self.repair(&[(i as u32, 0, 0)]);
+        self.set_face(i, d, e);
+        Ok(self.refresh(i))
+    }
+    fn mount(&mut self, i: usize, d: usize, id: Option<&str>) -> Result<()> {
+        let a = self.anchor(i).ok_or("socket")?;
+        let pos = self.unit(i).mounts.get(&(i, d)).ok_or("socket")?.socket;
+        let socket = &self.machine(i).sockets.as_ref().unwrap()[pos];
+        if socket.hatch.is_some() {
+            return Err("socket".into());
+        }
+        let end = if let Some(id) = id {
+            let h = self.reg.hatches.get(id).ok_or("socket")?;
+            if !socket.allows(id)
+                || socket
+                    .resource
+                    .as_ref()
+                    .is_some_and(|r| !self.accepts_resource(h, r))
+            {
+                return Err("socket".into());
+            }
+            self.default_end(a, pos, id)
+        } else {
+            End::default()
+        };
+        self.cells[a]
+            .as_mut()
+            .unwrap()
+            .mounts
+            .get_mut(&(i, d))
+            .unwrap()
+            .hatch = id.map(str::to_owned);
+        self.set_face(i, d, end);
+        Ok(())
+    }
+    pub fn hatch(&mut self, i: usize, d: usize, id: Option<&str>) -> Result<Value> {
+        self.mount(i, d, id)?;
+        Ok(self.refresh(i))
+    }
+    fn refresh(&mut self, i: usize) -> Value {
+        let a = self.anchor(i).unwrap();
+        let changed = self.repair(self.world.footprint(a).collect());
         let mut v = self.patch(
             Update {
                 size: self.world.size,
@@ -695,14 +899,12 @@ impl Live {
             changed,
         );
         v["configured"] = json!(true);
-        Ok(v)
+        v["anchor"] = json!(a);
+        v
     }
     pub fn stop(&mut self, i: usize) -> Result<()> {
-        let u = self
-            .cells
-            .get_mut(i)
-            .and_then(Option::as_mut)
-            .ok_or("empty")?;
+        let a = self.anchor(i).ok_or("empty")?;
+        let u = self.cells[a].as_mut().unwrap();
         u.stopped = !u.stopped;
         Ok(())
     }
@@ -717,6 +919,12 @@ pub struct Config {
 }
 #[derive(Deserialize, Serialize)]
 struct Entry {
+    #[serde(default, skip_serializing_if = "crate::zero")]
+    rot: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    extra_ports: Vec<(Size, usize, Config)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    hatches: Vec<(Size, usize, String)>,
     cell: u32,
     id: String,
     #[serde(default)]
@@ -745,7 +953,31 @@ impl Live {
         for (i, c) in self.cells.iter().enumerate() {
             if let Some(u) = c {
                 let j = u.job.as_ref();
+                let mut extra_ports = vec![];
+                let mut hatches = vec![];
+                let rot = self.world.rotations[i] as i64;
+                let machine = self.machine(i);
+                for o in offsets(rotated(machine.size, rot)) {
+                    let j = i + flat(self.world.size, o) as usize;
+                    if j != i {
+                        for (d, c) in self.ports(j).into_iter().enumerate() {
+                            if let Some(c) = c {
+                                extra_ports.push((o, d, c))
+                            }
+                        }
+                    }
+                    for (&(_, d), m) in u.mounts.range((j, 0)..=(j, 5)) {
+                        if let Some(id) = &m.hatch {
+                            if machine.sockets.as_ref().unwrap()[m.socket].hatch.is_none() {
+                                hatches.push((o, d, id.clone()))
+                            }
+                        }
+                    }
+                }
                 entries.push(Entry {
+                    rot,
+                    extra_ports,
+                    hatches,
                     cell: i as u32,
                     id: self.keys[self.world.cells[i] as usize].clone(),
                     links: self.world.links[i],
@@ -763,7 +995,7 @@ impl Live {
                     remaining: j.map_or(0, |j| j.remaining),
                     batches: j.map_or(0, |j| j.batches),
                     energy: j.map_or(0, |j| j.energy),
-                    ports: if u.pipe { vec![] } else { self.ports(u) },
+                    ports: if u.pipe { vec![] } else { self.ports(i) },
                     credit: u.credit,
                     stopped: u.stopped,
                 });
@@ -789,20 +1021,40 @@ impl Live {
         if u.recipe != e.recipe || u.slots.len() != e.stock.len() || e.credit > u.rate as u64 * 5 {
             return Err("save".into());
         }
-        let mut faces = u.faces;
-        if !u.pipe {
-            if e.ports.len() != 6 {
+        if e.ports.len() != if u.pipe { 0 } else { 6 } {
+            return Err("save".into());
+        }
+        let extent = rotated(self.machine(i).size, e.rot);
+        let size = self.world.size;
+        let resolve = |o: Size, d: usize| -> Result<usize> {
+            if !exterior(extent, o, d) {
                 return Err("save".into());
             }
-            for (d, c) in e.ports.iter().enumerate() {
-                faces[d] = match c {
-                    Some(c) => self.endpoint(u, c)?,
-                    None => End::default(),
-                }
+            Ok(i + flat(size, o) as usize)
+        };
+        let mut mounted = Set::new();
+        for (o, d, id) in e.hatches {
+            let j = resolve(o, d)?;
+            if !mounted.insert((j, d)) {
+                return Err("save".into());
+            }
+            self.mount(j, d, Some(&id))?;
+        }
+        // Nulls and absent offset entries must clear even built-in defaults.
+        self.cells[i].as_mut().unwrap().faces.clear();
+        for (d, c) in e.ports.iter().enumerate() {
+            if let Some(c) = c {
+                self.set_face(i, d, self.checked_port(i, d, Some(c))?)
             }
         }
+        for (o, d, c) in e.extra_ports {
+            let j = resolve(o, d)?;
+            if j == i || self.face(j, d).mode != 0 {
+                return Err("save".into());
+            }
+            self.set_face(j, d, self.checked_port(j, d, Some(&c))?);
+        }
         let u = self.cells[i].as_mut().unwrap();
-        u.faces = faces;
         u.credit = e.credit;
         u.stopped = e.stopped;
         if let Some(j) = &mut u.job {

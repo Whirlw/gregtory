@@ -79,7 +79,8 @@ fn faces_and_layers() {
                 .unwrap(),
         )
     };
-    f.configure(2080, 4, cfg(1)).unwrap();
+    // The built-in output hatch fixes the direction: an input config is refused.
+    assert!(f.configure(2080, 4, cfg(1)).is_err());
     run(&mut f, 500);
     assert_eq!(count(&f, 2080), 4);
     f.configure(2080, 4, cfg(2)).unwrap();
@@ -161,7 +162,7 @@ fn bypass_across_three_layers() {
     line.push((5988, pipe, S | UP | DOWN));
     let patch = edit(&mut f, 0, line);
     assert_eq!(patch["edits"].as_array().unwrap().len(), 12);
-    edit(&mut f, 1, vec![(6179, 0, 0)]);
+    edit(&mut f, 1, vec![(6114, 0, 0)]);
     run(&mut f, 2400);
     let start = count(&f, 2083);
     run(&mut f, 6000);
@@ -181,6 +182,7 @@ fn shared_segment_caps_throughput() {
     s.nodes.clear();
     for cell in [1, 64, 67] {
         s.nodes.push(Node {
+            rot: 0,
             cell,
             key: cell.to_string(),
             machine: "base:plates".into(),

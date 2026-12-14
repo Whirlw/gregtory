@@ -13,7 +13,7 @@
  <div id="ui">
   <div id="top">
    <div id="left">
-    <aside id="modes"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><hr><button id="undo" disabled>撤销</button></aside>
+    <aside id="modes"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><hr><button id="undo" disabled>撤销</button></aside>
     <article id="device" hidden>
      <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
      <p id="state"></p><progress id="progress" max="1"></progress>
@@ -38,10 +38,11 @@
  </div>
 </main>
 <dialog id="config">
- <form method="dialog"><strong>六面端口</strong><button>关闭</button></form>
- <p>方向以世界坐标为准。双向端口共享收发额度。</p>
+ <form method="dialog"><strong id="configTitle">六面端口</strong><button>关闭</button></form>
+ <p id="configNote">方向以世界坐标为准。双向端口共享收发额度。</p>
  <div id="portList"></div>
  <label>方向<select id="face"></select></label>
+ <label id="hatchRow">舱室<select id="hatch"></select></label>
  <label>资源<select id="resource"></select></label>
  <label>模式<select id="mode"><option value="0">关闭</option><option value="1">输入</option><option value="2">输出</option><option value="3">双向</option></select></label>
  <label>每秒额度（件或毫升）<input id="rate" type="number" min="1" max="4294967295"></label>

@@ -51,6 +51,7 @@
 - [ADR-0003：管道只有两种，连接逐格逐面显式设置](decisions/0003-explicit-pipe-links.md)
 - [ADR-0004：PWA 用 standalone 显示，暂不加 Service Worker](decisions/0004-pwa-standalone.md)
 - [ADR-0005：桌面外壳用 MSVC 工具链编译](decisions/0005-desktop-msvc.md)
+- [ADR-0006：多格机器的占地、朝向和舱位](decisions/0006-multi-cell-footprint.md)
 
 ## 游戏设计（design/）
 

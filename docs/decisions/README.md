@@ -20,6 +20,7 @@
 | [0003](0003-explicit-pipe-links.md) | 管道只有两种，连接逐格逐面显式设置 | 已生效 |
 | [0004](0004-pwa-standalone.md) | PWA 用 standalone 显示，暂不加 Service Worker | 已生效 |
 | [0005](0005-desktop-msvc.md) | 桌面外壳用 MSVC 工具链编译 | 已生效 |
+| [0006](0006-multi-cell-footprint.md) | 多格机器的占地、朝向和舱位 | 已生效 |
 
 ## 相关文档
 
