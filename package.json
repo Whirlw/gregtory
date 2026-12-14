@@ -16,7 +16,8 @@
     "prototype:bench": "node bench.js",
     "m0": "node scripts/core.js run --release --example m0 -- public",
     "bench:m0": "node scripts/core.js run --release --example m0 -- public bench",
-    "bench:m1": "node scripts/core.js && node scripts/bench-live.js"
+    "bench:m1": "node scripts/core.js && node scripts/bench-live.js",
+    "desktop": "npm run build && node scripts/core.js desktop"
   },
   "devDependencies": {
     "esbuild": "^0.27.7",

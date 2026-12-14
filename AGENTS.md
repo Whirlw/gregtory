@@ -9,10 +9,11 @@
 
 ## 常用命令
 
-需要 Node 22.12+、Rust 1.90 和 `wasm32-unknown-unknown` 目标。所有 cargo 调用都走 `node scripts/core.js`：项目内有 `.tools/cargo/bin/cargo.exe` 时，它会把 CARGO_HOME、RUSTUP_HOME、RUSTUP_TOOLCHAIN 指向 `.tools`（Windows GNU 1.90.0），否则用 PATH 上的 `cargo`。存在 `.tools` 工具链时不要直接调用 `cargo`。
+需要 Node 22.12+、Rust 1.90 和 `wasm32-unknown-unknown` 目标。所有 cargo 调用都走 `node scripts/core.js`：项目内有 `.tools/cargo/bin/cargo.exe` 时，它会把 CARGO_HOME、RUSTUP_HOME、RUSTUP_TOOLCHAIN 指向 `.tools`（Windows GNU 1.90.0；`node scripts/core.js desktop` 改用同版本 MSVC，输出到 `target/desktop`），否则用 PATH 上的 `cargo`。存在 `.tools` 工具链时不要直接调用 `cargo`。
 
 - `npm run dev`：先构建 `public/core.wasm`，再在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新页面即可。
 - `npm run build`：重建 WASM，再 `vite build` 输出到 `dist/`。
+- `npm run desktop`：先 `npm run build`，再用 MSVC 工具链编译 `crates/desktop`，生成 `release/分层工厂.exe`（单文件、内嵌 `dist/`）。需要 Visual Studio 的 MSVC 生成工具和 Windows SDK。
 - `npm test` 依次运行原生 `cargo test`、构建、`scripts/parity.js` 和 `scripts/check.js`。最后一项是 Playwright 集成测试，需要本机 Chrome（`channel:'chrome'`），会覆盖 `previews/` 下的截图。
 - `node scripts/core.js <cargo 参数>` 可执行任意 cargo 命令，例如：
   - `node scripts/core.js test -p sim-core --test live bypass_across_three_layers` 运行单个 Rust 测试。
@@ -32,6 +33,7 @@
 - `factory/simulation.rs` 是 **M0** 固定地图实验。物流按显式 `links` 走，每 4 Tick 结算一次。`run()` 对 `cases` 的每一项返回一份报告。
 - `factory/simulation/live.rs` 是 **M1** 实时沙盒（`Live`）。它读取 `nodes` 和 `fixtures`，不读 `links`。拓扑来自六面端口和每格管道的连接掩码：管道不靠相邻自动相连，两段管道要互相朝对方打开，管道朝机器打开且端口资源与管道种类（流体或物品）相符才连通。编辑后只重算受影响的管网分量。也负责 `snapshot`、`status`、`configure`（端口）、`stop` 以及本地存档的保存和载入。
 - `runtime-wasm` 是很薄的 cdylib，输入输出缓冲区放在 thread-local。JS 调用 `reserve(len)`，把 JSON 写到返回的指针，再调用 `dispatch` / `experiment` / `live` 之一，按返回长度读取 `output()`。指针在下一次调用后失效。
+- `desktop` 是 Windows 桌面外壳（wry + tao，WebView2），不在工作区默认成员里，`cargo test` / `clippy` 不编译它。`build.rs` 把 `dist/` 嵌进 exe（跳过 `*.new`），并从图集的 `press_front` 贴图生成窗口和 exe 图标。页面经自定义协议 `game` 提供，地址固定为 `http://game.localhost/`，所以 `/core.wasm` 这类绝对路径照常可用，存档跨启动保留。F11 由注入脚本经 IPC 交给外壳切全屏。数据目录 `%LOCALAPPDATA%\分层工厂`。
 
 ### JS 客户端（`src/`，Vite，无框架）
 

@@ -1,0 +1,17 @@
+[package]
+name = "desktop"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "desktop"
+path = "src/main.rs"
+
+[dependencies]
+tao = "0.37.3"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+wry = "0.57.4"
+
+[build-dependencies]
+png = "0.18.1"
+winresource = "0.1.34"

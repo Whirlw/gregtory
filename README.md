@@ -14,6 +14,14 @@ npm run dev
 
 打开 http://localhost:5180/ 。修改 Rust 后重启开发命令。生产构建执行 npm run build，使用 HTTP 在站点根目录托管 dist，确保 .wasm 以 application/wasm 发送。
 
+### Windows 桌面版
+
+npm run desktop 先构建 dist，再生成 release/分层工厂.exe。双击即在独立窗口里运行，不需要浏览器、Node 或 Rust。exe 内嵌整个 dist，用系统自带的 WebView2（Windows 11 自带，Windows 10 需装 WebView2 运行时）显示。F11 切换全屏，窗口位置和大小下次启动时恢复。
+
+- 桌面版的外壳是 crates/desktop，用 wry 和 tao 写成，必须用 MSVC 工具链编译：GNU 工具链自带的 dlltool 缺汇编器，编不了它依赖的 windows 包。需要 Visual Studio 的 MSVC 生成工具和 Windows SDK。项目本地 .tools 已带 1.90 MSVC 工具链，脚本只在构建桌面版时切到它，输出放在 target/desktop。
+- 页面地址固定为 http://game.localhost/ ，数据在 %LOCALAPPDATA%\分层工厂。本地存档和浏览器版互不相通。
+- 改了 public 或 src 后重跑 npm run desktop。调试构建 node scripts/core.js build -p desktop --target-dir target/desktop 会打开开发者工具、右键菜单和浏览器快捷键；工作区默认成员不含它，cargo test 和 clippy 不会编译它。
+
 - npm test 运行原生测试、构建和 Chrome 集成测试。浏览器测试需要本机 Chrome。
 - npm run bench 比较 100、1000、10000 台设备下的单格更新。Node 同线程测试包括 WASM、JSON 和 CPU 侧实例重建，预热 20 次再采样 200 次，不含 Worker 通信、GPU 或生产调度。
 - M-1.html 保留三方案对照。使用 npm run prototype:build、prototype:test、prototype:bench 分别构建、验证和测量旧原型。

@@ -1,5 +1,6 @@
 [workspace]
-members = ["crates/sim-core","crates/runtime-wasm"]
+members = ["crates/sim-core","crates/runtime-wasm","crates/desktop"]
+default-members = ["crates/sim-core","crates/runtime-wasm"]
 resolver = "2"
 
 [profile.release]
