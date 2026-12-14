@@ -7,7 +7,7 @@ export function createView(canvas,size,registry,art,models,stats){
  const renderer=new T.WebGLRenderer({canvas,antialias:false})
  renderer.setClearColor(0x0b0e17)
  // 投影：平行光打一张硬边的阴影图，机器之间互相遮挡，也落在地面上。阴影图只跟着镜头看得见的那一片走，
- // 每帧主画面前更新一次；中心按阴影图的像素取整，平移镜头时影子边缘不抖。
+ // 中心按阴影图的像素取整，平移镜头时影子边缘不抖。阴影图 2048² 不便宜，只在结果可能变了时重画（见 shadows）。
  const light=new T.DirectionalLight(0xfff4e0,2.3),sun=new T.Vector3(-4,8,3).normalize(),MAP=2048
  const aim0=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(sun,new T.Vector3(),new T.Vector3(0,1,0))),aim1=aim0.clone().invert()
  light.castShadow=true
@@ -186,16 +186,19 @@ void main(){
  gl_FragDepth=min(near,lit);
 }`,
  })
- // 指针下的物体提亮，叠加在主画面上；指针离开即熄灭，不留拖尾。
+ // 指针下的物体提亮；指针离开即熄灭，不留拖尾。用「滤色」混合：结果 = 底色 + 提亮量 ×（1 − 底色），
+ // 暗处抬得多，亮处几乎不动，高光不会冲成白块，金属的明暗带还在。底色读不到，靠混合因子取。透明度不变。
  const glows=new T.ShaderMaterial({
-  depthTest:false,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+  depthTest:false,depthWrite:false,transparent:true,
+  blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneMinusDstColorFactor,blendDst:T.OneFactor,
+  blendEquationAlpha:T.AddEquation,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
   uniforms:{ids:{value:ids.texture},lit:{value:-1}},
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`uniform sampler2D ids;uniform float lit;
 void main(){
  vec4 a=texelFetch(ids,ivec2(gl_FragCoord.xy),0);
  if(a.a==0.||dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.))!=lit)discard;
- gl_FragColor=vec4(vec3(.3),1.);
+ gl_FragColor=vec4(.22,.24,.27,1.);
 }`,
  })
  // 冲突格叠红：编号缓冲里属于冲突格的像素盖一层半透明红色。
@@ -255,6 +258,11 @@ void main(){
  // 选中物体的描边色：物品管道橙、流体管道蓝、机器绿。
  const hues={item:0xff9a2e,fluid:0x3fa9ff,machine:0x4fe36a}
  let lit=-1,aim=null
+ // 阴影图要不要重画。投影的只有区块里的机器和管道（地面、阴影板、虚影都不投影），所以只看三件事：
+ // 投影的网格换了没有（区块重建换成新对象、层的显隐都会让列表变），阴影相机挪了没有（update 里比），
+ // 画布换了尺寸或 WebGL 上下文恢复。指针扫过、选中、转镜头都不重画。
+ let stale=true,casts=[]
+ canvas.addEventListener('webglcontextrestored',()=>{stale=true;draw()})
  function paint(){
   queued=false
   const {layer,selected}=state
@@ -265,6 +273,8 @@ void main(){
   edges.uniforms.sel.value=kind?selected+1:-1
   if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
   const list=meshes()
+  if(list.length!==casts.length||list.some((m,i)=>m!==casts[i]))stale=true
+  casts=list
   for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
   // 地面只写深度不写编号：编号缓冲里它仍算背景，接触压暗要用它的深度。
   floor.material=blank;shade.visible=false
@@ -274,7 +284,8 @@ void main(){
   if(aim){lit=aim.length?read(...aim):-1;aim=null}
   glows.uniforms.lit.value=lit>=0?lit+1:-1
   floor.material=paved;shade.visible=true;renderer.setClearColor(0x0b0e17,1)
-  renderer.shadowMap.needsUpdate=true
+  // 放在主画面这一遍：编号缓冲那一遍换了材质、藏了阴影板，不能在那时画阴影图。
+  if(stale){renderer.shadowMap.needsUpdate=true;stale=false}
   renderer.setRenderTarget(null);renderer.render(scene,camera)
   const calls=renderer.info.render.calls
   // unit 是每格的画布像素数。网格板的最细一级：间距不小于 16 像素。
@@ -302,9 +313,11 @@ void main(){
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   // 阴影图盖住看得见的地面：半径取成 2 的半次幂的档位，缩放时不会每帧都变。
   const reach=Math.hypot(camera.right,camera.top/Math.sin(tilt))+4,sr=Math.min(96,2**(Math.ceil(Math.log2(reach)*2)/2)),t=2*sr/MAP,box=light.shadow.camera
-  box.left=box.bottom=-sr;box.right=box.top=sr;box.updateProjectionMatrix()
   const p=new T.Vector3(cx,0,cy).applyQuaternion(aim1)
   p.x=Math.round(p.x/t)*t;p.y=Math.round(p.y/t)*t;p.applyQuaternion(aim0)
+  // 原地转镜头不动 cx、cy，p 算出来分毫不差；平移、跨档的缩放或俯角才让阴影相机变。
+  if(box.right!==sr||!p.equals(light.target.position))stale=true
+  box.left=box.bottom=-sr;box.right=box.top=sr;box.updateProjectionMatrix()
   light.target.position.copy(p);light.position.copy(p).addScaledVector(sun,80);light.target.updateMatrixWorld()
   state.moved?.()
   draw()
@@ -315,7 +328,7 @@ void main(){
   const rw=Math.max(1,Math.ceil(rect.width/px-.01)),rh=Math.max(1,Math.ceil(rect.height/px-.01))
   width=rw*px;height=rh*px
   canvas.style.width=width+'px';canvas.style.height=height+'px'
-  renderer.setSize(rw,rh,false);ids.setSize(rw,rh)
+  renderer.setSize(rw,rh,false);ids.setSize(rw,rh);stale=true
   update()
  }
  // tilt 是俯角，起始约 52°（与 scripts/check.js 的镜头公式一致），可在 20° 到 85° 之间调。
