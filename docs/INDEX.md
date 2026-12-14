@@ -57,3 +57,4 @@
 
 - [游戏设计](design/README.md)
 - [分层工厂｜开源工业自动化游戏设计草案](design/game-design.md)
+- [材质渲染引擎计划](design/material-engine.md)
