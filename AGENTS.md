@@ -12,10 +12,10 @@
 需要 Node 22.12+、Rust 1.90 和 `wasm32-unknown-unknown` 目标。所有 cargo 调用都走 `node scripts/core.js`：项目内有 `.tools/cargo/bin/cargo.exe` 时，它会把 CARGO_HOME、RUSTUP_HOME、RUSTUP_TOOLCHAIN 指向 `.tools`（Windows GNU 1.90.0；`node scripts/core.js desktop` 改用同版本 MSVC，输出到 `target/desktop`），否则用 PATH 上的 `cargo`。存在 `.tools` 工具链时不要直接调用 `cargo`。
 
 - `npm run play`（根目录「开始游戏.cmd」双击即此）：5180 端口已有服务就只用默认浏览器打开，否则缺 `node_modules` 先 `npm ci`，再 `npm run dev` 并在就绪后打开。不打包，给只想玩的人用。
-- `npm run dev`：先构建 `public/core.wasm`，再在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新页面即可。
+- `npm run dev`：先构建 `public/core.wasm`，再在 http://localhost:5180/ 启动 Vite（`vite.config.js`：只听 127.0.0.1，依赖预构建只扫 `index.html`）。插件 `scripts/adb.js` 每 3 秒给已连上的安卓设备补做 `adb reverse`，手机上也用 localhost:5180 访问。环境变量 `PHONE` 设了设备地址时还会自动 adb connect。没装 adb 就不做。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新页面即可。
 - `npm run build`：重建 WASM，再 `vite build` 输出到 `dist/`。
 - `npm run desktop`：先 `npm run build`，再用 MSVC 工具链编译 `crates/desktop`，生成 `release/分层工厂.exe`（单文件、内嵌 `dist/`）。`node scripts/core.js desktop debug` 只重编外壳，出带开发者工具的 `release/分层工厂-调试.exe`。正式版可设 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<端口>` 启动，再用 Playwright `connectOverCDP` 检查。需要 Visual Studio 的 MSVC 生成工具和 Windows SDK。
-- `npm run phone -- [设备地址]`：adb connect（可省）后执行 `adb reverse tcp:5180 tcp:5180`，再以 `--host 127.0.0.1` 启动开发服务并在手机默认浏览器打开 `http://localhost:5180/`。手机上是安全上下文，可装成 PWA（`public/manifest.webmanifest`，无 Service Worker）。设备地址是个人环境，不要写进仓库。
+- `npm run phone -- [设备地址]`：adb connect（可省）并 `adb reverse tcp:5180 tcp:5180`，开发服务没在运行就启动（传入的地址作为 `PHONE`），再在手机默认浏览器打开 `http://localhost:5180/`。手机上是安全上下文，可装成 PWA（`public/manifest.webmanifest`，无 Service Worker，竖屏 standalone；不要改回 fullscreen，Edge 在状态栏划出后会把页面永久压矮）。设备地址是个人环境，不要写进仓库。
 - `npm test` 依次运行原生 `cargo test`、构建、`scripts/parity.js` 和 `scripts/check.js`。最后一项是 Playwright 集成测试，需要本机 Chrome（`channel:'chrome'`），会覆盖 `previews/` 下的截图。
 - `node scripts/core.js <cargo 参数>` 可执行任意 cargo 命令，例如：
   - `node scripts/core.js test -p sim-core --test live bypass_across_three_layers` 运行单个 Rust 测试。

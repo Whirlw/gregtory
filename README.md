@@ -18,9 +18,12 @@ npm run dev
 
 ### 手机真机调试（PWA）
 
-npm run phone -- <设备地址> 先 adb connect 到手机（如 192.168.1.20:5555，USB 连接或只有一台设备时可省略地址），把手机的 localhost:5180 反向转发到本机，再启动开发服务，就绪后在手机默认浏览器打开 http://localhost:5180/ 。手机访问的是 localhost，浏览器视为安全上下文，可以从菜单安装成全屏横屏的独立应用（Chrome 或 Edge），来源固定，存档不丢。改代码后手机刷新即可，和桌面开发一样热更新。
+开发服务（npm run dev、npm run play）每 3 秒查一次 adb 设备，给连上的安卓手机执行 adb reverse，手机上也直接打开 http://localhost:5180/ 。断线重连后会自动补上转发。无线调试的手机可以把地址设进环境变量 PHONE（如 192.168.1.20:5555），设备不在列表里时开发服务会自动 adb connect。为此开发服务只监听 127.0.0.1。
+
+npm run phone -- [设备地址] 先 adb connect 到手机（USB 连接或只有一台设备时可省略地址），开发服务没在运行就启动它，再在手机默认浏览器打开 http://localhost:5180/ 。手机访问的是 localhost，浏览器视为安全上下文，可以从菜单安装成竖屏的独立应用（Chrome 或 Edge），来源固定，存档不丢。改代码后手机刷新即可，和桌面开发一样热更新。
 
 - 需要本机有 adb，手机开启无线调试或 USB 调试。直接用局域网 IP 访问也能玩，但不是安全上下文，装不成 PWA，IP 变了存档也会丢。
+- 安装后的应用用 standalone 显示，状态栏常驻，染成界面底色。不用 fullscreen：手机上划出状态栏后 Edge 会把页面压矮，状态栏收起后也不恢复，底部空出一条。Edge 安装的是普通快捷方式，显示方式和方向在安装时写死，改了清单要从桌面删掉重装。
 - 清单是 public/manifest.webmanifest，图标由 npm run art 从图集的 press_front 生成到 public/art/icon-*.png。测试阶段不加 Service Worker，免得缓存旧构建。
 
 ### Windows 桌面版
