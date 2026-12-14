@@ -28,44 +28,48 @@ export const M={
 // 档与档的交界因此是参差的硬边，不是直线。高光在量化之后叠加，自己也分档。法线用零件自己的面法线，不用屏幕导数，免得整面正好卡在阈值上时出噪点。
 //高光按法线查：镜头是正交的，视线方向固定，半角向量也就固定。
 // face 是零件表面上的二维位置和这个面的长宽，单位是 1/16 格，所以纹理的粗细不随零件大小变；
-// 一个单位不足一个画布像素时纹理放粗一倍，再不够就不画。
+// 面内弯曲始终按连续坐标算，只有细纹、颗粒和磨损随像素覆盖范围淡出。
 const SURFACE=`
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-// 金属映出的环境，按世界方向取亮度：头顶的天往上渐暗，地平线最亮，地平线以下先是一条暗带再回到中灰。
-// 天和地上各有一些明暗块（像云、厂房、别的机器），平的面上才有东西可映，转镜头时这些块在面上滑过去。
+// 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
- float e=r.y>0.?mix(1.1,.68,smoothstep(0.,.7,r.y)):mix(.6,.2,smoothstep(-.3,0.,r.y)),a=atan(r.z,r.x);
- return e+(hash(floor(vec2(a*2.4+r.y*1.5,r.y*5.)))-.5)*.3;
+ float sky=mix(.52,.78,smoothstep(-.4,.65,r.y));
+ float horizon=1.-smoothstep(.025,.18,abs(r.y-.055));
+ float wall=1.-smoothstep(.06,.31,abs(r.y+.18));
+ float pillar=1.-smoothstep(.035,.16,abs(r.x+.34*r.z));
+ float roof=1.-smoothstep(.035,.18,abs(r.y-.64-.18*r.x));
+ return sky+.62*horizon-.32*wall+.54*roof-.26*pillar*(1.-smoothstep(.4,.85,abs(r.y)));
 }
 vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
  // 背着太阳的面一律算在阴影里。阴影图在这种面上正好落在明暗交界，查出来时有时无，镜头稍微一动就翻，整面跟着跳。
  if(dot(N,L)<.02)s=0.;
  float lit=dot(N,L)*s;
- vec2 w=fwidth(f.xy);
- float q=max(w.x,w.y),cell=q<=1.?1.:q<=2.?2.:0.,e=1e3;
+ vec2 u1=dFdx(f.xy),u2=dFdy(f.xy),w=sqrt(u1*u1+u2*u2);
+ float q=max(w.x,w.y),e=1e3;
  bool tube=f.z>0.&&f.w<0.,metal=m.x<1.5,paint=m.x>1.5&&m.x<2.5,sun=lit>.16;
  if(f.z>0.)e=min(f.x,f.z-f.x);
  if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
  // 每类材质：三档底亮度、面内明暗的落差、横纹和颗粒的强弱、高光的宽窄和强弱、亮边的强弱、量化的档数。
  vec3 lv=paint?vec3(.5,.77,1.):vec3(.46,.6,.82);
- float fall=paint?.1:.1,rows=metal?.2:paint?.05:0.,grain=metal?.04:paint?.012:.12,steps=metal?7.:paint?12.:7.;
- float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,k=0.,row=0.,worn=0.;
- vec2 n=vec2(.5);
- if(cell>0.){
-  vec2 g=(floor(f.xy/cell)+.5)*cell;
-  n=vec2(f.z>0.?g.x/f.z:.5+g.x*.04,f.w>0.?g.y/f.w:f.z>0.?.5:.5+g.y*.04);
-  k=hash(g)-.5;row=hash(vec2(1.,g.y))-.5;
-  // 磨损沿着面的边，和颗粒落在同一套纹理格上。
-  if(e<cell&&min(abs(f.z),abs(f.w))>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=1.;
- }
+ float rows=metal?.12:paint?.035:0.,grain=metal?.04:paint?.012:.12,steps=metal?7.:paint?12.:7.;
+ float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,worn=0.;
+ // 纹理固定在零件上。横纹只看跨纹方向，一条长边斜向镜头时也能保留清晰的拉丝。
+ vec2 g=floor(f.xy)+.5;
+ float k=(hash(g)-.5)*(1.-smoothstep(.55,1.,q));
+ float row=(hash(vec2(1.,g.y))-.5)*(1.-smoothstep(.65,1.,w.y));
+ if(e<1.&&min(f.z,f.w)>3.&&hash(vec2(g.x+g.y,2.)+floor(g/3.))<m.y)worn=1.-smoothstep(.75,1.,q);
+ vec2 n=vec2(f.z>0.?f.x/f.z-.5:f.x*.04,f.w>0.?f.y/f.w-.5:f.y*.04);
+ if(tube)n=vec2(0.);
  // 法线沿面内位置略微弯一点，金属和漆面共用：正交镜头下平面只有一个反射方向，不弯的话反射和高光整面同亮同暗。
  vec3 nn=N,H=normalize(L+vec3(0.,0.,1.));
- if(cell>0.&&m.x<2.5){
+ if(m.x<2.5){
   vec3 p1=dFdx(P),p2=dFdy(P);
-  vec2 u1=dFdx(f.xy),u2=dFdy(f.xy);
   vec3 T=p1*u2.y-p2*u1.y,B=p2*u1.x-p1*u2.x;
   float tl=length(T),bl=length(B);
-  if(tl>0.&&bl>0.)nn=normalize(N+T/tl*(n.x-.5)*(tube?0.:.6)+B/bl*((n.y-.5)*.6+row*rows));
+  // P 是指向相机的向量，消除面坐标轴交换和正反面带来的符号差异。
+  float hand=sign(u2.x*u1.y-u1.x*u2.y);
+  // 主要只跨着纹路弯（像一张微微卷起的板）：两个方向弯得一样多的话板面成了鼓包，反射绕着面心成一圈圈的环。
+  if(tl>0.&&bl>0.)nn=normalize(N+hand*(T/tl*n.x*.1+B/bl*(n.y*.6+row*rows)));
  }
  vec3 R=(vec4(reflect(vec3(0.,0.,-1.),nn),0.)*viewMatrix).xyz;
  // 高光只出在朝着太阳的面上：半角高光本身不管面是否背光，镜头转到合适的角度，背光面也会整面亮起来。
@@ -78,8 +82,8 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec2 m,vec4 f,vec3 P){
   spec=pow(max(dot(nn,H),0.),18.)*face*1.7;
  }else{
   // 漆面：底下是平整的漫反射，面内只有很缓的落差和极细的颗粒；上面一层清漆，淡淡映出环境，带一道宽而软的真高光。橡胶只有颗粒。
-  float d=(n.x-.5)*.82+(n.y-.5)*.57;
-  if(cell>0.)b+=-d*fall*(sun?1.:.4)+k*grain-worn*.22;
+  float d=dot(n,vec2(.82,.57));
+  b+=-d*.1*(sun?1.:.4)+k*grain-worn*.22;
   if(paint){
    b+=(env(R)-.66)*.14*(s>.5?1.:.5);
    spec=pow(max(dot(nn,H),0.),26.)*face*.95;
@@ -199,7 +203,15 @@ export function createModels(art,resources,hatches={}){
     for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
     g.setAttribute('face',new T.BufferAttribute(f,4))
     // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
-    if(n<8)g.computeVertexNormals()
+    if(n<8){
+     g.computeVertexNormals()
+     // 料斗等棱台按每块斜板算反射。沿板宽投影，避免上下口宽度不同造成三角形接缝。
+     const width=2*Math.max(r0,r1)*Math.sin(Math.PI/n)/U,normal=g.attributes.normal
+     for(const {start,count,materialIndex:m} of g.groups)if(!m)for(let j=start;j<start+count;j++){
+      const x=normal.getX(j),z=normal.getZ(j),u=(pos.getX(j)*z-pos.getZ(j)*x)/Math.hypot(x,z)/U
+      f.set([u+width/2,uv.getY(j)*len/U,width,len/U],j*4)
+     }
+    }
     o={...o,mat,fit:true}
    }
    for(const {start,count,materialIndex:m} of g.groups){

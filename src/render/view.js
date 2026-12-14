@@ -354,10 +354,11 @@ void main(){
   // 不在这里同步重画再读像素：指针事件一帧能来好几次（双指时每指一次），每次都整帧重画会卡。
   aim=x==null?[]:[x,y];draw()
  }
+ // 缩放上限是 1（默认镜头，横向约 16 格）：再拉近，一格占的画布像素太多，面上只剩大块平涂，像素画的密度就没了。
  // 平移、缩放并转过 turn 弧度，(x,y) 下的地面点跟着指针走：缩放和转向都以它为中心。
  function move(x,y,dx=0,dy=0,factor=1,turn=0){
   const a=project(x-dx,y-dy)
-  zoom=T.MathUtils.clamp(zoom*factor,.2,6);angle+=turn
+  zoom=T.MathUtils.clamp(zoom*factor,.2,1);angle+=turn
   update()
   const b=project(x,y)
   cx=T.MathUtils.clamp(cx+a.x-b.x,0,w-1);cy=T.MathUtils.clamp(cy+a.z-b.z,0,h-1)
