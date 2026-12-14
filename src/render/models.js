@@ -27,13 +27,14 @@ function project(mid,size,t){
 const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
  cast:mt(1,0x474a50,.5,.1),iron:mt(1,0x5a6068,.4,.4),steel:mt(1,0x8e969e,.3,.7),bright:mt(1,0xaab1b8,.1,1),
- grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),
+ copper:mt(1,0xc7793d,.3,.7),
+ grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),ceramic:mt(2,0xe6dfcd,.1),
  rubber:mt(3,0x34373c,.3,.6),pit:mt(3,0x1f2226,.3,0),
  glass:mt(4,0x7fb4c6,.5,0),
  water:mt(5,0x2f78b8,1,.3),slurry:mt(5,0x6e6556,1,.12),
  lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
  wood:mt(7,0x8e6842,.5,0),
- brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),
+ brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),ore:mt(8,0x5f5348,.6,1),
 }
 // 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
 const moving=(k,w)=>k===5||k===6&&w>0
@@ -432,27 +433,35 @@ vPhase=0.;
    })
   }
   // 材质块：不贴图，tint 给材质表里的一项（也可以只给颜色，那就是不带材质的平涂）。顶面四条边倒角（bevel，默认 1 单位），斜面受光不同，自然出一条亮边。
-  // 每个面记下面内位置和面的长宽，长边在前，纹理顺着长边走。
+  // 每个面记下面内位置和面的长宽，长边在前，纹理顺着长边走。along（'x'、'y' 或 'z'，模型方向）指定纹理顺着哪个方向走，给管身用。
   function solid(a,b,tint,o={}){
    const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
    const w=(b[0]-a[0])/2*U,d=(b[1]-a[1])/2*U,h=(b[2]-a[2])/2*U,k=Math.min(o.bevel??1,(b[0]-a[0])/2,(b[1]-a[1])/2,b[2]-a[2])*U
    const ring=(x,z,y)=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]],lo=ring(w,d,-h),mid=ring(w,d,h-k),top=ring(w-k,d-k,h)
-   const quads=[lo,[...top].reverse()]
+   // hide 列出不画的面（b、t、n、e、s、w），给被别的零件完全挡住的面用。
+   const quads=[],hid=o.hide??''
+   if(!hid.includes('b'))quads.push(lo)
+   if(!hid.includes('t'))quads.push([...top].reverse())
    for(let i=0;i<4;i++){
     const j=(i+1)%4
+    if(hid.includes('nesw'[i]))continue
     quads.push([lo[j],lo[i],mid[i],mid[j]])
     if(k)quads.push([mid[j],mid[i],top[i],top[j]])
    }
-   const pos=[],nor=[],uv=[],fc=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3()
+   const pos=[],nor=[],uv=[],fc=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3(),ax={x:'x',y:'z',z:'y'}[o.along]
    for(const q of quads){
     e.set(q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]);g2.set(q[2][0]-q[1][0],q[2][1]-q[1][1],q[2][2]-q[1][2])
-    const lu=e.length()/U,lv=g2.length()/U,n=e.cross(g2).normalize(),at=[[0,0],[lu,0],[lu,lv],[0,lv]]
+    const lu=e.length()/U,lv=g2.length()/U,e2=e.clone(),n=e.cross(g2).normalize(),at=[[0,0],[lu,0],[lu,lv],[0,lv]]
     for(const i of [0,1,2,0,2,3]){
      pos.push(...q[i]);nor.push(n.x,n.y,n.z);uv.push(r[0]+r[2]/2,r[1]+r[3]/2)
      // 砖石用模型坐标（转动之前的）：侧面是（沿墙走向，高度），朝东西的面错开半块砖，转角处一边露整砖、一边露半砖；顶面是平面坐标。
      if(tint.k===8){
       const X=(q[i][0]+c.x+.5)/U,H=(q[i][1]+c.y)/U,Y=(q[i][2]+c.z+.5)/U,ax=Math.abs(n.x),az=Math.abs(n.z)
       fc.push(...(Math.abs(n.y)>.9?[X,Y]:ax>az?[Y+4,H]:[X,H]),0,0)
+     }else if(o.along&&Math.abs(n[ax])<.9){
+      // 管身：纹理一律顺着管子走，沿管方向用模型坐标、不算边。一格一段拼起来的长管因此是一整根，段与段之间没有接缝，也不各自换纹理方向。
+      const run=Math.abs(e2[ax])>1e-6
+      fc.push((q[i][ax==='x'?0:ax==='y'?1:2]+c[ax]+(ax==='y'?0:.5))/U,at[i][run?1:0],-1,run?lv:lu)
      }else fc.push(...(lu<lv?[at[i][1],at[i][0],lv,lu]:[...at[i],lu,lv]))
     }
    }
@@ -490,27 +499,35 @@ vPhase=0.;
   const [x,y]=dirs[d],s=x+y
   return {axis:x?'x':'y',span:s>0?[8+a0,8+a1]:[8-a1,8-a0],flip:s<0}
  }
- // 管道：格子正中心一个方块，按六个方向的连接状态各伸出一段同样粗细的管身，伸到格子边界，端面开口。
- // 流体管和物品管外形、贴图相同，只靠颜色区分：流体管钢灰，物品管铜黄。上下两段在层间正中相接；above、below 表示上下邻格是机器，管身多伸一截接到机身。
+ // 管道：方管，按六个方向的连接状态从格心朝打开的方向伸出同样粗细的管身，伸到格子边界。
+ // 直通和断头的格子是一整段管身；拐弯、三通、四通的格子正中是一个方块，每段管身靠格边的那头套一道箍，整格读成一只弯头或三通。
+ // 流体管和物品管外形相同，只靠颜色区分：流体管钢灰，物品管铜黄，都是金属材质。上下两段在层间正中相接；above、below 表示上下邻格是机器，管身多伸一截接到机身。
+ const tubes=[mt(1,0x9ba3ab,.3,.7),mt(1,0xc9974e,.3,.6)]
  function pipe(b,item,links,above,below){
-  const fluid=item.pipe?.carries!=='item',r=3,lo=8-r,hi=8+r
-  const side='pipe_side',end='pipe_small_in',o={tint:fluid?0xaab1b9:0xd0a066}
-  b.box([lo,lo,lo],[hi,hi,hi],side,o)
-  for(let d=0;d<4;d++)if(links&1<<d){
-   const {axis,span:[a,c],flip}=run(d,r,8),face=axis==='x'?flip?'w':'e':flip?'n':'s'
-   if(axis==='x')b.box([a,lo,lo],[c,hi,hi],{all:side,side,[face]:end},o)
-   else b.box([lo,a,lo],[hi,c,hi],{all:side,side,[face]:end},o)
+  const m=tubes[+(item.pipe?.carries==='item')],r=3,lo=8-r,hi=8+r,k=.7,w=1.6
+  // 六个方向各自伸到哪：东、南、西、北、上、下；caps 是各方向端面的名字。连着的那头总有别的管子或机身挡着，端面不画；管身压在格心方块上的那一面、方块被管身盖住的面也不画。
+  const top=16+GAP,ends=[16,16,0,0,above?top+GAP:top,below?-10:-GAP],caps='eswntb',on=d=>links>>d&1
+  const seg=(axis,a,c,hide,e=0)=>{
+   const p=[lo-e,lo-e,lo-e],q=[hi+e,hi+e,hi+e],i='xyz'.indexOf(axis)
+   p[i]=a;q[i]=c
+   b.solid(p,q,m,{bevel:0,along:axis,hide})
   }
-  if(links&16)b.box([lo,lo,hi],[hi,hi,above?16+GAP*2:16+GAP],{side,t:end},o)
-  if(links&32)b.box([lo,lo,below?-10:-GAP],[hi,hi,lo],{side,t:end,b:end},o)
+  const all=[0,1,2,3,4,5].filter(on),n=all.length,pairs=[['x',0,2],['y',1,3],['z',4,5]]
+  const one=pairs.find(([,f,g])=>n===2&&on(f)&&on(g)||n===1&&(on(f)||on(g)))
+  if(one){const [axis,f,g]=one;return seg(axis,on(g)?ends[g]:lo,on(f)?ends[f]:hi,all.map(d=>caps[d]).join(''))}
+  b.solid([lo,lo,lo],[hi,hi,hi],m,{bevel:0,hide:all.map(d=>caps[d]).join('')})
+  // 箍套在管身靠格边的那一头：格心方块连同几截短管合起来是一只弯头或三通，箍是它和直管相接的地方。
+  for(const [axis,f,g] of pairs){
+   const end=axis==='z'?[top,-GAP]:[16,0]
+   if(on(f)){seg(axis,hi,ends[f],caps[f]+caps[g]);seg(axis,end[0]-w,end[0],'',k)}
+   if(on(g)){seg(axis,ends[g],lo,caps[f]+caps[g]);seg(axis,end[1],end[1]+w,'',k)}
+  }
  }
- // 机器在已连接的面上露出接口法兰。
- function sockets_(b,mask,units=''){
+ // 机器在已连接的面上露出一截接口法兰，与管道同高，居中在格子半高处。
+ function sockets_(b,mask){
   for(let d=0;d<4;d++)if(mask&1<<d){
-   const {axis,span,flip}=run(d,5,8),[a,c]=span,face=axis==='x'?flip?'w':'e':flip?'n':'s',tex={all:'steel',[face]:units.split(',')[d]==='item'?'item_hatch':'fluid_hatch'}
-   // 接口法兰与管道同高，居中在格子半高处。
-   if(axis==='x')b.box([a,4,4],[c,12,12],tex,{fit:face})
-   else b.box([4,a,4],[12,c,12],tex,{fit:face})
+   const {axis,span}=run(d,5,8)
+   b.drum([8,8],span,4.5,M.iron,{axis,n:12})
   }
  }
  // 流体的颜色取资源的 tint：清水和回水。g 是流速。
@@ -612,7 +629,7 @@ vPhase=0.;
   },
   // 清水箱：带箍的立式圆罐，顶部人孔。
   tank(b){
-   // 材质版：漆成蓝色的罐身、两道铁箍，正面一根玻璃液位管，里面是清水。接口法兰仍是贴图件，第 4 步再换。
+   // 材质版：漆成蓝色的罐身、两道铁箍，正面一根玻璃液位管，里面是清水。
    for(const x of [3,11])for(const y of [3,11])b.solid([x,y,0],[x+2,y+2,2.5],M.iron,{bevel:0})
    b.drum([8,8],[1.5,13.5],6.5,M.blue,{n:12})
    for(const h of [3.5,10.5])b.drum([8,8],[h,h+1],6.9,M.iron,{n:12})
@@ -702,22 +719,39 @@ vPhase=0.;
   // 采矿机 3×3×3：钢甲板中间偏东立一座两节格构井架，架顶两片耳板夹着大天轮；西边是卷扬机房，两根斜撑从架顶落到房顶，
   // 钢缆从天轮拉到卷扬机；矿斗在架腰卸矿，顺一条溜槽滑进东墙的矿仓。贴图整面一框，不按格分块。
   miner:['3,3,3',b=>{
-   b.plate([0,0,0],[48,48,3],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.plate([18,12,3],[42,36,3.6],'stripes')
-   for(const h of [3.6,19.6])b.raw([22,16,h],[38,32,h+16],'frame',{fit:true,tint:0xb4bac1})
-   b.plate([21.5,15.5,19],[38.5,32.5,20.2],'steel')
-   b.plate([21,15,35.6],[39,33,37.6],'steel')
-   for(const y of [20,26])b.plate([26,y,37.6],[34,y+2,47],'steel')
-   b.drum([30,45],[22.5,25.5],7,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'y',n:12,tint:DARK,fit:true})
-   b.drum([30,24],[3.6,38],1.2,'pipe_side',{n:8,tint:DARK,fit:true})
-   b.plate([1,14,3],[17,34,19],'panel')
-   b.raw([1,16,19],[17,32,19.1],'engine_top',{fit:'t',only:'t'})
-   for(const y of [16.5,29])b.raw([13.75,y,15.3],[16.25,y+2.5,38.2],'metal',{rot:[0,0,-.563],tint:0x7d848c})
-   b.raw([15.1,23.6,15.4],[15.9,24.4,46.6],'metal',{rot:[0,0,-.464],tint:RUBBER})
-   b.plate([38,16,3],[48,32,16],{side:'steel',t:'grate'})
-   b.raw([35,20,20],[48,21,22.5],'metal',{rot:[0,0,-.5],tint:DARK})
-   b.raw([35,27,20],[48,28,22.5],'metal',{rot:[0,0,-.5],tint:DARK})
-   b.raw([35,20,19.6],[48,28,20.6],'metal',{rot:[0,0,-.5],tint:STEEL})
+   // 材质版。井架漆成警示黄：四根立柱、两圈横梁，每节四面各一根斜撑，上下两节方向相反。井口是一圈铁沿围着的黑洞。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,0,0],[48,48,3],M.cast)
+   // 甲板南半边铺一块钢走道板，免得一大片铸铁平板。
+   b.solid([19,36,3],[45,46,3.5],M.steel,{bevel:.3})
+   b.solid([23,17,3],[37,31,3.8],M.iron,{bevel:.5})
+   b.solid([25,19,3.8],[35,29,4],M.pit,{bevel:0})
+   for(const x of [22,36])for(const y of [16,30])b.solid([x,y,3],[x+2,y+2,35.6],M.warn,{bevel:0})
+   for(const h of [18.6,33.6]){
+    for(const y of [16.3,30.3])b.solid([24,y,h],[36,y+1.4,h+1.4],M.iron,{bevel:0})
+    for(const x of [22.3,36.3])b.solid([x,18,h],[x+1.4,30,h+1.4],M.iron,{bevel:0})
+   }
+   for(const [c,l,t] of [[11.2,19,.89],[26.8,18,-.85]]){
+    for(const [y,k] of [[16.4,1],[30.4,-1]])b.solid([30-l/2,y,c-.6],[30+l/2,y+1.2,c+.6],M.warn,{rot:[0,0,t*k],bevel:0})
+    for(const [x,k] of [[22.4,1],[36.4,-1]])b.solid([x,24-l/2,c-.6],[x+1.2,24+l/2,c+.6],M.warn,{rot:[t*k,0,0],bevel:0})
+   }
+   // 架顶平台、两片耳板夹着天轮，钻杆从井口一直通到平台。
+   b.solid([21,15,35.6],[39,33,37.6],M.iron)
+   for(const y of [20,26])b.solid([26,y,37.6],[34,y+2,47],M.grey,{bevel:1.5})
+   pipe([30,45],[22.6,25.4],7,M.iron,{axis:'y',n:16})
+   pipe([30,45],[19.4,28.6],1.4,M.bright,{axis:'y',n:8})
+   pipe([30,24],[4,35.6],1.2,M.steel,{n:8})
+   // 卷扬机房（西边）：两根斜撑从架顶落到房顶，钢缆从天轮拉进房顶的缆口。
+   b.solid([1,14,3],[17,34,6],M.iron,{bevel:0})
+   b.solid([1,14,6],[17,34,19],M.blue)
+   b.solid([5,21,19],[12,27,19.3],M.pit,{bevel:0})
+   for(const y of [16.5,29])b.solid([13.75,y,15.3],[16.25,y+2.5,38.2],M.warn,{rot:[0,0,-.563],bevel:0})
+   b.solid([15.1,23.6,15.4],[15.9,24.4,46.6],M.pit,{rot:[0,0,-.464],bevel:0})
+   b.solid([4,34,13],[6,34.6,15],M.lampBusy,{bevel:0})
+   // 矿仓（东墙）敞着口，里面是碎矿；溜槽从架腰斜着落进矿仓。
+   basin(b,[38,16,48,32],3,16,14,M.grey,M.ore)
+   for(const y of [20,27])b.solid([35,y,20],[48,y+1,22.5],M.iron,{rot:[0,0,-.5],bevel:0})
+   b.solid([35,20,19.6],[48,28,20.6],M.steel,{rot:[0,0,-.5],bevel:0})
   }],
   // 粉碎机 2×2×2（平涂切片）：不用方块贴图，全是纯色块和纯色圆柱，细节靠倒角、箍、筋这些几何体。
   // 料从西墙进，由斗式提升机提到顶上，机头伸到料斗上方卸料；料斗底下是一对破碎辊，碎料落进机身从东墙出。
@@ -780,17 +814,21 @@ vPhase=0.;
   }],
   // 补水泵 2×1×1：卧式电机带蜗壳。吸水管从蜗壳正面弯下去插进井口，出水管从蜗壳顶上拐进东头的出水箱。
   pump:['2,1,1',b=>{
-   b.plate([0,0,0],[32,16,2],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.drum([7,7],[2,13],4.6,{side:'cell_side',t:'fan',b:'fan'},{axis:'x',n:10,wrap:2,fit:true})
-   for(const x of [4,10])b.drum([7,7],[x,x+1],5.1,'pipe_side',{axis:'x',n:10,tint:DARK,fit:true})
-   b.drum([7,7],[13,16],1.6,'pipe_side',{axis:'x',n:8,tint:LIGHT,fit:true})
-   b.drum([7,7.5],[16,21],5.5,{side:'pipe_side',t:'rotor',b:'rotor'},{axis:'x',n:12,tint:STEEL,fit:true})
-   b.plate([24,0,2],[32,16,16],'panel')
-   b.drum([7,13],[18.5,25],1.8,'pipe_side',{axis:'x',n:8,tint:LIGHT,fit:true})
-   b.drum([18.5,7],[11,14.8],1.8,'pipe_side',{n:8,tint:LIGHT,fit:true})
-   b.drum([18.5,7.5],[12,14.5],1.6,'pipe_side',{axis:'y',n:8,tint:LIGHT,fit:true})
-   b.drum([18.5,13.5],[2,9],1.6,'pipe_side',{n:8,tint:LIGHT,fit:true})
-   b.drum([18.5,13.5],[2,4],2.5,{side:'pipe_side',t:'steel_top'},{n:8,tint:DARK,...round})
+   // 材质版。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,0,0],[32,16,2],M.cast)
+   b.solid([3,3,2],[12,11,3.2],M.iron,{bevel:.4})
+   pipe([7,7],[2,13],4.6,M.blue,{axis:'x'})
+   for(const x of [4,7,10])pipe([7,7],[x,x+1],5.1,M.iron,{axis:'x'})
+   pipe([7,7],[13,16],1.6,M.bright,{axis:'x',n:8})
+   pipe([7,7.5],[16,21],5.5,M.iron,{axis:'x'})
+   pipe([7,7.5],[21,21.6],3,M.cast,{axis:'x'})
+   b.solid([24,0,2],[32,16,16],M.grey)
+   pipe([7,13],[18.5,25],1.8,M.steel,{axis:'x',n:8})
+   pipe([18.5,7],[11,14.8],1.8,M.steel,{n:8})
+   pipe([18.5,7.5],[12,14.5],1.6,M.steel,{axis:'y',n:8})
+   pipe([18.5,13.5],[2,9],1.6,M.steel,{n:8})
+   pipe([18.5,13.5],[2,4],2.5,M.cast,{n:8})
   }],
   // 净水机 2×2×1：西北角是集水箱，东侧两根滤柱，西南角是沉淀槽。
   purifier:['2,2,1',b=>{
@@ -815,67 +853,108 @@ vPhase=0.;
   // 组装机 3×2×2：一整块工作台，背后一面两层高的控制柜墙；台前立两根柱子托一条导轨，桥架一头搭在柜墙上、一头搭在导轨上，
   // 桥上吊着工具头，正对台面装配板上的半成品。三面进出料都开在台身上。
   assembler:['3,2,2',b=>{
-   b.plate([0,0,0],[48,32,14],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   b.plate([0,0,14],[48,10,32],'panel')
+   // 材质版。
+   b.solid([0,0,0],[48,32,4],M.iron,{bevel:0})
+   b.solid([0,0,4],[48,32,14],M.grey)
+   b.solid([0,0,14],[48,10,32],M.grey)
    sign(b,'s',[2,10,15],'d_screen')
-   b.plate([18,12,14],[46,28,15],'deck')
-   b.raw([26,16,15],[34,24,20],'gearbox',{fit:true})
-   for(const x of [17,44])b.plate([x,29,14],[x+3,32,29],'steel')
-   b.plate([16,29,29],[48,32,32],'stripes')
-   b.plate([27,10,29],[33,29,32],'steel')
-   b.plate([27,17,26],[33,23,29],'panel')
-   b.drum([30,20],[21,26],1.4,'pipe_side',{n:8,tint:DARK,fit:true})
+   b.solid([22,10,26],[24,10.6,28],M.lampOk,{bevel:0})
+   b.solid([27,10,26],[29,10.6,28],M.lampBusy,{bevel:0})
+   b.solid([18,12,14],[46,28,15],M.steel,{bevel:.4})
+   b.solid([26,16,15],[34,24,18],M.iron,{bevel:.5})
+   b.solid([28,18,18],[32,22,19.5],M.copper,{bevel:.4})
+   for(const x of [17,44])b.solid([x,29,14],[x+3,32,29],M.iron,{bevel:0})
+   b.solid([16,29,29],[48,32,32],M.warn)
+   b.solid([27,10,29],[33,29,32],M.iron)
+   b.solid([27,17,25],[33,23,29],M.grey,{bevel:0})
+   b.drum([30,20],[20.5,25],1.4,M.bright,{n:8})
   }],
   // 发电机 3×2×2：滑橇上一台带筋的长机体，西头是百叶散热器，顶上两根排气管，东头接一只大发电机筒。
   generator:['3,2,2',b=>{
-   b.plate([0,2,0],[48,30,3],{side:'steel',t:'deck',b:'steel_bottom'})
-   b.plate([8,6,3],[32,26,22],{side:'bars',t:'steel_top'})
-   b.plate([2,4,3],[8,28,25],'filter')
-   for(const x of [14,26])b.drum([x,16],[22,31],2.6,{side:'pipe_side',t:'pipe_in'},{n:8,tint:DARK,...round})
-   b.drum([16,13.5],[32,46],10,{side:'coil',t:'energy_out',b:'steel'},{axis:'x',n:12,wrap:4,fit:true})
+   // 材质版。机体两侧一排铁筋，西头散热器朝外一面百叶；东头的发电机筒中段露着铜绕组，两头是铁端盖。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,2,0],[48,30,3],M.cast)
+   b.solid([8,6,3],[32,26,22],M.grey)
+   for(const x of [10,14.5,19,23.5,28])b.solid([x,5.4,4],[x+1.4,26.6,21],M.iron,{bevel:0})
+   b.solid([12,10,22],[28,22,24],M.iron)
+   b.solid([2,4,3],[8,28,25],M.grey)
+   b.solid([1.7,6,5],[2,26,23],M.pit,{bevel:0})
+   for(const h of [6.5,9.5,12.5,15.5,18.5,21.5])b.solid([1.2,5.5,h],[1.8,26.5,h+1.2],M.steel,{bevel:0})
+   for(const x of [15,25]){pipe([x,16],[24,31],2.6,M.cast);pipe([x,16],[31,31.2],1.8,M.pit,{n:8})}
+   pipe([16,13.5],[32,35],10,M.iron,{axis:'x',n:16})
+   pipe([16,13.5],[35,43],9.2,M.copper,{axis:'x',n:16})
+   pipe([16,13.5],[43,46],10,M.iron,{axis:'x',n:16})
+   pipe([16,13.5],[46,47],3,M.bright,{axis:'x',n:8})
+   b.solid([36,13,22],[42,19,25.5],M.grey)
+   b.solid([38,19,23],[40,19.6,24.6],M.lampOk,{bevel:0})
   }],
   // 配电站 2×1×2：两层高的油箱，两头各一组百叶散热器，顶上三根瓷套管，正面一块接线牌。
   transformer:['2,1,2',b=>{
-   b.plate([6,1,0],[26,15,23],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   for(const x of [1,26])b.plate([x,3,3],[x+5,13,20],'filter')
-   for(const x of [10,16,22])b.drum([x,8],[23,32],2,'cell_top',{n:8,tint:CERAMIC,top:.9,...round})
+   // 材质版。油箱两头各五片散热片，顶上三根白瓷套管，每根三道伞裙、铜接线头。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:8,...o})
+   b.solid([6,1,0],[26,15,3],M.iron,{bevel:0})
+   b.solid([6,1,3],[26,15,23],M.grey)
+   for(const x of [1,26])for(const y of [3.5,5.5,7.5,9.5,11.5])b.solid([x,y,3],[x+5,y+1,20],M.iron,{bevel:0})
+   for(const x of [10,16,22]){
+    pipe([x,8],[23,31],1.2,M.ceramic)
+    for(const h of [24.5,26.5,28.5])pipe([x,8],[h,h+1],2.3,M.ceramic,{top:1.4})
+    pipe([x,8],[31,32.5],.7,M.copper,{n:6})
+   }
    sign(b,'s',[8,15,4],'d_energy_multi')
   }],
   // 变电站 2×2×2：花纹钢地台，后半是不锈钢配电房，房顶三根瓷套管；前院一座门型构架，横梁下吊三串绝缘子，三根导线从绝缘子引到套管顶。
   station:['2,2,2',b=>{
-   b.plate([0,0,0],[32,32,1.5],{side:'steel',t:'deck',b:'steel_bottom'})
-   b.plate([2,2,1.5],[30,18,19.5],'stainless')
+   // 材质版。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:8,...o})
+   b.solid([0,0,0],[32,32,1.5],M.cast,{bevel:.5})
+   b.solid([2,2,1.5],[30,18,19.5],M.steel,{bevel:0})
+   b.solid([1.5,1.5,19.5],[30.5,18.5,20.5],M.iron,{bevel:.5})
    sign(b,'s',[8,18,2.5],'d_energy_in')
    for(const x of [8,16,24]){
-    b.drum([x,10],[19.5,28],2.2,'cell_top',{n:8,tint:CERAMIC,top:1,...round})
-    b.drum([x,23.5],[25,30],1.5,'cell_top',{n:8,tint:CERAMIC,...round})
-    b.raw([x-.4,9.6,26],[x+.4,23.9,26.8],'metal',{rot:[.21,0,0],tint:COPPER})
+    pipe([x,10],[20.5,28],1.2,M.ceramic)
+    for(const h of [22,24.5])pipe([x,10],[h,h+1],2.3,M.ceramic,{top:1.4})
+    pipe([x,23.5],[25,30],1,M.ceramic)
+    for(const h of [25.5,27.5])pipe([x,23.5],[h,h+1],2,M.ceramic,{top:1.2})
+    b.solid([x-.4,9.6,26],[x+.4,23.9,26.8],M.copper,{rot:[.21,0,0],bevel:0})
    }
-   for(const x of [3,26])b.plate([x,22,1.5],[x+3,25,30],'steel')
-   b.plate([2,21.5,30],[30,25.5,33],'stripes')
+   for(const x of [3,26])b.solid([x,22,1.5],[x+3,25,30],M.iron,{bevel:0})
+   b.solid([2,21.5,30],[30,25.5,33],M.warn)
   }],
   // 储能站 2×1×1：一只电池柜，顶上两个铜接线柱。
   battery:['2,1,1',b=>{
-   b.plate([0,2,0],[32,14,13],{side:'cell_side',t:'cell_top',b:'steel_bottom'})
-   for(const x of [8,24])b.drum([x,8],[13,15.5],1.6,'metal',{n:8,tint:COPPER,...round})
+   // 材质版。柜身前后各四扇蓝色的电池仓门，顶上两个瓷座铜接线柱，一根铜排相连。
+   b.solid([0,2,0],[32,14,2],M.cast,{bevel:0})
+   b.solid([0,2,2],[32,14,13],M.grey)
+   for(const x of [1.5,9.1,16.7,24.3])for(const y of [1.5,14])b.solid([x,y,3],[x+6.2,y+.5,11],M.blue,{bevel:0})
+   for(const x of [8,24]){b.drum([x,8],[13,14],2.4,M.ceramic,{n:8});b.drum([x,8],[14,15.5],1.4,M.copper,{n:8})}
+   b.solid([8,7.4,14.4],[24,8.6,15],M.copper,{bevel:0})
+   b.solid([15,14,11.2],[17,14.5,12.4],M.lampOk,{bevel:0})
   }],
   // 压板机 2×2×2：四柱液压机，台面上压着板坯，西、东两头是进出料箱，东南角是操作屏，蓄能罐立在出料箱上。
   press:['2,2,2',b=>{
-   b.plate([0,2,0],[32,30,4],{side:'steel',t:'steel_top',b:'steel_bottom'})
-   // 俯视时顶面占了大半画面：横梁只做窄窄一条，台面和板坯从梁的前后露出来。
-   b.plate([7,4,4],[25,28,8],'bars')
-   b.box([10,6,8],[22,26,8.8],'metal',{tint:COPPER})
-   for(const x of [2,25])b.plate([x,10,4],[x+5,22,26],'steel')
-   b.plate([0,8,26],[32,24,31],{side:'stripes',t:'steel_top',b:'steel_bottom'})
-   b.drum([16,16],[31,34],4.5,{side:'pipe_side',t:'rotor'},{n:10,tint:LIGHT,...round})
-   b.drum([16,16],[14,26],3.5,'pipe_side',{n:10,tint:LIGHT,fit:true})
-   for(const x of [10,22])b.drum([x,16],[14,26],.8,'pipe_side',{n:6,tint:DARK,fit:true})
-   b.box([9,11,12],[23,21,14],'metal',{tint:STEEL})
-   b.plate([0,1,4],[7,15,15],'bars')
-   b.plate([25,1,4],[32,15,15],'bars')
-   b.plate([1,25,4],[15,32,15],'bars')
-   b.box([24,24,4],[30,30,11],{side:'steel',s:'screen',t:'control'},{fit:'st'})
-   b.drum([28,6],[15,23],2.4,{side:'cell_side',t:'cell_top'},{n:8,wrap:2,...round})
+   // 材质版。四根亮钢立柱托着横梁，横梁腰上一道警示色；台面上压着铜板坯。
+   const pipe=(at,span,r,m,o)=>b.drum(at,span,r,m,{n:12,...o})
+   b.solid([0,2,0],[32,30,4],M.cast)
+   b.solid([7,6,4],[25,26,8],M.iron)
+   b.solid([10,8,8],[22,24,8.8],M.copper,{bevel:0})
+   for(const x of [4.5,27.5])for(const y of [11,21])pipe([x,y],[4,26],1.8,M.bright)
+   b.solid([1,8,26],[31,24,31],M.grey)
+   b.solid([.7,7.7,27.6],[31.3,24.3,29],M.warn,{bevel:0})
+   pipe([16,16],[31,34.5],4.5,M.iron)
+   pipe([16,16],[34.5,35.3],2,M.steel,{n:8})
+   pipe([16,16],[14,26],3.2,M.bright)
+   b.solid([9,10,12],[23,22,14],M.iron,{bevel:.5})
+   // 西、东、南三面的进出料箱，东南角的操作台，出料箱上的蓄能罐。
+   b.solid([0,1,4],[7,15,15],M.grey)
+   b.solid([25,1,4],[32,15,15],M.grey)
+   b.solid([1,25,4],[15,32,15],M.grey)
+   b.solid([24,24,4],[30,30,11],M.grey)
+   b.solid([25,30,6.5],[29,30.3,9.5],M.pit,{bevel:0})
+   b.solid([25,25.5,11],[26.5,27,11.8],M.lampOk,{bevel:0})
+   b.solid([27.5,25.5,11],[29,27,11.8],M.lampBusy,{bevel:0})
+   pipe([28,6],[15,23],2.4,M.blue)
+   pipe([28,6],[18.5,19.5],2.8,M.iron)
+   pipe([28,6],[23,24],1.6,M.iron,{n:8})
   }],
   // 制砖机 3×3×2：钢底台上一座瓶形砖窑，圆窑身收成窑颈，正面是烧火的窑门；西北角是压坯机，尾砂从北墙进，压成的坯码进窑里；
   // 东北角是出砖台，台上码着烧好的砖。
@@ -921,7 +1000,7 @@ vPhase=0.;
  }
  // 物品栏里舱室的图标：一个机壳方块，顶面和正面贴着接口图。
  const hatch=id=>model('hatch|'+id,b=>{
-  b.box([1.5,1.5,1.5],[14.5,14.5,14.5],{side:'hull',t:'steel_top',b:'steel_bottom'})
+  b.solid([1.5,1.5,1.5],[14.5,14.5,14.5],M.grey,{bevel:0})
   b.box([1.5,1.5,14.5],[14.5,14.5,14.56],look(id),{fit:'t',only:'t'})
   b.box([1.5,14.5,1.5],[14.5,14.56,14.5],look(id),{fit:'s',only:'s'})
  })
@@ -943,9 +1022,9 @@ vPhase=0.;
     }
    }else machines[item.type](b,item)
    // 阶位色：以后用来区分机器阶位，目前默认包不设。
-   if(item.tint!=null)b.box([.5,.5,0],[15.5,15.5,1],'metal',{tint:item.tint})
+   if(item.tint!=null)b.solid([.5,.5,0],[15.5,15.5,1],mt(2,item.tint),{bevel:0})
    // 没有舱位的机器：已接通的面露出接口法兰（只画锚点格）。掩码是世界方向，不跟机身转。
-   if(!sockets)sockets_(fixed,mask,port)
+   if(!sockets)sockets_(fixed,mask)
   },rot,size)
  }
  // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。
