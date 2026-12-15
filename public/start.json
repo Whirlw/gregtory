@@ -5,11 +5,7 @@
     64,
     3
   ],
-  "stock": {
-    "base:plate": 120,
-    "base:brick": 40,
-    "base:wrench": 1
-  },
+  "stock": {},
   "fixtures": [],
   "spots": [
     [
@@ -79,6 +75,18 @@
     [
       2278,
       "base:copper"
+    ],
+    [
+      2337,
+      "base:tin"
+    ],
+    [
+      2403,
+      "base:tin"
+    ],
+    [
+      2464,
+      "base:tin"
     ]
   ],
   "nodes": [],

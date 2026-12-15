@@ -23,6 +23,7 @@
 | [0006](0006-multi-cell-footprint.md) | 多格机器的占地、朝向和舱位 | 已生效 |
 | [0007](0007-procedural-materials.md) | 机器和管道用程序化材质，不用方块贴图 | 已生效 |
 | [0008](0008-economy-slice-first.md) | 先做原始期开场和有成本的青铜期，再做回水车间 | 已生效 |
+| [0009](0009-unlock-by-materials.md) | 拿到材料才显示配方，进程靠任务树引导 | 已生效 |
 
 ## 相关文档
 

@@ -241,3 +241,24 @@ fn flows_report_per_window() {
     let list: Vec<u64> = serde_json::from_value(f.flows().unwrap()).unwrap();
     assert!(list.chunks(2).all(|e| e[0] != 6177));
 }
+
+#[test]
+fn well_pipe_and_boiler_make_steam_and_the_furnace_takes_either_ore() {
+    let world: Scenario = serde_json::from_value(json!({
+        "size":[8,8,1],"fixtures":[[1,"base:fluid_pipe",E | W]],"links":[],"cases":[],
+        "nodes":[
+            {"key":"w","machine":"base:well","cell":0,"initial":{}},
+            {"key":"b","machine":"base:boiler","cell":2,"initial":{"base:log":4}},
+            {"key":"f","machine":"base:furnace","cell":16,"initial":{"base:tin_ore":2,"base:log":2}}
+        ]
+    }))
+    .unwrap();
+    let mut f = Live::new(reg(), world, None).unwrap();
+    run(&mut f, 400);
+    let boiler = f.status(Some(2));
+    assert!(boiler["slots"]["base:steam"]["produced"].as_u64().unwrap() > 0);
+    // The furnace has no copper ore, so it smelts tin.
+    let furnace = f.status(Some(16));
+    assert_eq!(furnace["job"]["recipe"], "base:smelt_tin");
+    assert_eq!(furnace["slots"]["base:tin_ingot"]["stock"], 2);
+}

@@ -212,6 +212,22 @@ function ledger(next,worn){
  if(hand&&!stock[hand])pick('modify',0)
  else strap()
 }
+// 见过的物品：有库存时，机器、舱室和配方要等它的材料里有一样进过库存才出现，数据包写的门槛（unlock）要全都进过。
+// 沙盒里 seen 一直是 null，什么都不藏。
+let seen=null,learned
+const known=(materials,gates=[])=>!seen||gates.every(id=>seen.has(id))&&(!materials.length||materials.some(id=>seen.has(id)))
+const craftable=c=>known([...Object.keys(c.inputs),...c.tools??[]],c.unlock)
+function learn(list){
+ if(!list||list.length===seen?.size)return
+ seen=new Set(list)
+ bar.reveal(known)
+ // 新出现的东西报一声；开局和读档时不报。
+ const names=[...registry.filter(m=>m&&known(Object.keys(m.cost??{}),m.unlock)).map(m=>m.name),...crafts.filter(craftable).map(title)]
+ const fresh=learned&&names.filter(n=>!learned.has(n))
+ learned=new Set(names)
+ if(fresh?.length)notify('新的设备和配方：'+fresh.join('、'))
+ listed='';recipes()
+}
 // 手工合成：配方列表在合成面板里，点一下排一件进队列，材料当场扣掉，一件一件按时间做出来；点队列里的格子取消，没做的退料。
 const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等'}
 const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(c.outputs[first(c)]>1?' ×'+c.outputs[first(c)]:'')
@@ -227,10 +243,10 @@ function blocked(c,n=1){
 let queue=[],lined,listed
 function recipes(){
  if(!stock||!crafts.length)return
- const state=crafts.map(c=>!blocked(c))
+ const shown=crafts.filter(craftable),state=shown.map(c=>c.id+!blocked(c))
  if(String(state)===listed)return
  listed=String(state);$('make').hidden=false
- $('craftList').replaceChildren(...crafts.map((c,k)=>{
+ $('craftList').replaceChildren(...shown.map((c,k)=>{
   const row=document.createElement('div'),b=document.createElement('button'),more=document.createElement('button'),text=document.createElement('span'),name=document.createElement('b'),note=document.createElement('small')
   const needs=Object.entries(c.inputs).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
   name.textContent=title(c)
@@ -290,7 +306,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={spot:'资源点上不能建造',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={locked:'还没解锁',spot:'资源点上不能建造',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const post=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -314,6 +330,8 @@ const post=lab?()=>false:connect(data=>{
  ledger(data.stock,data.tools)
  if(data.base===null){
   plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
+  // 开局或读档：重新认一遍见过的物品，这次不报新解锁。
+  if(data.seen){seen=null;learned=null;learn(data.seen)}
  }
  const count=chunks.patch({...data,spots:data.spots?.map(([i,id])=>[i,reg.spots[id]])})
  view.calm(data.edits.map(e=>e[0]))
@@ -327,7 +345,7 @@ const post=lab?()=>false:connect(data=>{
  listed='';recipes()
 },err=>notify(errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
- ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest)
+ ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen)
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){

@@ -11,8 +11,9 @@ export function hotbar(registry,reg,art,models,pick,economy){
  const amounts=a=>Object.entries(a).map(([id,n])=>amount(id,n)).join('、')
  function detail(item){
   if(item.pipe)return (item.pipe.carries==='fluid'?'运流体 · '+item.pipe.rate/1000+' L':'运物品 · '+item.pipe.rate+' 件')+'/秒 · 拖拽铺设，不自动相连'
-  const r=Object.values(reg.recipes).find(r=>r.machine===item.id)
-  if(r)return (amounts(r.inputs)||'采集')+' → '+amounts(r.outputs)+' · '+r.duration_ticks/20+' 秒'
+  // 有几个配方的机器（如石炉）按装进去的料自动挑一个，说明里都列出来。
+  const rs=Object.values(reg.recipes).filter(r=>r.machine===item.id)
+  if(rs.length)return rs.map(r=>(amounts(r.inputs)||'采集')+' → '+amounts(r.outputs)+' · '+r.duration_ticks/20+' 秒').join('；')
   if(Object.values(reg.crafts??{}).some(c=>c.station===item.id))return '手工合成的工位 · 摆在地图上，要它的配方才能做'
   const slots=Object.keys(item.slots??{})
   return slots.length?'储存 '+slots.map(id=>reg.resources[id].name).join('、'):'展示设施 · 未接入电网'
@@ -29,27 +30,34 @@ export function hotbar(registry,reg,art,models,pick,economy){
   }
   target.onpointerleave=target.onblur=()=>$('tip').hidden=true
  }
- function slot(id,name,text,item,model,cost){
+ function slot(id,name,text,item,model,cost,unlock){
   const button=document.createElement('button'),canvas=document.createElement('canvas')
   button.className='slot';button.value=id
   button.setAttribute('aria-label',name);button.setAttribute('aria-pressed','false')
   thumbs.draw(item,canvas,model)
   button.append(canvas,document.createElement('kbd'),document.createElement('i'))
   button.onclick=()=>pick(id)
-  button.cost=Object.entries(cost??{})
+  button.cost=Object.entries(cost??{});button.unlock=unlock??[]
   tip(button,name,text+price(cost))
   slots.push(button)
  }
- registry.forEach((item,id)=>{if(id)slot(id,item.name,detail(item),item,null,item.cost)})
+ registry.forEach((item,id)=>{if(id)slot(id,item.name,detail(item),item,null,item.cost,item.unlock)})
  slots.sort((a,b)=>rank(registry[a.value])-rank(registry[b.value]))
  for(const [id,h] of Object.entries(reg.hatches??{})){
   const fluid=h.carries==='fluid'
-  slot(id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,models.hatch(id),h.cost)
+  slot(id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,models.hatch(id),h.cost,h.unlock)
  }
  thumbs.dispose()
  $('slots').append(...slots)
- slots.forEach((b,n)=>b.querySelector('kbd').textContent=n<9?n+1:n===9?0:'')
+ // 数字键按看得见的格子编号。
+ const number=()=>slots.filter(b=>!b.hidden).forEach((b,n)=>b.querySelector('kbd').textContent=n<9?n+1:n===9?0:'')
+ number()
  return {
+  // 有库存时还没见过材料的东西不出现：known(材料, 门槛) 由 main.js 按见过的物品判断。
+  reveal(known){
+   for(const b of slots)b.hidden=!known(b.cost.map(([id])=>id),b.unlock)
+   number()
+  },
   select(tool){for(const b of slots)b.setAttribute('aria-pressed',b.value===String(tool))},
   // 库存变了：重算每格够造几个。没有造价的东西不标数。
   stock(held){
@@ -60,6 +68,6 @@ export function hotbar(registry,reg,art,models,pick,economy){
    }
   },
   // 数字键选第 n 格。
-  key(n){slots[n]?.click()},
+  key(n){slots.filter(b=>!b.hidden)[n]?.click()},
  }
 }

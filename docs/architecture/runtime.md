@@ -55,6 +55,7 @@
 - 有库存时 `undo` 返回 `history`。
 - `{"op":"craft","craft":"base:craft_axe","count":5}` 把手工合成排进队列，不写 `count` 是 1；`{"op":"cancel","at":0}` 取消队列里的第几个订单。两者都返回 `{"crafting":true,"stock":{…},"tools":{…},"queue":[…],"wait":null}`，不推进版本。状态响应也带 `queue` 和 `wait`：`queue` 的每项是 `{"craft":"…","count":3,"left":40}`，`left` 是当前这件还剩几个 tick。
 - `{"op":"gather","index":1860,"tool":"base:axe"}` 开始采一个资源点，空手时不写 `tool`。返回 `{"gathering":{"cell":1860,"tool":"base:axe","time":20,"left":20}}`，不推进版本。状态响应也带 `gathering`，没在采时为 null。采完的那次 `step` 响应多一项 `harvest`：`{"spot":"base:tree","cell":1860}`，用坏了工具时加 `broke`，这一份作废时加 `error`（`full` 或 `tool`）。
+- 状态响应和 `snapshot` 多一项 `seen`：进过工厂库存的物品 ID 列表，客户端据此决定物品栏和合成面板显示什么。
 - `snapshot`（含 `init` 的结果）多一项 `spots`：每个资源点的 `[格, 资源点 ID]`。资源点不会变，局部更新里没有这一项。
 - `{"op":"take","index":21,"resource":"base:plate","amount":5}` 把机器里的物品取到工厂库存，`put` 反过来。`index` 可以是任意占地格。不写 `amount` 表示能搬多少搬多少。返回 `{"moved":5,"anchor":0,"stock":{…}}`，`moved` 可以是 0。不推进版本，不进撤销历史。
 
@@ -114,6 +115,7 @@
 | `bounds` / `occupied` | 占地越界或与现有格、批内其他编辑重叠 |
 | `spot` | 占地碰到资源点；采集的格上没有资源点；场景的资源点不合法 |
 | `gather` | 沙盒里采集 |
+| `locked` | 要造、装或排的东西还没解锁：材料一样都没进过库存，或者门槛物品没有全进过 |
 | `save` | 存档的占地、朝向、舱室、端口或内容指纹不合法，或者存档和场景一个有库存一个没有 |
 | `cost` | 工厂库存不够付这次建造或装舱室 |
 | `full` | 退回的材料在工厂库存里放不下，这次拆除或拆舱室不执行 |

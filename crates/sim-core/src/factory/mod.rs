@@ -42,6 +42,10 @@ pub struct Hatch {
     /// Items taken from the factory stock to install one, returned when it is removed.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     cost: Amounts,
+    /// Items that must all have reached the factory stock before this shows up, on top
+    /// of having had any one of its materials.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlock: Vec<String>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -181,6 +185,10 @@ pub struct Machine {
     /// absent. Hatches are always "machine".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     class: Option<String>,
+    /// Items that must all have reached the factory stock before this shows up, on top
+    /// of having had any one of its materials.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlock: Vec<String>,
 }
 impl Machine {
     fn class(&self) -> &str {
@@ -245,6 +253,10 @@ pub struct Craft {
     /// Tools that have to be in the stock; each loses one use per item made.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tools: Vec<String>,
+    /// Items that must all have reached the factory stock before this shows up, on top
+    /// of having had any one of its materials.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlock: Vec<String>,
 }
 /// Something on the map the player takes from by clicking: a tree, a rock, an open ore.
 /// It never runs out and nothing can be built on its cell.
@@ -397,8 +409,16 @@ impl Registry {
                     n > 0 && allowed(id) && reg.resources.get(id).is_some_and(|r| r.unit == "item")
                 })
             };
+            let gates = |ids: &Vec<String>, reg: &Self| {
+                ids.iter().all(|id| {
+                    allowed(id) && reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                })
+            };
             for h in p.hatches {
                 check(&h.id)?;
+                if !gates(&h.unlock, &reg) {
+                    return Err(format!("{} unlock", h.id));
+                }
                 if !priced(&h.cost, &reg) {
                     return Err(format!("{} cost", h.id));
                 }
@@ -418,6 +438,9 @@ impl Registry {
                 }
                 if !priced(&m.cost, &reg) {
                     return Err(format!("{} cost", m.id));
+                }
+                if !gates(&m.unlock, &reg) {
+                    return Err(format!("{} unlock", m.id));
                 }
                 if m.class.as_ref().is_some_and(|c| !token(c)) {
                     return Err(format!("{} class", m.id));
@@ -541,6 +564,9 @@ impl Registry {
             }
             for c in p.crafts {
                 check(&c.id)?;
+                if !gates(&c.unlock, &reg) {
+                    return Err(format!("{} unlock", c.id));
+                }
                 let tool = |id: &String| {
                     allowed(id)
                         && reg.resources.get(id).is_some_and(|r| r.tool.is_some())

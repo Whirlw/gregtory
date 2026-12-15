@@ -135,6 +135,9 @@
           "resource": "demo:steam",
           "rate": 2000
         }
+      ],
+      "unlock": [
+        "base:circuit"
       ]
     }
   ],

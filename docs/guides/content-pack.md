@@ -14,7 +14,7 @@
 1. 复制 `public/mods/demo.json`，换成自己的包名。文件名与 `id` 一致，`api` 为 1，`requires` 按包名声明直接依赖与精确版本。把包名加入 `public/pack.json`。默认包 `base` 也经此入口注册。
 2. `resources` 注册资源，`unit` 选 `item` 或 `ml`。可选 `icon` 指定物品图标（`raw_ore`、`crushed`、`purified`、`plate`、`ingot`、`dust`、`gear`、`brick`、`pump`、`motor`、`arm`、`cell`），`tint` 是图标的材料色；不写时固体用粉末、流体用储罐的灰色图标。
 3. `machines` 声明外观和 `slots`，每个资源独占一个容量。外观见[添加单格模型](machine-model.md)，端口见下文。
-4. `recipes` 指定 `machine`、`duration_ticks`、`energy_per_tick`、`inputs` 和 `outputs`。数量是正整数。空输入可表示采集；空输出、同一资源同时作输入和输出暂不支持。
+4. `recipes` 指定 `machine`、`duration_ticks`、`energy_per_tick`、`inputs` 和 `outputs`。数量是正整数。空输入可表示采集；空输出、同一资源同时作输入和输出暂不支持。一台机器可以有几个配方，它会按装进去的原料自己挑（见[模拟核心](../architecture/sim-core.md#多配方的机器)），所以这些配方的槽位都要写进机器的 `slots`。
 5. 在 `public/workshop.json` 的 `nodes` 增加实例，指定唯一 `key`、`cell`、`machine`、`initial` 和可选 `recipe`。M0 用 `links` 连线（`from`、`to`、`resource`、`rate`，可加 `control` 供 `cases` 的 `rates` 覆盖）；M1 用 `fixtures` 摆管道。新机器会自动加入物品栏。
 6. 开发服务刷新页面即读取新 JSON。已构建的版本读 `dist/` 里的副本，更新 `public/` 后重新 `npm run build`，不用重编 Rust。
 
@@ -54,6 +54,8 @@
 
 `time` 是做一件要几个 tick（20 个是 1 秒）。`inputs` 和 `outputs` 只能是以件计的资源，同一种资源不能两边都有。`station` 可不写，写了就要求地图上有这种机器；`tools` 可不写，写了就要求库存里有这些工具，每做一件各掉一次耐久。工位就是普通的机器，不用另外声明。
 
+带库存的世界里，机器、舱室和手工配方要等它的材料里有一样进过库存才出现。机器、舱室和手工配方都可以写 `"unlock":["base:circuit"]`，列出几样必须都进过库存的物品，用来做时期之间的门槛；只能写以件计的资源。默认包的电气设备和舱室都挂在 `base:circuit` 上。规则见 [ADR-0009](../decisions/0009-unlock-by-materials.md)。
+
 数据包顶层的 `spots` 是地图上能点击采集的资源点：
 
 ```json
@@ -65,7 +67,7 @@
 
 网址加 `?world=start` 读 `public/start.json`，不加时读 `workshop.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 
-默认包现在的造价只用铜板和建材，是让库存能跑起来的暂定数值，青铜期的内容做出来之后会整体换掉。
+默认包的原始期内容（原木、石料、铜矿、锡矿，石炉、水井、工作台、青铜锅炉，青铜锭和青铜板的手工配方）和所有造价都是暂定数值，试玩后再调。
 
 ## 固定舱位
 

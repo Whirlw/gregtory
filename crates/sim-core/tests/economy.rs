@@ -631,3 +631,109 @@ fn gathering_from_spots() {
     p["resources"][4]["tool"]["speed"] = json!(0);
     assert!(reg(p).err().unwrap().ends_with("tool"));
 }
+
+#[test]
+fn things_show_up_once_any_material_was_held() {
+    let mut p = pack();
+    p["machines"][2]["unlock"] = json!(["t:b"]);
+    let world = |stock: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"fixtures":[],"links":[],"cases":[],
+            "nodes":[{"key":"m","machine":"t:big","cell":0,"initial":{"t:a":5,"t:b":1}}]
+        }))
+        .unwrap()
+    };
+    let mut f = Live::new(reg(p.clone()).unwrap(), world(json!({"t:k":1})), None).unwrap();
+    assert_eq!(f.status(None)["seen"], json!(["t:k"]));
+    // Nothing made of A has been held yet.
+    assert_eq!(edit(&mut f, 0, json!([[16, 2, 0]])).unwrap_err(), "locked");
+    assert_eq!(f.order("t:split", 1).unwrap_err(), "locked");
+    f.carry(0, "t:a", 2, true).unwrap();
+    assert_eq!(f.status(None)["seen"], json!(["t:a", "t:k"]));
+    // One material is enough: the big machine also wants B, which only its cost lacks.
+    edit(&mut f, 0, json!([[16, 2, 0]])).unwrap();
+    assert_eq!(edit(&mut f, 1, json!([[18, 1, 0]])).unwrap_err(), "cost");
+    // A gate has to be held itself.
+    assert_eq!(edit(&mut f, 1, json!([[17, 3, 0]])).unwrap_err(), "locked");
+    f.order("t:split", 1).unwrap();
+    // What was held once stays known with none left.
+    assert_eq!(stock(&f), json!({}));
+    assert_eq!(edit(&mut f, 1, json!([[17, 2, 0]])).unwrap_err(), "cost");
+    // Holding B opens the gate; only the cost is missing now.
+    f.carry(0, "t:b", 1, true).unwrap();
+    assert_eq!(edit(&mut f, 1, json!([[17, 3, 0]])).unwrap_err(), "cost");
+    let save = f.save();
+    assert_eq!(save["seen"], json!(["t:a", "t:b", "t:k"]));
+    let g = Live::new(
+        reg(p.clone()).unwrap(),
+        world(json!({})),
+        Some(save.clone()),
+    )
+    .unwrap();
+    assert_eq!(g.status(None)["seen"], save["seen"]);
+    let mut bad = save;
+    bad["seen"] = json!(["t:w"]);
+    assert_eq!(
+        Live::new(reg(p.clone()).unwrap(), world(json!({})), Some(bad))
+            .err()
+            .unwrap(),
+        "save"
+    );
+    // The sandbox hides nothing.
+    let mut free: Live = Live::new(
+        reg(p.clone()).unwrap(),
+        serde_json::from_value(
+            json!({"size":[8,8,2],"fixtures":[],"nodes":[],"links":[],"cases":[]}),
+        )
+        .unwrap(),
+        None,
+    )
+    .unwrap();
+    free.edit(place(0, json!([[17, 3, 0]]))).unwrap();
+    assert!(free.status(None).get("seen").is_none());
+    let mut q = pack();
+    q["crafts"][0]["unlock"] = json!(["t:w"]);
+    assert!(reg(q).err().unwrap().ends_with("unlock"));
+}
+
+#[test]
+fn machines_with_several_recipes_pick_by_what_is_loaded() {
+    let mut p = pack();
+    p["resources"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"t:c","name":"C","unit":"item"}));
+    p["machines"].as_array_mut().unwrap().push(json!(
+        {"id":"t:zoven","type":"kiln","name":"炉","slots":{"t:a":10,"t:b":10,"t:c":10}}
+    ));
+    for (id, from) in [("t:bake_a", "t:a"), ("t:bake_b", "t:b")] {
+        p["recipes"].as_array_mut().unwrap().push(json!(
+            {"id":id,"machine":"t:zoven","duration_ticks":2,"energy_per_tick":0,
+             "inputs":{from:1},"outputs":{"t:c":1}}
+        ));
+    }
+    let mut f = Live::new(
+        reg(p).unwrap(),
+        serde_json::from_value(json!({
+            "size":[8,8,2],"fixtures":[],"links":[],"cases":[],
+            "nodes":[{"key":"o","machine":"t:zoven","cell":0,"initial":{"t:b":2}}]
+        }))
+        .unwrap(),
+        None,
+    )
+    .unwrap();
+    // The first recipe has nothing to work with, so the oven bakes B.
+    for _ in 0..2 {
+        f.step()
+    }
+    let s = f.status(Some(0));
+    assert_eq!(s["job"]["recipe"], "t:bake_b");
+    assert_eq!(s["slots"]["t:c"]["stock"], 1);
+    for _ in 0..2 {
+        f.step()
+    }
+    assert_eq!(f.status(Some(0))["slots"]["t:c"]["stock"], 2);
+    // With B gone it stays on its last recipe until something else is loaded.
+    f.step();
+    assert_eq!(f.status(Some(0))["job"]["recipe"], "t:bake_b");
+}

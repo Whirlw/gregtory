@@ -129,6 +129,12 @@ pub struct Live {
     // the runtime reports it.
     picking: Option<Picking>,
     harvest: Option<Value>,
+    // Every item that has ever been in the factory stock. A machine, hatch or hand
+    // recipe shows up once any one of its materials has, and all its gates have.
+    seen: Set<String>,
+    // Recipes of machines that have more than one, by machine id. Such a machine picks
+    // whichever its loaded materials allow whenever it is between batches.
+    choices: Map<String, Vec<String>>,
 }
 #[derive(Serialize)]
 struct Picking {
@@ -143,6 +149,13 @@ struct Order {
     count: u32,
     // Ticks left on the item being made.
     left: u32,
+}
+// Whether a job could start its next batch: room for every output, every input there.
+fn startable(j: &Job, slots: &[Slot]) -> bool {
+    j.outputs
+        .iter()
+        .all(|&(i, n)| slots[i].cap - slots[i].stock - slots[i].reserved >= n)
+        && j.inputs.iter().all(|&(i, n)| slots[i].stock >= n)
 }
 fn neighbor([w, h, n]: [u32; 3], i: usize, d: usize) -> Option<usize> {
     let (w, h, n) = (w as usize, h as usize, n as usize);
@@ -172,11 +185,17 @@ impl Live {
         let resources = reg.resources.keys().cloned().collect();
         let fluid = reg.resources.values().map(|r| r.unit == "ml").collect();
         let mut recipes = Map::new();
+        let mut choices: Map<String, Vec<String>> = Map::new();
         for r in reg.recipes.values() {
             recipes
                 .entry(r.machine.clone())
                 .or_insert_with(|| r.id.clone());
+            choices
+                .entry(r.machine.clone())
+                .or_default()
+                .push(r.id.clone());
         }
+        choices.retain(|_, list| list.len() > 1);
         for n in &scenario.nodes {
             if let Some(r) = &n.recipe {
                 if !reg
@@ -301,6 +320,11 @@ impl Live {
             seed,
             picking: None,
             harvest: None,
+            seen: backup
+                .as_ref()
+                .map(|save| save.seen.clone())
+                .unwrap_or_default(),
+            choices,
             tools: backup
                 .as_ref()
                 .map(|save| save.tools.clone())
@@ -308,6 +332,10 @@ impl Live {
         };
         // A save lists its tools exactly; a new world starts with unworn ones.
         if backup.is_some() && !sim.sound() {
+            return Err("save".into());
+        }
+        let items = |id: &String| sim.reg.resources.get(id).is_some_and(|r| r.unit == "item");
+        if !sim.seen.iter().all(items) || sim.stock.is_none() && !sim.seen.is_empty() {
             return Err("save".into());
         }
         sim.fit();
@@ -419,20 +447,8 @@ impl Live {
             })
             .collect();
         let slot = |r: &str| slots.iter().position(|s| s.resource == r).unwrap();
-        let bind = |a: &Amounts| a.iter().map(|(k, &v)| (slot(k), v)).collect();
         let recipe = recipe.or_else(|| self.recipes.get(key).map(String::as_str));
-        let job = recipe.map(|id| {
-            let r = &self.reg.recipes[id];
-            Job {
-                inputs: bind(&r.inputs),
-                outputs: bind(&r.outputs),
-                duration: r.duration_ticks,
-                power: r.energy_per_tick,
-                remaining: 0,
-                batches: 0,
-                energy: 0,
-            }
-        });
+        let job = recipe.map(|id| self.job(m, id));
         let r = self.world.rotations[i] as i64;
         let mut faces = Map::new();
         let mut mounts = Map::new();
@@ -490,6 +506,51 @@ impl Live {
         }));
         for (j, d, pos, id) in builtins {
             self.set_face(j, d, self.default_end(i, pos, &id));
+        }
+    }
+    // A fresh job for one of the machine's recipes. Slots follow the machine's slot
+    // order, as `install` lays them out.
+    fn job(&self, m: &Machine, recipe: &str) -> Job {
+        let slot = |r: &str| m.slots.keys().position(|s| s == r).unwrap();
+        let bind = |a: &Amounts| a.iter().map(|(k, &v)| (slot(k), v)).collect();
+        let r = &self.reg.recipes[recipe];
+        Job {
+            inputs: bind(&r.inputs),
+            outputs: bind(&r.outputs),
+            duration: r.duration_ticks,
+            power: r.energy_per_tick,
+            remaining: 0,
+            batches: 0,
+            energy: 0,
+        }
+    }
+    // Machines with several recipes switch, between batches, to the first one their
+    // slots can start when the current one cannot.
+    fn choose(&mut self) {
+        let mut swaps = vec![];
+        for &i in &self.active {
+            let key = &self.keys[self.world.cells[i] as usize];
+            let Some(list) = self.choices.get(key) else {
+                continue;
+            };
+            let u = self.unit(i);
+            let Some(j) = &u.job else { continue };
+            if j.remaining != 0 || u.stopped || startable(j, &u.slots) {
+                continue;
+            }
+            let m = self.machine(i);
+            if let Some(r) = list
+                .iter()
+                .find(|r| u.recipe.as_ref() != Some(*r) && startable(&self.job(m, r), &u.slots))
+            {
+                swaps.push((i, r.clone()))
+            }
+        }
+        for (i, r) in swaps {
+            let job = self.job(self.machine(i), &r);
+            let u = self.cells[i].as_mut().unwrap();
+            u.recipe = Some(r);
+            u.job = Some(job)
         }
     }
     fn default_end(&self, a: usize, pos: usize, id: &str) -> End {
@@ -581,6 +642,9 @@ impl Live {
                     .get(k as usize)
                     .and_then(|key| self.reg.machines.get(key))
                 {
+                    if !self.known(m.cost.keys(), &m.unlock) {
+                        return Err("locked".into());
+                    }
                     tally(&mut bill, &m.cost, 1)
                 }
             }
@@ -632,6 +696,9 @@ impl Live {
         let changed = self.expanded(&u);
         let mut v = self.patch(u, changed);
         v["spots"] = json!(self.spots.iter().collect::<Vec<_>>());
+        if self.stock.is_some() {
+            v["seen"] = json!(self.seen)
+        }
         Ok(v)
     }
     // Start gathering a resource spot. It takes the spot's time divided by the tool's
@@ -783,7 +850,32 @@ impl Live {
             }
             list.resize(n, t.uses);
         }
-        self.tools.retain(|_, list| !list.is_empty())
+        self.tools.retain(|_, list| !list.is_empty());
+        self.note()
+    }
+    // Remember what the stock holds now as seen.
+    fn note(&mut self) {
+        if let Some(stock) = &self.stock {
+            for id in stock.keys() {
+                if !self.seen.contains(id) {
+                    self.seen.insert(id.clone());
+                }
+            }
+        }
+    }
+    // Whether something with these materials and gates shows up yet. Nothing is hidden
+    // in the sandbox, nor anything without materials.
+    fn known<'a>(&self, mut materials: impl Iterator<Item = &'a String>, gates: &[String]) -> bool {
+        let mut any = None;
+        let open = self.stock.is_none()
+            || gates.iter().all(|id| self.seen.contains(id))
+                && materials.all(|id| {
+                    let s = self.seen.contains(id);
+                    any = Some(any.unwrap_or(false) || s);
+                    true
+                })
+                && any.unwrap_or(true);
+        open
     }
     // Taking something apart needs a tool in hand that works on its class. The sandbox
     // needs none.
@@ -891,6 +983,9 @@ impl Live {
             return Err("craft".into());
         }
         let c = self.reg.crafts.get(craft).ok_or("craft")?;
+        if !self.known(c.inputs.keys().chain(&c.tools), &c.unlock) {
+            return Err("locked".into());
+        }
         let joins = self.queue.back().is_some_and(|o| o.craft == craft);
         let total = count as u64
             + if joins {
@@ -1001,7 +1096,9 @@ impl Live {
             *held -= moved as u64
         }
         stock.retain(|_, v| *v != 0);
-        Ok(json!({"moved":moved,"anchor":a,"stock":stock}))
+        let v = json!({"moved":moved,"anchor":a,"stock":stock});
+        self.note();
+        Ok(v)
     }
     // Pipes never connect by adjacency alone. Two pipes join when both carry the same
     // kind and each has its link towards the other; a pipe reaches a machine face when
@@ -1240,6 +1337,9 @@ impl Live {
     }
     pub fn step(&mut self) {
         self.tick += 1;
+        if !self.choices.is_empty() {
+            self.choose()
+        }
         if self.tick % 4 == 0 {
             self.transfer()
         }
@@ -1306,7 +1406,8 @@ impl Live {
             v["tools"] = json!(self.tools);
             v["queue"] = json!(self.queue);
             v["wait"] = json!(self.wait);
-            v["gathering"] = json!(self.picking)
+            v["gathering"] = json!(self.picking);
+            v["seen"] = json!(self.seen)
         }
         if let Some(i) = index.and_then(|i| self.anchor(i)) {
             v["anchor"] = json!(i);
@@ -1482,6 +1583,9 @@ impl Live {
             tally(&mut bill, &self.reg.hatches[old].cost, -1)
         }
         if let Some(h) = id.and_then(|id| self.reg.hatches.get(id)) {
+            if !self.known(h.cost.keys(), &h.unlock) {
+                return Err("locked".into());
+            }
             tally(&mut bill, &h.cost, 1)
         }
         self.afford(&bill)?;
@@ -1567,6 +1671,8 @@ struct Save {
     spots: Vec<(u32, String)>,
     #[serde(default, skip_serializing_if = "unseeded")]
     seed: u64,
+    #[serde(default, skip_serializing_if = "Set::is_empty")]
+    seen: Set<String>,
     entries: Vec<Entry>,
 }
 impl Live {
@@ -1637,6 +1743,7 @@ impl Live {
                 .map(|(&i, id)| (i as u32, id.clone()))
                 .collect(),
             seed: self.seed,
+            seen: self.seen.clone(),
             entries
         })
     }

@@ -80,6 +80,55 @@
       "tint": 9145996
     },
     {
+      "id": "base:tin_ore",
+      "name": "锡矿",
+      "unit": "item",
+      "icon": "raw_ore",
+      "tint": 13225428
+    },
+    {
+      "id": "base:copper_ingot",
+      "name": "铜锭",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 14711356
+    },
+    {
+      "id": "base:tin_ingot",
+      "name": "锡锭",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 13225428
+    },
+    {
+      "id": "base:bronze_ingot",
+      "name": "青铜锭",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 14262363
+    },
+    {
+      "id": "base:bronze_plate",
+      "name": "青铜板",
+      "unit": "item",
+      "icon": "plate",
+      "tint": 14262363
+    },
+    {
+      "id": "base:circuit",
+      "name": "基础电路",
+      "unit": "item",
+      "icon": "gear",
+      "tint": 5216858
+    },
+    {
+      "id": "base:steam",
+      "name": "蒸汽",
+      "unit": "ml",
+      "icon": "cell",
+      "tint": 14672872
+    },
+    {
       "id": "base:wrench",
       "name": "扳手",
       "unit": "item",
@@ -141,7 +190,10 @@
       "rate": 16,
       "cost": {
         "base:plate": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:item_out",
@@ -151,7 +203,10 @@
       "rate": 16,
       "cost": {
         "base:plate": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:fluid_in",
@@ -161,7 +216,10 @@
       "rate": 5000,
       "cost": {
         "base:plate": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:fluid_out",
@@ -171,7 +229,10 @@
       "rate": 5000,
       "cost": {
         "base:plate": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     }
   ],
   "machines": [
@@ -202,7 +263,10 @@
       "cost": {
         "base:plate": 12,
         "base:brick": 4
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:crusher",
@@ -237,7 +301,10 @@
       "cost": {
         "base:plate": 8,
         "base:brick": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:washer",
@@ -295,7 +362,10 @@
       "cost": {
         "base:plate": 10,
         "base:brick": 4
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:press",
@@ -342,7 +412,10 @@
       "cost": {
         "base:plate": 8,
         "base:brick": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:plates",
@@ -367,7 +440,10 @@
       ],
       "cost": {
         "base:plate": 4
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:pump",
@@ -395,7 +471,10 @@
       ],
       "cost": {
         "base:plate": 6
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:tank",
@@ -420,7 +499,10 @@
       ],
       "cost": {
         "base:plate": 4
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:purifier",
@@ -450,7 +532,10 @@
       "cost": {
         "base:plate": 8,
         "base:brick": 2
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:kiln",
@@ -497,7 +582,10 @@
       "cost": {
         "base:plate": 6,
         "base:brick": 8
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:bricks",
@@ -522,7 +610,10 @@
       ],
       "cost": {
         "base:plate": 4
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:generator",
@@ -536,7 +627,10 @@
       ],
       "cost": {
         "base:plate": 10
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:transformer",
@@ -550,7 +644,10 @@
       ],
       "cost": {
         "base:plate": 10
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:station",
@@ -564,7 +661,10 @@
       ],
       "cost": {
         "base:plate": 10
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:battery",
@@ -578,7 +678,10 @@
       ],
       "cost": {
         "base:plate": 10
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:assembler",
@@ -624,7 +727,10 @@
       "cost": {
         "base:plate": 12,
         "base:brick": 6
-      }
+      },
+      "unlock": [
+        "base:circuit"
+      ]
     },
     {
       "id": "base:fluid_pipe",
@@ -636,7 +742,7 @@
         "rate": 4000
       },
       "cost": {
-        "base:plate": 1
+        "base:bronze_plate": 1
       }
     },
     {
@@ -649,7 +755,7 @@
         "rate": 8
       },
       "cost": {
-        "base:plate": 1
+        "base:bronze_plate": 1
       }
     },
     {
@@ -760,6 +866,308 @@
           "material": "steel"
         }
       ]
+    },
+    {
+      "id": "base:furnace",
+      "name": "石炉",
+      "class": "stone",
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "cost": {
+        "base:stone": 8
+      },
+      "slots": {
+        "base:ore": 16,
+        "base:tin_ore": 16,
+        "base:log": 16,
+        "base:copper_ingot": 16,
+        "base:tin_ingot": 16
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.3
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.6
+          ],
+          "material": "concrete"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.66
+          ],
+          "size": [
+            0.66,
+            0.66,
+            0.12
+          ],
+          "material": "concrete",
+          "color": "#6f7370"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0.38,
+            0.2
+          ],
+          "size": [
+            0.3,
+            0.06,
+            0.22
+          ],
+          "material": "pit"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0.36,
+            0.16
+          ],
+          "size": [
+            0.2,
+            0.06,
+            0.1
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.22,
+            -0.22,
+            0.85
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.3
+          ],
+          "material": "brick"
+        }
+      ]
+    },
+    {
+      "id": "base:well",
+      "name": "水井",
+      "class": "stone",
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "cost": {
+        "base:stone": 6,
+        "base:log": 2
+      },
+      "slots": {
+        "base:water": 4000
+      },
+      "ports": [
+        {
+          "face": "east",
+          "resource": "base:water",
+          "mode": "out",
+          "rate": 1000
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.3
+          ],
+          "material": "concrete"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.31
+          ],
+          "size": [
+            0.56,
+            0.56,
+            0.02
+          ],
+          "material": "water"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.32,
+            0,
+            0.6
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.6
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.32,
+            0,
+            0.6
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.6
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.92
+          ],
+          "size": [
+            0.72,
+            0.08,
+            0.08
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.62
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.16
+          ],
+          "material": "wood",
+          "color": "#6b4b2e"
+        }
+      ]
+    },
+    {
+      "id": "base:boiler",
+      "name": "青铜锅炉",
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "cost": {
+        "base:bronze_plate": 8,
+        "base:stone": 4
+      },
+      "slots": {
+        "base:water": 8000,
+        "base:log": 16,
+        "base:steam": 16000
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:water",
+          "mode": "in",
+          "rate": 2000
+        },
+        {
+          "face": "north",
+          "resource": "base:log",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "face": "east",
+          "resource": "base:steam",
+          "mode": "out",
+          "rate": 4000
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.15
+          ],
+          "size": [
+            0.86,
+            0.86,
+            0.3
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.55
+          ],
+          "size": [
+            0.7,
+            0.7,
+            0.5
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.25,
+            -0.25,
+            0.9
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.2
+          ],
+          "material": "steel"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0.43,
+            0.15
+          ],
+          "size": [
+            0.24,
+            0.02,
+            0.12
+          ],
+          "material": "fire"
+        }
+      ]
     }
   ],
   "recipes": [
@@ -858,6 +1266,55 @@
       "outputs": {
         "base:pump_part": 1
       }
+    },
+    {
+      "id": "base:smelt_copper",
+      "machine": "base:furnace",
+      "duration_ticks": 100,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:ore": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:copper_ingot": 1
+      }
+    },
+    {
+      "id": "base:smelt_tin",
+      "machine": "base:furnace",
+      "duration_ticks": 100,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:tin_ore": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:tin_ingot": 1
+      }
+    },
+    {
+      "id": "base:draw_water",
+      "machine": "base:well",
+      "duration_ticks": 20,
+      "energy_per_tick": 0,
+      "inputs": {},
+      "outputs": {
+        "base:water": 1000
+      }
+    },
+    {
+      "id": "base:boil",
+      "machine": "base:boiler",
+      "duration_ticks": 60,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:water": 1000,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steam": 4000
+      }
     }
   ],
   "crafts": [
@@ -899,10 +1356,36 @@
       "id": "base:craft_wrench",
       "time": 100,
       "inputs": {
-        "base:plate": 4
+        "base:bronze_plate": 4
       },
       "outputs": {
         "base:wrench": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ]
+    },
+    {
+      "id": "base:craft_bronze",
+      "time": 80,
+      "inputs": {
+        "base:copper_ingot": 3,
+        "base:tin_ingot": 1
+      },
+      "outputs": {
+        "base:bronze_ingot": 4
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_bronze_plate",
+      "time": 60,
+      "inputs": {
+        "base:bronze_ingot": 2
+      },
+      "outputs": {
+        "base:bronze_plate": 1
       },
       "station": "base:bench",
       "tools": [
@@ -1071,6 +1554,73 @@
             0.12
           ],
           "material": "copper"
+        }
+      ]
+    },
+    {
+      "id": "base:tin",
+      "name": "锡矿露头",
+      "class": "stone",
+      "time": 80,
+      "yields": {
+        "base:tin_ore": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.72,
+            0.62,
+            0.4
+          ],
+          "material": "ore"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.18,
+            -0.12,
+            0.44
+          ],
+          "size": [
+            0.16,
+            0.14,
+            0.08
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.2,
+            0.14,
+            0.43
+          ],
+          "size": [
+            0.14,
+            0.12,
+            0.06
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.36,
+            -0.1,
+            0.22
+          ],
+          "size": [
+            0.06,
+            0.16,
+            0.12
+          ],
+          "material": "bright"
         }
       ]
     }
