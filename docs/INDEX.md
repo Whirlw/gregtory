@@ -57,6 +57,7 @@
 - [ADR-0009：拿到材料才显示配方，进程靠任务树引导](decisions/0009-unlock-by-materials.md)
 - [ADR-0010：任务树写在数据包里，交付任务打开低压电](decisions/0010-quest-tree-and-lv-gate.md)
 - [ADR-0011：端口不写资源时收发任何物品](decisions/0011-any-item-ports.md)
+- [ADR-0012：早期内容的骨架参考 GregTech CEu Modern，数值自己定；命名和 Logo 的界线](decisions/0012-greg-source-naming-and-licenses.md)
 
 ## 游戏设计（design/）
 

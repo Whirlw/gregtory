@@ -29,3 +29,5 @@ npm run dev
 ## 许可与素材
 
 贴图取自 [GregTechRefreshed](https://github.com/ULSTICK/GregTechRefreshed)（MIT），界面字体是[缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)（SIL OFL 1.1）。详情见[美术与界面约定](docs/reference/art-style.md#来源与许可)。
+
+默认整合包早期内容的流程和零件体系参考自 [GregTech CEu Modern](https://github.com/GregTechCEu/GregTech-Modern)，感谢它的开发者和原版 GregTech 的作者 GregoriusT。配方的数值是我们自己设计的，不使用它的代码、文本和贴图。来源、命名和 Logo 的界线见 [ADR-0012](docs/decisions/0012-greg-source-naming-and-licenses.md)。
