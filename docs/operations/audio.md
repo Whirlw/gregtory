@@ -12,7 +12,7 @@
 | 用在哪 | 来源 | 现状 |
 | --- | --- | --- |
 | 界面和操作的提示音 | [uisfx](https://github.com/romainsimon/uisfx) 的 `mechanical` 音色包 | 已接上 |
-| 背景音乐 | Suno 付费会员期内生成并下载 | 播放已做好，还没有曲子 |
+| 背景音乐 | Suno 付费会员期内生成并下载 | 已有「晨雾」，另外五首待做 |
 | 采集、机器运转、环境声 | [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/) | 还没接，等素材 |
 
 ## 文件和登记
@@ -45,24 +45,92 @@ npm run sfx -- studio
 
 要在会员到期前做完两件事：**生成**和**下载**。付费期内生成并下载的曲子，商用权在会员到期后仍然有效；免费档生成的不能用，之后再开会员也不会补授权。下载有月度额度（Pro 每月 20 首，Premier 每月 60 首，不累积），所以先在网页上听，挑中了再下。同一首再下别的格式不另算，mp3 和 WAV 都下：mp3 放进游戏，WAV 自己留底。条款会变，动手前看一眼[官方说明](https://help.suno.com/en/articles/9601665)。
 
-用自定义模式，把下面的风格填进 Style，Exclude（在 Advanced Options 里）统一填：
+用自定义模式，打开 Instrumental，把下面的风格填进 Style。其余设置六首一样，听起来才像同一张专辑：
+
+| 选项 | 值 |
+| --- | --- |
+| Duration | Custom，3:30 左右 |
+| Weirdness | 20% |
+| Style Influence | 80% |
+| Max Mode、Variety、Personalize | Off |
+
+Exclude styles 也都填这一段：
 
 ```text
-vocals, choir, rap, EDM drop, trap hi-hats, epic trailer drums, distorted guitar, chiptune lead
+vocals, choir, rap, EDM drop, trap hi-hats, epic trailer drums, distorted guitar, chiptune lead, tape hiss, vinyl crackle, lo-fi, noise, distortion, heavy reverb, thick synth pads, ambient pads, strings, orchestra, reverb wash, drones, layered textures, bright piano, high register, staccato, virtuosic playing, catchy melody, sudden dynamics, crescendo
 ```
 
-六首够第一版用。共同的要求是稀、慢、不抢戏：一局要玩几小时，旋律越抓耳越容易烦。每首 3 到 4 分钟，结尾自然收掉，不要求无缝循环。
+「晨雾」的写法是试出来的，其余五首照它改，还没试过。改词时守住这几条：
 
-| 曲名 | 文件名 | 画面 | Style |
-| --- | --- | --- | --- |
-| 晨雾 | `first-light` | 空手开局，林子和河边 | `instrumental ambient folk for a calm building game, felt piano, soft nylon guitar, distant woodwind, light tape hiss, 70 bpm, sparse, warm, hopeful, lots of silence between phrases, gentle fade out` |
-| 石与火 | `stone-and-fire` | 工作台、石炉，第一块青铜 | `instrumental organic ambient, kalimba, wooden mallets, hand percussion played on stone and wood, low clarinet, warm upright bass, 78 bpm, patient, earthy, minimal melody, fade out` |
-| 汽笛 | `first-steam` | 锅炉点火，蒸汽管铺开 | `instrumental cozy industrial, soft pump organ, muted brass, brushed drums, rhythmic steam and piston textures used as light percussion, 84 bpm, steady, curious, warm analog, fade out` |
-| 青铜流水线 | `bronze-line` | 研磨、熔炉、合金、锻锤连成线 | `instrumental minimalism, interlocking marimba and vibraphone patterns, plucked double bass, quiet clockwork percussion, 92 bpm, hypnotic, focused, optimistic, slowly evolving, fade out` |
-| 炉火通明 | `blast-furnace` | 焦炉、土高炉，炼钢 | `instrumental slow industrial ambient, deep warm drones, bowed metal, low cello, sparse anvil-like hits far away, 66 bpm, weighty, glowing, night shift mood, not scary, fade out` |
-| 低压 | `low-voltage` | 第一台电机转起来 | `instrumental downtempo electronic, soft analog synth arpeggio, rhodes, round sub bass, subtle electrical hum textures, crisp light drums, 88 bpm, clean, forward-looking, calm focus, fade out` |
+- **只用两件乐器，各占一个音区**，多了就糊。不写 `ambient`，它会带出铺底长音和大混响。
+- **没有主旋律**，只有缓慢的和弦或重复的音型。一局要玩几小时，抓耳的旋律最先惹人烦。
+- **音色偏暗、触键轻**。高音区加贴近的干录音会发尖。
+- 不写蒸汽、电流这类声响，那是机器音效的事。
 
-挑的时候戴耳机听三件事：有没有人声残留，有没有突然变响的段落，开着它干活十分钟烦不烦。
+### 晨雾
+
+空手开局，林子和河边。文件名 `first-light`。
+
+```text
+instrumental minimal background music, soft felt piano playing slow gentle chords in the middle register, occasional low nylon guitar notes, no lead melody, repetitive and unobtrusive, 64 bpm, very soft touch, quiet even dynamics, mellow dark tone, rolled-off highs, small warm room, clean recording, calm, gentle fade out
+```
+
+### 石与火
+
+工作台、石炉，第一块青铜。文件名 `stone-and-fire`。
+
+```text
+instrumental minimal background music, muted kalimba playing slow simple patterns in the middle register, occasional low marimba notes with soft mallets, no lead melody, repetitive and unobtrusive, 68 bpm, very soft touch, quiet even dynamics, mellow woody tone, rolled-off highs, small warm room, clean recording, patient and earthy, gentle fade out
+```
+
+### 汽笛
+
+锅炉点火，蒸汽管铺开。文件名 `first-steam`。
+
+```text
+instrumental minimal background music, soft pump organ playing slow gentle chords in the middle register, quiet brushed snare keeping a steady walking pulse, no lead melody, repetitive and unobtrusive, 76 bpm, very soft touch, quiet even dynamics, mellow dark tone, rolled-off highs, small warm room, clean recording, cozy and curious, gentle fade out
+```
+
+### 青铜流水线
+
+研磨、熔炉、合金、锻锤连成线。文件名 `bronze-line`。
+
+```text
+instrumental minimal background music, soft-mallet marimba playing a slow interlocking pattern in the middle register, occasional low plucked double bass notes, no lead melody, repetitive and unobtrusive, slowly evolving, 82 bpm, very soft touch, quiet even dynamics, mellow woody tone, rolled-off highs, small warm room, clean recording, focused, gentle fade out
+```
+
+### 炉火通明
+
+焦炉、土高炉，炼钢。文件名 `blast-furnace`。
+
+```text
+instrumental minimal background music, soft felt piano playing very slow low chords, occasional long quiet bass clarinet notes, no lead melody, repetitive and unobtrusive, 58 bpm, very soft touch, quiet even dynamics, mellow dark tone, rolled-off highs, small warm room, clean recording, weighty and glowing, late night mood, not scary, gentle fade out
+```
+
+### 低压
+
+第一台电机转起来。文件名 `low-voltage`。
+
+```text
+instrumental minimal background music, soft Rhodes electric piano playing slow gentle chords in the middle register, quiet round analog synth pulse underneath, no lead melody, repetitive and unobtrusive, 78 bpm, very soft touch, quiet even dynamics, mellow smooth tone, rolled-off highs, small warm room, clean recording, calm focus, forward-looking, gentle fade out
+```
+
+### 怎么挑
+
+把音量调到平时的三四成，一边玩一边放十分钟：没怎么注意到它，关掉又觉得空，就是对的。再戴耳机听一遍有没有人声残留和突然变响的段落。
+
+| 听到的 | 怎么改 |
+| --- | --- |
+| 敲击声明显 | 钢琴换成 `soft Rhodes electric piano` |
+| 糊 | 删掉 `small warm room`，再不行只留一件乐器 |
+| 太闷、太无聊 | `no lead melody` 改成 `a few simple melodic phrases` |
+| 高频有金属感 | 是生成的瑕疵，改词用处不大，重新生成 |
+
+### 导出
+
+- 分轨、工程文件和 WAV 放在仓库外面，一首一个文件夹。进仓库的只有成品 mp3：48 kHz 立体声、192 kbps。
+- Suno 的曲子可能左右不平：「晨雾」的吉他起音偏左、余音不偏，结尾右声道还晚约 0.2 毫秒。调平衡旋钮修不好，要把每件乐器的本体放到正中，两边只留和本体无关的空间感。
+- 听一下结尾：声音没收完就断的，补三秒淡出。
 
 ## 从 Sonniss 挑音效
 

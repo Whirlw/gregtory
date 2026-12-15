@@ -28,5 +28,5 @@
   "news":{"file":"ui/notification.mp3","volume":0.6},
   "quest":{"file":"ui/achievement.mp3","volume":0.7}
  },
- "music":[]
+ "music":[{"file":"music/first-light.mp3","name":"晨雾"}]
 }
