@@ -21,7 +21,7 @@ const models=createModels(art,reg.resources,reg.hatches)
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
 const query=new URLSearchParams(location.search),lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
 if(debug){
- debug.style.cssText='position:fixed;left:8px;top:76px;z-index:9;padding:4px;overflow:auto;font:inherit;color:#9fe8ff;background:#0b0e17;border:1px solid #2b3550;cursor:pointer;white-space:pre;text-align:left'
+ debug.style.cssText='position:fixed;left:8px;top:76px;z-index:9;padding:4px;overflow:auto;font:inherit;color:#c5c9d2;background:#1c1f26;border:1px solid #3f4551;cursor:pointer;white-space:pre;text-align:left'
  debug.onclick=()=>navigator.clipboard?.writeText(debug.dataset.pose)
 }
 // 镜头参数下面是各遍的读数（见 view.js 的 createMeter）：每遍一行，列是绘制次数、三角形、最近一次和最近 60 次里最长的毫秒数。
@@ -95,7 +95,7 @@ const hints={hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面
 function sync(){
  // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
  const {layer}=state,level=$('level')
- level.innerHTML=icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#ffc53d':z<layer?'#5568a0':state.above?'#2c3858':'#1a2135'))
+ level.innerHTML=icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#60cdff':z<layer?'#8a909d':state.above?'#555c6b':'#353a45'))
  level.dataset.layer=layer+1;level.setAttribute('aria-label','当前层 L'+(layer+1))
  $('up').disabled=layer>=size[2]-1;$('down').disabled=layer<=0
  $('above').setAttribute('aria-pressed',!!state.above)

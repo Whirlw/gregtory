@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id)
 // 上、下固定在正上和正下，四个水平方向按它们在镜头里的朝向分到四个斜角。
 // 点扇区，或从圆心朝某个方向拖出去再松手，切换那个方向的连接。尺寸以界面像素计。
 const names=['东','南','西','北','上','下'],R=32,HOLE=9
-const paint={rim:[11,14,23],hub:[22,28,44],off:[44,56,88],offAim:[61,77,120],on:[63,210,255],onAim:[168,236,255]}
+const paint={rim:[28,31,38],hub:[40,44,52],off:[53,58,69],offAim:[74,81,96],on:[96,205,255],onAim:[160,226,255]}
 export function wheel(view,registry,toggle){
  const {chunks}=view,el=$('disc'),canvas=el.querySelector('canvas'),ctx=canvas.getContext('2d')
  const labels=names.map(()=>el.appendChild(document.createElement('span')))

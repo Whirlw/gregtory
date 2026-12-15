@@ -189,7 +189,7 @@ try{
  const node=await tile(2,0,3,.5)
  await p.mouse.click(...node)
  await p.locator('#disc').waitFor()
- assert.equal(await p.locator('#faces').textContent(),'已接通　东 +X　西 −X')
+ await p.locator('#faces').filter({hasText:/^已接通　东 \+X　西 −X$/}).waitFor()
  await p.mouse.move(...node)
  await p.mouse.down()
  await drag([node[0]+40,node[1]+23])
