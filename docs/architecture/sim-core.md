@@ -88,9 +88,17 @@
 
 有库存时 `Live` 记下每一样进过工厂库存的物品（`seen`），开局的库存也算，存进存档。规则见 [ADR-0009](../decisions/0009-unlock-by-materials.md)：
 
-- 机器、舱室和手工配方的材料里有一样见过，并且它的 `unlock` 全都见过，才算解锁。材料是机器和舱室的 `cost`，手工配方的 `inputs` 和 `tools`。没有材料的东西只看 `unlock`。
+- 机器、舱室和手工配方的材料里有一样见过，并且它的 `unlock` 全都过了，才算解锁。`unlock` 的一项是物品时要见过，是任务时要完成。材料是机器和舱室的 `cost`，手工配方的 `inputs` 和 `tools`。没有材料的东西只看 `unlock`。
 - 建造、装舱室、排手工合成碰到没解锁的东西返回 `locked`，什么都不变。拆除、改接和读档不看解锁。
 - 见过就一直算，物品用光了也不撤销。沙盒里没有 `seen`，什么都不藏。
+
+### 任务树
+
+有库存时 `Live` 记下完成了的任务（`done`），存进存档，规则见 [ADR-0010](../decisions/0010-quest-tree-and-lv-gate.md)：
+
+- 一个任务的前置（`after`）都完成了才开启。每个 tick 末尾检查开着的任务：库存里此刻有 `have` 列的件数、地图上有 `build` 列的台数，就完成。完成了不撤销。
+- 写了 `deliver` 的任务不自动完成。`deliver(任务)` 在任务开着、库存够时扣掉 `have` 并完成它；任务没开或不能交付返回 `quest`，库存不够返回 `cost`。
+- 沙盒里没有任务。
 
 ### 多配方的机器
 
@@ -141,7 +149,7 @@
 
 ## 测试
 
-`crates/sim-core/tests/` 下的 `live.rs`、`multi_cell.rs`、`production.rs` 是原生测试，断言依赖 `public/` 的默认数值。`economy.rs` 测工厂库存和造价，用自带的小数据包，不依赖默认数值。跑法见[测试](../operations/testing.md)。
+`crates/sim-core/tests/` 下的 `live.rs`、`multi_cell.rs`、`production.rs` 是原生测试，断言依赖 `public/` 的默认数值。`economy.rs` 测工厂库存和造价，用自带的小数据包，不依赖默认数值。`route.rs` 在 `public/start.json` 上用默认包和示例包从空库存一路玩到交付低压电，每次操作、每个 tick 都按数据包的数字记一本账，和核心的库存逐笔核对；默认包的任务、造价、配方或开局地图改了，它要跟着改。跑法见[测试](../operations/testing.md)。
 
 ## 相关文档
 

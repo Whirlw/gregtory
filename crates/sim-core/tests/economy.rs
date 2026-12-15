@@ -737,3 +737,83 @@ fn machines_with_several_recipes_pick_by_what_is_loaded() {
     f.step();
     assert_eq!(f.status(Some(0))["job"]["recipe"], "t:bake_b");
 }
+
+#[test]
+fn quests_open_in_order_and_deliveries_open_gates() {
+    let mut p = pack();
+    p["quests"] = json!([
+        {"id":"t:q1","name":"拿 A","have":{"t:a":2}},
+        {"id":"t:q2","name":"放木箱","after":["t:q1"],"build":{"t:wood":1}},
+        {"id":"t:q3","name":"交 B","after":["t:q2"],"have":{"t:b":2},"deliver":true}
+    ]);
+    p["crafts"][1]["unlock"] = json!(["t:q3"]);
+    let world = |stock: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"fixtures":[],"links":[],"cases":[],
+            "nodes":[{"key":"m","machine":"t:big","cell":0,"initial":{"t:a":5,"t:b":3}}]
+        }))
+        .unwrap()
+    };
+    let mut f = Live::new(reg(p.clone()).unwrap(), world(json!({"t:k":1})), None).unwrap();
+    f.step();
+    assert_eq!(f.status(None)["quests"], json!([]));
+    f.carry(0, "t:a", 2, true).unwrap();
+    // A delivery cannot be made before the quests it follows.
+    assert_eq!(f.deliver("t:q3").unwrap_err(), "quest");
+    f.step();
+    assert_eq!(f.status(None)["quests"], json!(["t:q1"]));
+    // The second quest only opens now; the box takes one A, and the first stays done.
+    f.edit_with(place(0, json!([[17, 3, 0]])), Some("t:k"))
+        .unwrap();
+    f.step();
+    assert_eq!(f.status(None)["quests"], json!(["t:q1", "t:q2"]));
+    assert_eq!(f.order("t:forge", 1).unwrap_err(), "locked");
+    assert_eq!(f.deliver("t:q3").unwrap_err(), "cost");
+    f.carry(0, "t:b", 3, true).unwrap();
+    for _ in 0..5 {
+        f.step()
+    }
+    // Holding the items is not enough for a delivery.
+    assert_eq!(f.status(None)["quests"], json!(["t:q1", "t:q2"]));
+    // The machine keeps turning B into A meanwhile, so compare against the stock now.
+    let mut left = stock(&f);
+    left["t:b"] = json!(left["t:b"].as_u64().unwrap() - 2);
+    let v = f.deliver("t:q3").unwrap();
+    assert_eq!(v["quests"], json!(["t:q1", "t:q2", "t:q3"]));
+    assert_eq!(
+        stock(&f)["t:b"].as_u64().unwrap_or(0),
+        left["t:b"].as_u64().unwrap()
+    );
+    assert_eq!(f.deliver("t:q3").unwrap_err(), "quest");
+    // The delivered quest is a gate: the forge now only lacks its tool.
+    assert_eq!(f.order("t:forge", 1).unwrap_err(), "tool");
+    let save = f.save();
+    assert_eq!(save["quests"], json!(["t:q1", "t:q2", "t:q3"]));
+    let g = Live::new(
+        reg(p.clone()).unwrap(),
+        world(json!({})),
+        Some(save.clone()),
+    )
+    .unwrap();
+    assert_eq!(g.status(None)["quests"], save["quests"]);
+    let mut bad = save;
+    bad["quests"] = json!(["t:q9"]);
+    assert_eq!(
+        Live::new(reg(p.clone()).unwrap(), world(json!({})), Some(bad))
+            .err()
+            .unwrap(),
+        "save"
+    );
+    // A quest may only follow one listed before it, and needs a goal.
+    for q in [
+        json!([{"id":"t:q1","name":"一","after":["t:q2"],"have":{"t:a":1}},
+               {"id":"t:q2","name":"二","have":{"t:a":1}}]),
+        json!([{"id":"t:q1","name":"一"}]),
+        json!([{"id":"t:q1","name":"一","build":{"t:wood":1},"deliver":true}]),
+        json!([{"id":"t:q1","name":"一","have":{"t:w":1}}]),
+    ] {
+        let mut bad = pack();
+        bad["quests"] = q;
+        assert!(reg(bad).err().unwrap().ends_with("quest"));
+    }
+}

@@ -135,6 +135,15 @@ progress::-moz-progress-bar{background:var(--acc)}
 .craft[data-short] .icon{opacity:.4}
 .craft[data-short] b{color:var(--dim)}
 #craftList>div>button+button{height:auto;background:var(--card);border-color:var(--line);color:var(--t2)}
+/* 任务面板：开着的任务一张卡，名字、说明和逐条目标，达成的目标变绿；要交付的任务卡底下有「交付」按钮。 */
+#quest{flex:0 1 192px;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px;align-content:start}
+#questList{display:grid;gap:4px}
+.quest{display:grid;gap:2px;padding:4px;background:var(--card);clip-path:var(--cut)}
+.quest small{color:var(--dim);line-height:12px}
+.quest ul{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+.quest li{color:var(--t2)}
+.quest li[data-met]{color:var(--green)}
+#questNote{color:var(--dim);line-height:12px}
 .cell u.busy{background:var(--acc)}
 .cell u.held{background:var(--amber)}
 .cell{position:relative;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--line)}

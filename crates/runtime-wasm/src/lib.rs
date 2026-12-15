@@ -149,6 +149,7 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     .ok_or("queue")?,
             ),
             "gather" => sim.gather(index.ok_or("spot")?, tool.as_deref()),
+            "deliver" => sim.deliver(cmd["quest"].as_str().ok_or("quest")?),
             "stop" => {
                 let i = index.ok_or("empty")?;
                 sim.stop(i)?;

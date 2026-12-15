@@ -214,19 +214,57 @@ function ledger(next,worn){
 }
 // 见过的物品：有库存时，机器、舱室和配方要等它的材料里有一样进过库存才出现，数据包写的门槛（unlock）要全都进过。
 // 沙盒里 seen 一直是 null，什么都不藏。
-let seen=null,learned
-const known=(materials,gates=[])=>!seen||gates.every(id=>seen.has(id))&&(!materials.length||materials.some(id=>seen.has(id)))
+// 门槛也可以是任务树里完成了的任务（done）。
+let seen=null,learned,done=new Set
+const known=(materials,gates=[])=>!seen||gates.every(id=>seen.has(id)||done.has(id))&&(!materials.length||materials.some(id=>seen.has(id)))
 const craftable=c=>known([...Object.keys(c.inputs),...c.tools??[]],c.unlock)
-function learn(list){
- if(!list||list.length===seen?.size)return
- seen=new Set(list)
+function learn(list,q=[...done]){
+ if(!list||list.length===seen?.size&&q.length===done.size)return
+ const before=done
+ seen=new Set(list);done=new Set(q)
  bar.reveal(known)
- // 新出现的东西报一声；开局和读档时不报。
+ // 新出现的东西和完成的任务报一声；开局和读档时不报。
  const names=[...registry.filter(m=>m&&known(Object.keys(m.cost??{}),m.unlock)).map(m=>m.name),...crafts.filter(craftable).map(title)]
- const fresh=learned&&names.filter(n=>!learned.has(n))
+ const fresh=learned&&names.filter(n=>!learned.has(n)),ended=learned&&quests.filter(x=>done.has(x.id)&&!before.has(x.id))
  learned=new Set(names)
- if(fresh?.length)notify('新的设备和配方：'+fresh.join('、'))
- listed='';recipes()
+ const next=ended?.length&&quests.filter(x=>open(x)&&ended.some(e=>x.after?.includes(e.id)))
+ const news=[ended?.length&&'任务完成：'+ended.map(x=>x.name).join('、')+(next.length?'，下一个：'+next.map(x=>x.name).join('、'):''),fresh?.length&&'新的设备和配方：'+fresh.join('、')].filter(Boolean)
+ if(news.length)notify(news.join('　'))
+ listed='';recipes();tasks()
+}
+// 任务树：前置都完成了才开启。开着的任务列出目标和进度，有库存就数库存，要造的数地图上有几台；要交付的任务有「交付」按钮，交出去的东西从库存扣掉。
+const quests=Object.values(reg.quests??{}),depth={}
+const deep=q=>depth[q.id]??=1+Math.max(0,...(q.after??[]).map(id=>deep(reg.quests[id])))
+quests.sort((a,b)=>deep(a)-deep(b)||(a.id<b.id?-1:1))
+const open=q=>!done.has(q.id)&&(q.after??[]).every(id=>done.has(id))
+// 多格机器每个占地格都记着编号，按占地格数折回台数。
+const built=id=>{const k=kind(id),[w,d,h]=reg.machines[id].size??[1,1,1];let n=0;for(const c of chunks.cells)n+=c===k;return n/(w*d*h)}
+const goals=q=>[...Object.entries(q.have??{}).map(([id,n])=>[reg.resources[id].name,stock?.[id]??0,n]),...Object.entries(q.build??{}).map(([id,n])=>[reg.machines[id].name,built(id),n])]
+let tasked
+function tasks(){
+ if(!seen||!quests.length)return
+ const now=quests.filter(open),all=now.map(goals),state=JSON.stringify([[...done],all])
+ if(state===tasked)return
+ tasked=state;$('task').hidden=false
+ $('questList').replaceChildren(...now.map((q,k)=>{
+  const card=document.createElement('div'),name=document.createElement('b'),list=document.createElement('ul')
+  card.className='quest';name.textContent=q.name;card.append(name)
+  if(q.text){const text=document.createElement('small');text.textContent=q.text;card.append(text)}
+  list.append(...all[k].map(([label,have,need])=>{
+   const li=document.createElement('li');li.textContent=(q.deliver?'交 ':'')+label+' '+Math.min(have,need)+' / '+need;li.toggleAttribute('data-met',have>=need)
+   return li
+  }))
+  card.append(list)
+  if(q.deliver){
+   const b=document.createElement('button');b.textContent='交付';b.setAttribute('aria-label','交付 '+q.name)
+   b.disabled=!all[k].every(([,have,need])=>have>=need)
+   b.onclick=()=>{if(!send({op:'deliver',quest:q.id}))notify('等待上次操作完成')}
+   card.append(b)
+  }
+  return card
+ }))
+ const later=quests.length-done.size-now.length
+ $('questNote').textContent=!now.length&&!later?'任务全部完成':[done.size&&'已完成 '+done.size+' 个',later&&'后面还有 '+later+' 个'].filter(Boolean).join('，')
 }
 // 手工合成：配方列表在合成面板里，点一下排一件进队列，材料当场扣掉，一件一件按时间做出来；点队列里的格子取消，没做的退料。
 const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等'}
@@ -306,7 +344,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={locked:'还没解锁',spot:'资源点上不能建造',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点上不能建造',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const post=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -317,6 +355,8 @@ const post=lab?()=>false:connect(data=>{
  // 排队和取消合成的回执：库存、工具和队列。
  if(data.crafting){
   ledger(data.stock,data.tools);line(data.queue,data.wait)
+  // 交付的回执多带完成了的任务。
+  if(data.quests)learn([...seen],data.quests)
   return
  }
  // 开始采集的回执：正在采哪一格，采完的结果随状态来。
@@ -331,7 +371,7 @@ const post=lab?()=>false:connect(data=>{
  if(data.base===null){
   plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
   // 开局或读档：重新认一遍见过的物品，这次不报新解锁。
-  if(data.seen){seen=null;learned=null;learn(data.seen)}
+  if(data.seen){seen=null;learned=null;done=new Set;learn(data.seen,data.quests)}
  }
  const count=chunks.patch({...data,spots:data.spots?.map(([i,id])=>[i,reg.spots[id]])})
  view.calm(data.edits.map(e=>e[0]))
@@ -345,7 +385,7 @@ const post=lab?()=>false:connect(data=>{
  listed='';recipes()
 },err=>notify(errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
- ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen)
+ ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
@@ -415,12 +455,17 @@ function pick(next,id=item,keep){
 const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id),!!scenario.stock)
 // 库存和合成两块面板：窄屏放不下两块，开一块就收起另一块。
 const narrow=()=>document.documentElement.classList.contains('narrow')
-function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open);if(open&&narrow())make(false)}
-function make(open){$('craft').hidden=!open;$('make').setAttribute('aria-pressed',open);if(open&&narrow())bag(false)}
+function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open);if(open&&narrow()){make(false);task(false)}}
+function make(open){$('craft').hidden=!open;$('make').setAttribute('aria-pressed',open);if(open&&narrow()){bag(false);task(false)}}
+function task(open){$('quest').hidden=!open;$('task').setAttribute('aria-pressed',open);if(open&&narrow()){bag(false);make(false)}}
 $('bag').onclick=()=>bag($('stock').hidden)
 $('closeStock').onclick=()=>bag(false)
 $('make').onclick=()=>make($('craft').hidden)
 $('closeCraft').onclick=()=>make(false)
+$('task').onclick=()=>task($('quest').hidden)
+$('closeQuest').onclick=()=>task(false)
+// 带任务树的世界一开局就摊开任务面板，告诉玩家第一步做什么；窄屏上不挡地图，留给玩家自己点开。
+if(economy&&quests.length&&!narrow())task(true)
 const cycle=()=>{const list=avail();pick(list[(list.indexOf(mode)+1)%list.length],item,true)}
 // 有库存的场景没有撤销：摆错了拆掉重摆，材料原价退回。
 if(economy){$('modes').classList.add('kit');pick('modify',0)}

@@ -55,6 +55,7 @@
 - [ADR-0007：机器和管道用程序化材质，不用方块贴图](decisions/0007-procedural-materials.md)
 - [ADR-0008：先做原始期开场和有成本的青铜期，再做回水车间](decisions/0008-economy-slice-first.md)
 - [ADR-0009：拿到材料才显示配方，进程靠任务树引导](decisions/0009-unlock-by-materials.md)
+- [ADR-0010：任务树写在数据包里，交付任务打开低压电](decisions/0010-quest-tree-and-lv-gate.md)
 
 ## 游戏设计（design/）
 

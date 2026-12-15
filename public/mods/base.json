@@ -115,6 +115,13 @@
       "tint": 14262363
     },
     {
+      "id": "base:pipe_fitting",
+      "name": "管件",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 9344670
+    },
+    {
       "id": "base:iron_ore",
       "name": "铁矿",
       "unit": "item",
@@ -210,10 +217,10 @@
       "mode": "in",
       "rate": 16,
       "cost": {
-        "base:plate": 2
+        "base:iron_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -223,10 +230,10 @@
       "mode": "out",
       "rate": 16,
       "cost": {
-        "base:plate": 2
+        "base:iron_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -236,10 +243,10 @@
       "mode": "in",
       "rate": 5000,
       "cost": {
-        "base:plate": 2
+        "base:iron_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -249,10 +256,10 @@
       "mode": "out",
       "rate": 5000,
       "cost": {
-        "base:plate": 2
+        "base:iron_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     }
   ],
@@ -282,11 +289,12 @@
         }
       ],
       "cost": {
-        "base:plate": 12,
-        "base:brick": 4
+        "base:iron_plate": 6,
+        "base:stone": 4,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -320,11 +328,12 @@
         }
       ],
       "cost": {
-        "base:plate": 8,
-        "base:brick": 2
+        "base:iron_plate": 4,
+        "base:stone": 2,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -381,11 +390,12 @@
         }
       ],
       "cost": {
-        "base:plate": 10,
-        "base:brick": 4
+        "base:iron_plate": 5,
+        "base:stone": 4,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -431,11 +441,12 @@
         }
       ],
       "cost": {
-        "base:plate": 8,
-        "base:brick": 2
+        "base:iron_plate": 4,
+        "base:stone": 2,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -460,10 +471,10 @@
         }
       ],
       "cost": {
-        "base:plate": 4
+        "base:iron_plate": 2
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -491,10 +502,11 @@
         }
       ],
       "cost": {
-        "base:plate": 6
+        "base:iron_plate": 3,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -519,10 +531,10 @@
         }
       ],
       "cost": {
-        "base:plate": 4
+        "base:iron_plate": 2
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -551,11 +563,12 @@
         }
       ],
       "cost": {
-        "base:plate": 8,
-        "base:brick": 2
+        "base:iron_plate": 4,
+        "base:stone": 2,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -601,11 +614,12 @@
         }
       ],
       "cost": {
-        "base:plate": 6,
-        "base:brick": 8
+        "base:iron_plate": 3,
+        "base:stone": 8,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -630,10 +644,10 @@
         }
       ],
       "cost": {
-        "base:plate": 4
+        "base:iron_plate": 2
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -647,10 +661,11 @@
         2
       ],
       "cost": {
-        "base:plate": 10
+        "base:iron_plate": 5,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -664,10 +679,11 @@
         2
       ],
       "cost": {
-        "base:plate": 10
+        "base:iron_plate": 5,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -681,10 +697,11 @@
         2
       ],
       "cost": {
-        "base:plate": 10
+        "base:iron_plate": 5,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -698,10 +715,11 @@
         1
       ],
       "cost": {
-        "base:plate": 10
+        "base:iron_plate": 5,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -746,11 +764,12 @@
         }
       ],
       "cost": {
-        "base:plate": 12,
-        "base:brick": 6
+        "base:iron_plate": 6,
+        "base:stone": 6,
+        "base:circuit": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv"
       ]
     },
     {
@@ -763,7 +782,7 @@
         "rate": 4000
       },
       "cost": {
-        "base:bronze_plate": 1
+        "base:pipe_fitting": 1
       }
     },
     {
@@ -776,7 +795,7 @@
         "rate": 8
       },
       "cost": {
-        "base:bronze_plate": 1
+        "base:pipe_fitting": 1
       }
     },
     {
@@ -1102,7 +1121,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 8,
+        "base:bronze_plate": 6,
         "base:stone": 4
       },
       "slots": {
@@ -1199,7 +1218,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 10,
+        "base:bronze_plate": 6,
         "base:stone": 8
       },
       "slots": {
@@ -1421,7 +1440,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 8,
+        "base:bronze_plate": 4,
         "base:stone": 6
       },
       "slots": {
@@ -1579,7 +1598,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 6,
+        "base:bronze_plate": 4,
         "base:stone": 4,
         "base:log": 2
       },
@@ -1765,7 +1784,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 2,
+        "base:bronze_plate": 1,
         "base:log": 4
       },
       "slots": {
@@ -2163,6 +2182,20 @@
       ]
     },
     {
+      "id": "base:craft_fitting",
+      "time": 40,
+      "inputs": {
+        "base:bronze_plate": 1
+      },
+      "outputs": {
+        "base:pipe_fitting": 4
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ]
+    },
+    {
       "id": "base:craft_iron_plate",
       "time": 80,
       "inputs": {
@@ -2490,6 +2523,157 @@
           "color": "#a0644a"
         }
       ]
+    }
+  ],
+  "quests": [
+    {
+      "id": "base:q01_wood",
+      "name": "砍树",
+      "text": "空手点地图上的树，一次摘一根原木。",
+      "have": {
+        "base:log": 4
+      }
+    },
+    {
+      "id": "base:q02_bench",
+      "name": "工作台",
+      "text": "在下面的物品栏里选工作台，放到地图上。手工合成大多要在它上面做。",
+      "after": [
+        "base:q01_wood"
+      ],
+      "build": {
+        "base:bench": 1
+      }
+    },
+    {
+      "id": "base:q03_tools",
+      "name": "镐和斧",
+      "text": "打开「合成」做一把镐、一把斧。在库存里点一下工具，它就进了左边的工具栏。",
+      "after": [
+        "base:q02_bench"
+      ],
+      "have": {
+        "base:pickaxe": 1,
+        "base:axe": 1
+      }
+    },
+    {
+      "id": "base:q04_ore",
+      "name": "挖矿",
+      "text": "拿着镐点石堆、铜矿和锡矿露头。拿着斧砍树更快。",
+      "after": [
+        "base:q03_tools"
+      ],
+      "have": {
+        "base:stone": 8,
+        "base:ore": 3,
+        "base:tin_ore": 1
+      }
+    },
+    {
+      "id": "base:q05_furnace",
+      "name": "石炉",
+      "text": "用石料造一台石炉。",
+      "after": [
+        "base:q04_ore"
+      ],
+      "build": {
+        "base:furnace": 1
+      }
+    },
+    {
+      "id": "base:q06_ingots",
+      "name": "炼锭",
+      "text": "点开石炉，把矿石和原木「放」进去，它自己挑能炼的配方。炼好的锭「取」回库存。",
+      "after": [
+        "base:q05_furnace"
+      ],
+      "have": {
+        "base:copper_ingot": 3,
+        "base:tin_ingot": 1
+      }
+    },
+    {
+      "id": "base:q07_bronze",
+      "name": "青铜板",
+      "text": "在工作台上用铜锭和锡锭合成青铜锭，做一把锤，再用锤把青铜锭敲成青铜板。",
+      "after": [
+        "base:q06_ingots"
+      ],
+      "have": {
+        "base:bronze_plate": 1
+      }
+    },
+    {
+      "id": "base:q08_steam",
+      "name": "蒸汽",
+      "text": "放一口水井和一台青铜锅炉。用锤把青铜板敲成管件，铺流体管道把井的东面接到锅炉的西面，再往锅炉里放原木。",
+      "after": [
+        "base:q07_bronze"
+      ],
+      "build": {
+        "base:well": 1,
+        "base:boiler": 1
+      }
+    },
+    {
+      "id": "base:q09_steam_furnace",
+      "name": "蒸汽熔炉",
+      "text": "用流体管道把锅炉东面的蒸汽接到蒸汽熔炉的西面。它炼矿不烧原木，铁矿只有它炼得了。",
+      "after": [
+        "base:q08_steam"
+      ],
+      "build": {
+        "base:steam_furnace": 1
+      }
+    },
+    {
+      "id": "base:q10_line",
+      "name": "青铜产线",
+      "text": "放下合金炉、蒸汽锻锤和青铜箱，接上蒸汽，再用物品管道把熔炉的锭送进合金炉、合金炉接锻锤、锻锤接箱子。往熔炉里放矿，青铜板就自己进箱子。",
+      "after": [
+        "base:q09_steam_furnace"
+      ],
+      "build": {
+        "base:alloy_smelter": 1,
+        "base:forge_hammer": 1,
+        "base:chest": 1
+      }
+    },
+    {
+      "id": "base:q11_iron",
+      "name": "铁板",
+      "text": "挖铁矿露头，在蒸汽熔炉里炼成铁锭，交给蒸汽锻锤锻成铁板，或者用锤手敲。",
+      "after": [
+        "base:q09_steam_furnace"
+      ],
+      "have": {
+        "base:iron_plate": 2
+      }
+    },
+    {
+      "id": "base:q12_circuit",
+      "name": "基础电路",
+      "text": "在工作台上用铁板、铜锭和青铜板做一块基础电路。",
+      "after": [
+        "base:q10_line",
+        "base:q11_iron"
+      ],
+      "have": {
+        "base:circuit": 1
+      }
+    },
+    {
+      "id": "base:lv",
+      "name": "低压电",
+      "text": "交出 4 块基础电路，低压电的设备就解锁了。",
+      "after": [
+        "base:q12_circuit"
+      ],
+      "have": {
+        "base:circuit": 4
+      },
+      "deliver": true
     }
   ]
 }

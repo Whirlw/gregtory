@@ -135,6 +135,8 @@ pub struct Live {
     // Recipes of machines that have more than one, by machine id. Such a machine picks
     // whichever its loaded materials allow whenever it is between batches.
     choices: Map<String, Vec<String>>,
+    // Quests of the quest tree that are done. They can be gates too.
+    done: Set<String>,
 }
 #[derive(Serialize)]
 struct Picking {
@@ -325,6 +327,10 @@ impl Live {
                 .map(|save| save.seen.clone())
                 .unwrap_or_default(),
             choices,
+            done: backup
+                .as_ref()
+                .map(|save| save.quests.clone())
+                .unwrap_or_default(),
             tools: backup
                 .as_ref()
                 .map(|save| save.tools.clone())
@@ -335,7 +341,10 @@ impl Live {
             return Err("save".into());
         }
         let items = |id: &String| sim.reg.resources.get(id).is_some_and(|r| r.unit == "item");
-        if !sim.seen.iter().all(items) || sim.stock.is_none() && !sim.seen.is_empty() {
+        if !sim.seen.iter().all(items)
+            || sim.stock.is_none() && !(sim.seen.is_empty() && sim.done.is_empty())
+            || !sim.done.iter().all(|id| sim.reg.quests.contains_key(id))
+        {
             return Err("save".into());
         }
         sim.fit();
@@ -697,7 +706,8 @@ impl Live {
         let mut v = self.patch(u, changed);
         v["spots"] = json!(self.spots.iter().collect::<Vec<_>>());
         if self.stock.is_some() {
-            v["seen"] = json!(self.seen)
+            v["seen"] = json!(self.seen);
+            v["quests"] = json!(self.done)
         }
         Ok(v)
     }
@@ -868,7 +878,9 @@ impl Live {
     fn known<'a>(&self, mut materials: impl Iterator<Item = &'a String>, gates: &[String]) -> bool {
         let mut any = None;
         let open = self.stock.is_none()
-            || gates.iter().all(|id| self.seen.contains(id))
+            || gates
+                .iter()
+                .all(|id| self.seen.contains(id) || self.done.contains(id))
                 && materials.all(|id| {
                     let s = self.seen.contains(id);
                     any = Some(any.unwrap_or(false) || s);
@@ -1352,7 +1364,52 @@ impl Live {
             }
         }
         self.handwork();
-        self.pick()
+        self.pick();
+        if self.stock.is_some() && !self.reg.quests.is_empty() {
+            self.check_quests()
+        }
+    }
+    fn open(&self, q: &Quest) -> bool {
+        !self.done.contains(&q.id) && q.after.iter().all(|id| self.done.contains(id))
+    }
+    fn held(&self, have: &Amounts) -> bool {
+        let stock = self.stock.as_ref();
+        have.iter()
+            .all(|(id, &n)| stock.and_then(|s| s.get(id)).copied().unwrap_or(0) >= n as u64)
+    }
+    // Quests that do not deliver are done by themselves once their goals are met.
+    fn check_quests(&mut self) {
+        let built = |(id, &n): (&String, &u32)| {
+            self.keys
+                .binary_search(id)
+                .is_ok_and(|k| self.census.get(k).copied().unwrap_or(0) >= n)
+        };
+        let met: Vec<String> = self
+            .reg
+            .quests
+            .values()
+            .filter(|q| {
+                !q.deliver && self.open(q) && self.held(&q.have) && q.build.iter().all(built)
+            })
+            .map(|q| q.id.clone())
+            .collect();
+        self.done.extend(met)
+    }
+    // Hand in the items of a delivering quest that is open.
+    pub fn deliver(&mut self, quest: &str) -> Result<Value> {
+        let q = self.reg.quests.get(quest).ok_or("quest")?;
+        if self.stock.is_none() || !q.deliver || !self.open(q) {
+            return Err("quest".into());
+        }
+        if !self.held(&q.have) {
+            return Err("cost".into());
+        }
+        let bill = Self::scaled(&q.have, 1, 1);
+        self.settle(bill);
+        self.done.insert(quest.to_owned());
+        let mut v = self.crafting();
+        v["quests"] = json!(self.done);
+        Ok(v)
     }
     // Once per window: a flat list of cell and code for every pipe that moved
     // something in the last SPAN finished windows. The code packs the entry sides, the exit sides shifted by 6, a level
@@ -1407,7 +1464,8 @@ impl Live {
             v["queue"] = json!(self.queue);
             v["wait"] = json!(self.wait);
             v["gathering"] = json!(self.picking);
-            v["seen"] = json!(self.seen)
+            v["seen"] = json!(self.seen);
+            v["quests"] = json!(self.done)
         }
         if let Some(i) = index.and_then(|i| self.anchor(i)) {
             v["anchor"] = json!(i);
@@ -1673,6 +1731,8 @@ struct Save {
     seed: u64,
     #[serde(default, skip_serializing_if = "Set::is_empty")]
     seen: Set<String>,
+    #[serde(default, skip_serializing_if = "Set::is_empty")]
+    quests: Set<String>,
     entries: Vec<Entry>,
 }
 impl Live {
@@ -1744,6 +1804,7 @@ impl Live {
                 .collect(),
             seed: self.seed,
             seen: self.seen.clone(),
+            quests: self.done.clone(),
             entries
         })
     }

@@ -110,6 +110,8 @@ pub struct Pack {
     crafts: Vec<Craft>,
     #[serde(default)]
     spots: Vec<Spot>,
+    #[serde(default)]
+    quests: Vec<Quest>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -258,6 +260,25 @@ pub struct Craft {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unlock: Vec<String>,
 }
+/// A step of the quest tree that guides a stock world. It opens once every quest in
+/// `after` is done and is done once the stock holds `have` and the world has `build`
+/// standing; a quest that delivers is done only when the player hands `have` in.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Quest {
+    pub id: String,
+    name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub have: Amounts,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub build: Amounts,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deliver: bool,
+}
 /// Something on the map the player takes from by clicking: a tree, a rock, an open ore.
 /// It never runs out and nothing can be built on its cell.
 #[derive(Deserialize, Serialize)]
@@ -339,6 +360,8 @@ pub struct Registry {
     pub crafts: Map<String, Craft>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub spots: Map<String, Spot>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub quests: Map<String, Quest>,
 }
 fn token(s: &str) -> bool {
     !s.is_empty()
@@ -409,9 +432,18 @@ impl Registry {
                     n > 0 && allowed(id) && reg.resources.get(id).is_some_and(|r| r.unit == "item")
                 })
             };
+            // Quests are checked last, since they name machines, but gates may name them.
+            let quests = p.quests;
+            for q in &quests {
+                check(&q.id)?;
+            }
+            let named: Set<String> = quests.iter().map(|q| q.id.clone()).collect();
             let gates = |ids: &Vec<String>, reg: &Self| {
                 ids.iter().all(|id| {
-                    allowed(id) && reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                    allowed(id)
+                        && (reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                            || named.contains(id)
+                            || reg.quests.contains_key(id))
                 })
             };
             for h in p.hatches {
@@ -601,6 +633,25 @@ impl Registry {
                     return Err(format!("{} spot", s.id));
                 }
                 reg.spots.insert(s.id.clone(), s);
+            }
+            // A quest may only follow quests listed before it, so the tree has no loops.
+            for q in quests {
+                let before = |id: &String| allowed(id) && reg.quests.contains_key(id);
+                let built = |(id, &n): (&String, &u32)| {
+                    n > 0 && allowed(id) && reg.machines.contains_key(id)
+                };
+                if q.name.trim().is_empty()
+                    || q.name.chars().count() > 40
+                    || q.text.chars().count() > 200
+                    || !q.after.iter().all(before)
+                    || !priced(&q.have, &reg)
+                    || !q.build.iter().all(built)
+                    || q.have.is_empty() && q.build.is_empty()
+                    || q.deliver && (q.have.is_empty() || !q.build.is_empty())
+                {
+                    return Err(format!("{} quest", q.id));
+                }
+                reg.quests.insert(q.id.clone(), q);
             }
         }
         if reg.machines.len() > u16::MAX as usize {
