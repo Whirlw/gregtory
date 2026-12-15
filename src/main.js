@@ -1,4 +1,4 @@
-import './pixel.js'
+import {grid} from './pixel.js'
 import {connect} from './runtime/client.js'
 import {createView} from './render/view.js'
 import {createModels} from './render/models.js'
@@ -103,7 +103,7 @@ const avail=()=>!economy?order:item?['build']:!hand?['modify']:[...works(hand).s
 const toolFor=kind=>Object.values(reg.resources).filter(r=>r.tool?.works.includes(kind)).map(r=>r.name).join('或')||'别的工具'
 // 查看和改接都能点选设备；连接圆盘在沙盒里归修改模式，有库存时只归改接。
 const look=()=>mode==='modify'||mode==='link',dial=()=>economy?mode==='link':mode==='modify'
-const hints={look:'点设备看库存和端口，取放物品　空手能摘树　采集、拆除和改接要从工具栏拿工具',gather:'左键点树、石头或矿点采集，每次耗一点耐久　Tab 换模式　右键放下工具',wreck:'左键拆除，每次耗一点耐久　Tab 换模式　右键放下工具',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下工具',hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+const hints={look:'点设备看库存和端口，取放物品　空手能慢慢摘树　采集、拆除和改接要从工具栏拿工具',gather:'左键点树、石头或矿点开始采，工具越好越快，采完耗一点耐久　Tab 换模式　右键放下工具',wreck:'左键拆除，每次耗一点耐久　Tab 换模式　右键放下工具',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下工具',hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
  // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
  const {layer}=state,level=$('level')
@@ -267,6 +267,21 @@ function line(next,wait){
  }))
  $('queueNote').textContent=!queue.length?'队列是空的，点下面的配方开始做':wait?waits[wait]:'正在做 '+title(reg.crafts[queue[0].craft])+'，点格子取消'
 }
+// 采集要时间：正在采的资源点头顶一根进度条，随状态更新，4 档、每档 4 像素。
+// 整页按 grid.u 缩放过，页面坐标要换算回界面像素。
+function reap(p){
+ const r=$('reap');r.hidden=!p
+ if(!p)return
+ const [x,y]=view.screen(p.cell),f=r.parentElement.getBoundingClientRect()
+ r.style.left=Math.round((x-f.left)/grid.u)+'px';r.style.top=Math.round((y-f.top)/grid.u)+'px'
+ r.firstChild.style.width=Math.round((1-p.left/p.time)*4)*4+'px'
+}
+// 采完一份：进了库存就报采到什么；库存满了或工具没了，这一份作废。
+function reaped(h){
+ if(!h)return
+ const s=reg.spots[h.spot],got='+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
+ notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got)
+}
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
 let timeout,speed=1
@@ -288,12 +303,8 @@ const post=lab?()=>false:connect(data=>{
   ledger(data.stock,data.tools);line(data.queue,data.wait)
   return
  }
- // 采集的回执：库存、工具和采的是哪个资源点。
- if(data.gathered){
-  ledger(data.stock,data.tools)
-  notify(data.broke?reg.resources[data.broke].name+'用坏了':'+ '+Object.entries(reg.spots[data.gathered].yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、'))
-  return
- }
+ // 开始采集的回执：正在采哪一格，采完的结果随状态来。
+ if('gathering' in data)return reap(data.gathering)
  // 手动取放的回执：只带库存和搬了几件。
  if(data.moved!=null){
   ledger(data.stock)
@@ -316,7 +327,7 @@ const post=lab?()=>false:connect(data=>{
  listed='';recipes()
 },err=>notify(errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
- ledger(s.stock,s.tools);line(s.queue,s.wait)
+ ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest)
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){

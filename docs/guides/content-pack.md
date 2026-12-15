@@ -43,7 +43,7 @@
 
 场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。库存按格子算：场景可写 `"slots":24` 指定格数（缺省 24），以件计的资源可写 `"stack":16` 指定一格堆多少（缺省 64），初始库存不能超出格数。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
 
-工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`。`works` 可以是空数组，表示这把工具只在合成时用。
+工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`。`works` 可以是空数组，表示这把工具只在合成时用。
 
 数据包顶层的 `crafts` 是手工配方：
 
@@ -57,11 +57,11 @@
 数据包顶层的 `spots` 是地图上能点击采集的资源点：
 
 ```json
-{"id":"base:tree","name":"树","class":"wood","hand":true,"yields":{"base:log":1},
+{"id":"base:tree","name":"树","class":"wood","hand":true,"time":60,"yields":{"base:log":1},
  "parts":[{"shape":"box","center":[0,0,0.26],"size":[0.16,0.16,0.52],"material":"wood"}]}
 ```
 
-`class` 决定用哪种工具采，和机器的类型同一套名字。`yields` 是点一下进库存的东西，只能是以件计的资源。`hand` 写 `true` 时空手也能采，不写就必须拿着对的工具。`parts` 是造型，写法和机器的自定义零件一样，占一格，1 到 32 个零件。资源点放在哪由场景决定：场景顶层写 `"spots":[[1860,"base:tree"]]`，每项是格号和资源点 ID，格号算法和 `fixtures` 一样。场景还可以写 `"seed":0`，现在只是存起来。
+`class` 决定用哪种工具采，和机器的类型同一套名字。`time` 是空手（或 `speed` 为 1 的工具）采一份要几个 tick，拿着工具时除以它的 `speed`。`yields` 是采一份进库存的东西，只能是以件计的资源。`hand` 写 `true` 时空手也能采，不写就必须拿着对的工具。`parts` 是造型，写法和机器的自定义零件一样，占一格，1 到 32 个零件。资源点放在哪由场景决定：场景顶层写 `"spots":[[1860,"base:tree"]]`，每项是格号和资源点 ID，格号算法和 `fixtures` 一样。场景还可以写 `"seed":0`，现在只是存起来。
 
 网址加 `?world=start` 读 `public/start.json`，不加时读 `workshop.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 

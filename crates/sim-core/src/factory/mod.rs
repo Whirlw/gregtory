@@ -131,6 +131,15 @@ pub struct Resource {
 pub struct Tool {
     works: Vec<String>,
     uses: u32,
+    /// How many times faster than bare hands it gathers; 1 when absent.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    speed: u32,
+}
+fn one() -> u32 {
+    1
+}
+fn is_one(n: &u32) -> bool {
+    *n == 1
 }
 /// The class of anything built whose pack does not name one.
 pub const CLASS: &str = "machine";
@@ -246,7 +255,9 @@ pub struct Spot {
     name: String,
     /// Decides the tool, as for machines: an axe for "wood", a pickaxe for "stone".
     class: String,
-    /// What one click puts into the factory stock.
+    /// Ticks one gathering takes at speed 1, which is also bare hands.
+    time: u32,
+    /// What one gathering puts into the factory stock.
     yields: Amounts,
     /// Whether bare hands will do. A tool that works on the class always does.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -373,6 +384,7 @@ impl Registry {
                     r.unit != "item"
                         || r.stack.is_some()
                         || t.uses == 0
+                        || t.speed == 0
                         || !t.works.iter().all(|c| token(c))
                 }) {
                     return Err(format!("{} tool", r.id));
@@ -552,6 +564,7 @@ impl Registry {
             for s in p.spots {
                 check(&s.id)?;
                 if s.name.trim().is_empty()
+                    || s.time == 0
                     || s.name.chars().count() > 40
                     || !token(&s.class)
                     || s.yields.is_empty()

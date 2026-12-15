@@ -113,7 +113,8 @@
         "works": [
           "wood"
         ],
-        "uses": 64
+        "uses": 64,
+        "speed": 3
       }
     },
     {
@@ -126,7 +127,8 @@
         "works": [
           "stone"
         ],
-        "uses": 64
+        "uses": 64,
+        "speed": 2
       }
     }
   ],
@@ -914,6 +916,7 @@
       "name": "树",
       "class": "wood",
       "hand": true,
+      "time": 60,
       "yields": {
         "base:log": 1
       },
@@ -968,6 +971,7 @@
       "id": "base:rock",
       "name": "石堆",
       "class": "stone",
+      "time": 60,
       "yields": {
         "base:stone": 1
       },
@@ -1007,6 +1011,7 @@
       "id": "base:copper",
       "name": "铜矿露头",
       "class": "stone",
+      "time": 80,
       "yields": {
         "base:ore": 1
       },

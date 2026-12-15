@@ -125,6 +125,17 @@ pub struct Live {
     // Resource spots by cell. They are world data and go into the save.
     spots: Map<usize, String>,
     seed: u64,
+    // The one spot being gathered, if any, and how the last gathering ended, kept until
+    // the runtime reports it.
+    picking: Option<Picking>,
+    harvest: Option<Value>,
+}
+#[derive(Serialize)]
+struct Picking {
+    cell: usize,
+    tool: Option<String>,
+    time: u32,
+    left: u32,
 }
 #[derive(Clone, Deserialize, Serialize)]
 struct Order {
@@ -288,6 +299,8 @@ impl Live {
             census: vec![],
             spots: spots.into_iter().map(|(i, id)| (i as usize, id)).collect(),
             seed,
+            picking: None,
+            harvest: None,
             tools: backup
                 .as_ref()
                 .map(|save| save.tools.clone())
@@ -621,28 +634,74 @@ impl Live {
         v["spots"] = json!(self.spots.iter().collect::<Vec<_>>());
         Ok(v)
     }
-    // One click on a resource spot: what it yields goes straight into the stock. A tool
-    // in hand has to work on the spot's class and loses one use; empty hands do only
-    // where the spot allows them.
+    // Start gathering a resource spot. It takes the spot's time divided by the tool's
+    // speed, bare hands counting as speed 1; what it yields reaches the stock, and the
+    // tool loses its use, only when it is done. A tool in hand has to work on the spot's
+    // class; empty hands do only where the spot allows them. One spot is gathered at a
+    // time: the same one again changes nothing, another one starts over there.
     pub fn gather(&mut self, i: usize, tool: Option<&str>) -> Result<Value> {
-        let id = self.spots.get(&i).ok_or("spot")?.clone();
+        let id = self.spots.get(&i).ok_or("spot")?;
         if self.stock.is_none() {
             return Err("gather".into());
         }
-        let s = &self.reg.spots[&id];
+        let s = &self.reg.spots[id];
+        self.allowed(s, tool)?;
+        self.afford(&Self::scaled(&s.yields, 1, -1))?;
+        let speed = tool.map_or(1, |t| self.reg.resources[t].tool.as_ref().unwrap().speed);
+        let time = s.time.div_ceil(speed);
+        let tool = tool.map(str::to_owned);
+        if !self
+            .picking
+            .as_ref()
+            .is_some_and(|p| p.cell == i && p.tool == tool)
+        {
+            self.picking = Some(Picking {
+                cell: i,
+                tool,
+                time,
+                left: time,
+            })
+        }
+        Ok(json!({"gathering":self.picking}))
+    }
+    fn allowed(&self, s: &Spot, tool: Option<&str>) -> Result<bool> {
         let worn = tool.is_some() || !s.hand;
         if worn {
             self.fits(tool, &s.class)?;
         }
-        let bill = Self::scaled(&s.yields, 1, -1);
-        self.afford(&bill)?;
-        self.settle(bill);
-        let mut v = json!({"stock":self.stock,"tools":self.tools,"gathered":id});
-        if let Some(id) = if worn { self.wear(tool) } else { None } {
-            v["broke"] = json!(id);
-            v["tools"] = json!(self.tools)
+        Ok(worn)
+    }
+    // One tick of gathering. When it is done the yield goes into the stock if there is
+    // room and the tool is still there; otherwise this gathering is lost.
+    fn pick(&mut self) {
+        let Some(p) = &mut self.picking else { return };
+        if p.left > 1 {
+            p.left -= 1;
+            return;
         }
-        Ok(v)
+        let p = self.picking.take().unwrap();
+        let id = self.spots[&p.cell].clone();
+        let tool = p.tool.as_deref();
+        let s = &self.reg.spots[&id];
+        let bill = Self::scaled(&s.yields, 1, -1);
+        let mut event = json!({"spot":id,"cell":p.cell});
+        match self.allowed(s, tool).and_then(|worn| {
+            self.afford(&bill)?;
+            Ok(worn)
+        }) {
+            Err(e) => event["error"] = json!(e),
+            Ok(worn) => {
+                self.settle(bill);
+                if let Some(id) = if worn { self.wear(tool) } else { None } {
+                    event["broke"] = json!(id)
+                }
+            }
+        }
+        self.harvest = Some(event)
+    }
+    // How the last gathering ended, once.
+    pub fn harvest(&mut self) -> Option<Value> {
+        self.harvest.take()
     }
     fn patch(&self, update: Update, changed: Set<usize>) -> Value {
         let mut v = json!(update);
@@ -1192,7 +1251,8 @@ impl Live {
                 }
             }
         }
-        self.handwork()
+        self.handwork();
+        self.pick()
     }
     // Once per window: a flat list of cell and code for every pipe that moved
     // something in the last SPAN finished windows. The code packs the entry sides, the exit sides shifted by 6, a level
@@ -1245,7 +1305,8 @@ impl Live {
             v["stock"] = json!(stock);
             v["tools"] = json!(self.tools);
             v["queue"] = json!(self.queue);
-            v["wait"] = json!(self.wait)
+            v["wait"] = json!(self.wait);
+            v["gathering"] = json!(self.picking)
         }
         if let Some(i) = index.and_then(|i| self.anchor(i)) {
             v["anchor"] = json!(i);

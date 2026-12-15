@@ -99,6 +99,9 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 /* 镜头手势图标：拖动镜头时贴在地图右下角，平移浅蓝、旋转缩放绿、俯角琥珀。 */
 #gesture{position:absolute;right:8px;bottom:8px;width:24px;height:24px;padding:3px;pointer-events:none}
 #gesture svg{display:block}
+/* 正在采的资源点头顶的进度条，位置由 main.js 按格子的坐标换算成界面像素设。 */
+#reap{position:absolute;width:16px;height:2px;padding:2px;margin:-24px 0 0 -10px;background:#0b0e17;border:1px solid var(--line);pointer-events:none}
+#reap u{display:block;height:2px;background:var(--green)}
 #gesture[data-kind=pan]{color:var(--acc)}
 #gesture[data-kind=turn]{color:var(--green)}
 #gesture[data-kind=lean]{color:var(--amber)}

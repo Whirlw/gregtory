@@ -9,7 +9,7 @@ fn pack() -> Value {
             {"id":"t:b","name":"B","unit":"item"},
             {"id":"t:w","name":"水","unit":"ml"},
             {"id":"t:k","name":"扳手","unit":"item","tool":{"works":["machine"],"uses":50}},
-            {"id":"t:axe","name":"斧","unit":"item","tool":{"works":["wood"],"uses":50}}
+            {"id":"t:axe","name":"斧","unit":"item","tool":{"works":["wood"],"uses":50,"speed":3}}
         ],
         "hatches":[
             {"id":"t:out","name":"输出","mode":"out","carries":"item","rate":10,"cost":{"t:b":2}},
@@ -33,9 +33,9 @@ fn pack() -> Value {
              "station":"t:wood","tools":["t:axe"]}
         ],
         "spots":[
-            {"id":"t:tree","name":"树","class":"wood","hand":true,"yields":{"t:a":1},
+            {"id":"t:tree","name":"树","class":"wood","hand":true,"time":6,"yields":{"t:a":1},
              "parts":[{"shape":"box","center":[0,0,0.5],"size":[0.4,0.4,1],"material":"wood"}]},
-            {"id":"t:rock","name":"石","class":"stone","yields":{"t:b":2},
+            {"id":"t:rock","name":"石","class":"stone","time":4,"yields":{"t:b":2},
              "parts":[{"shape":"box","center":[0,0,0.3],"size":[0.8,0.8,0.6],"material":"ore"}]}
         ]
     })
@@ -520,12 +520,37 @@ fn gathering_from_spots() {
     };
     let mut f = open(json!({"t:k":1,"t:axe":1}), 24).unwrap();
     assert_eq!(f.snapshot().unwrap()["spots"], spots);
-    // Bare hands are enough for a tree and cost nothing.
-    assert_eq!(f.gather(5, None).unwrap()["gathered"], "t:tree");
+    let steps = |f: &mut Live, n: u32| {
+        for _ in 0..n {
+            f.step()
+        }
+    };
+    // Bare hands are enough for a tree and cost nothing, but take the spot's full time.
+    assert_eq!(
+        f.gather(5, None).unwrap()["gathering"],
+        json!({"cell":5,"tool":null,"time":6,"left":6})
+    );
+    steps(&mut f, 5);
+    assert_eq!(stock(&f), json!({"t:axe":1}));
+    assert_eq!(f.harvest(), None);
+    // Clicking the same spot again does not start over.
+    f.gather(5, None).unwrap();
+    assert_eq!(f.status(None)["gathering"]["left"], 1);
+    steps(&mut f, 1);
+    assert_eq!(f.harvest(), Some(json!({"spot":"t:tree","cell":5})));
+    assert_eq!(f.harvest(), None);
+    assert_eq!(f.status(None)["gathering"], json!(null));
     assert_eq!(stock(&f), json!({"t:a":1,"t:axe":1}));
-    // An axe also works on the tree and wears; it does nothing to a rock, nor a wrench.
-    f.gather(5, Some("t:axe")).unwrap();
+    // An axe three times as fast; it wears when the gathering is done. Changing the
+    // tool half way starts over.
+    f.gather(5, None).unwrap();
+    steps(&mut f, 3);
+    assert_eq!(f.gather(5, Some("t:axe")).unwrap()["gathering"]["left"], 2);
+    steps(&mut f, 1);
+    assert_eq!(f.status(None)["tools"]["t:axe"], json!([50]));
+    steps(&mut f, 1);
     assert_eq!(f.status(None)["tools"]["t:axe"], json!([49]));
+    // The axe does nothing to a rock, nor a wrench to a tree.
     assert_eq!(f.gather(6, None).unwrap_err(), "tool");
     assert_eq!(f.gather(6, Some("t:axe")).unwrap_err(), "tool");
     assert_eq!(f.gather(5, Some("t:k")).unwrap_err(), "tool");
@@ -596,9 +621,13 @@ fn gathering_from_spots() {
         ("yields", json!({})),
         ("class", json!("Wood")),
         ("parts", json!([])),
+        ("time", json!(0)),
     ] {
         let mut p = pack();
         p["spots"][0][key] = value;
         assert!(reg(p).err().unwrap().ends_with("spot"));
     }
+    let mut p = pack();
+    p["resources"][4]["tool"]["speed"] = json!(0);
+    assert!(reg(p).err().unwrap().ends_with("tool"));
 }

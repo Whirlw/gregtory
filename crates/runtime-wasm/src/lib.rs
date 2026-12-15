@@ -92,6 +92,9 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     sim.step()
                 }
                 let mut status = sim.status(index);
+                if let Some(h) = sim.harvest() {
+                    status["harvest"] = h
+                }
                 if let Some(flows) = sim.flows() {
                     status["flows"] = flows
                 }

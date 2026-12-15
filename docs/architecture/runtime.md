@@ -54,7 +54,7 @@
 - `edit` 和 `hatch` 可带 `"tool":"base:wrench"`，表示手里拿着哪种工具；有库存时拆除和拆、换舱室必须带。这次操作用坏了工具时，结果多一项 `"broke":"base:wrench"`。
 - 有库存时 `undo` 返回 `history`。
 - `{"op":"craft","craft":"base:craft_axe","count":5}` 把手工合成排进队列，不写 `count` 是 1；`{"op":"cancel","at":0}` 取消队列里的第几个订单。两者都返回 `{"crafting":true,"stock":{…},"tools":{…},"queue":[…],"wait":null}`，不推进版本。状态响应也带 `queue` 和 `wait`：`queue` 的每项是 `{"craft":"…","count":3,"left":40}`，`left` 是当前这件还剩几个 tick。
-- `{"op":"gather","index":1860,"tool":"base:axe"}` 采一次资源点，空手时不写 `tool`。返回 `{"gathered":"base:tree","stock":{…},"tools":{…}}`，用坏了工具时多一项 `broke`。不推进版本。
+- `{"op":"gather","index":1860,"tool":"base:axe"}` 开始采一个资源点，空手时不写 `tool`。返回 `{"gathering":{"cell":1860,"tool":"base:axe","time":20,"left":20}}`，不推进版本。状态响应也带 `gathering`，没在采时为 null。采完的那次 `step` 响应多一项 `harvest`：`{"spot":"base:tree","cell":1860}`，用坏了工具时加 `broke`，这一份作废时加 `error`（`full` 或 `tool`）。
 - `snapshot`（含 `init` 的结果）多一项 `spots`：每个资源点的 `[格, 资源点 ID]`。资源点不会变，局部更新里没有这一项。
 - `{"op":"take","index":21,"resource":"base:plate","amount":5}` 把机器里的物品取到工厂库存，`put` 反过来。`index` 可以是任意占地格。不写 `amount` 表示能搬多少搬多少。返回 `{"moved":5,"anchor":0,"stock":{…}}`，`moved` 可以是 0。不推进版本，不进撤销历史。
 
