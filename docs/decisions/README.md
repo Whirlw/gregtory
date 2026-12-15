@@ -32,6 +32,7 @@
 | [0015](0015-steel-gate-and-lv-hull.md) | 钢是进低压电的门槛：焦炉、土高炉、橡胶和线缆，低压设备照四层重排，门槛挂在低压机壳上 | 已生效 |
 | [0016](0016-flat-ground-floors-and-rock-cells.md) | 地基是平的，河是地板，山是一格一格的岩体：不做体素地形 | 已生效 |
 | [0017](0017-world-height-from-scenario-and-packs.md) | 世界的高度由场景和数据包一起定，开局地图 64 层；高的世界里层级栏、镜头和山的画法 | 已生效 |
+| [0018](0018-sound-sources-and-mix.md) | 声音分三个来源：uisfx、Suno、Sonniss；播放自己写 | 已生效 |
 
 ## 相关文档
 

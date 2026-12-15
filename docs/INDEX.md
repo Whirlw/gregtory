@@ -32,6 +32,7 @@
 
 - [运维与构建](operations/README.md)
 - [美术流水线](operations/art-pipeline.md)
+- [声音素材](operations/audio.md)
 - [性能测量](operations/benchmarks.md)
 - [桌面版](operations/desktop.md)
 - [手机真机调试](operations/phone.md)
@@ -63,6 +64,7 @@
 - [ADR-0015：钢是进低压电的门槛，低压设备照四层重排](decisions/0015-steel-gate-and-lv-hull.md)
 - [ADR-0016：地基是平的，河是地板，山是一格一格的岩体](decisions/0016-flat-ground-floors-and-rock-cells.md)
 - [ADR-0017：世界的高度由场景和数据包一起定，开局地图 64 层](decisions/0017-world-height-from-scenario-and-packs.md)
+- [ADR-0018：声音分三个来源，自己写播放，不用音效库的运行时](decisions/0018-sound-sources-and-mix.md)
 
 ## 游戏设计（design/）
 

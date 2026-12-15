@@ -62,7 +62,7 @@ export function open(view,models,registry,query){
  // 十九列以后缩到 0.3（1920 宽的桌面浏览器上整片连同粉碎机都在面板左边）。
  if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.3,X+names.length*STEP/2+9.5,Y+shapes.length*STEP/2-2])
  // 测试场景里没意义的界面收起来：产线实验、运行控制、存读档、模式按钮和物品栏。层级栏和转向、复位留着，只动镜头。
- for(const id of ['openLab','pause','speed','tracked','time','save','load','motion','flows','modes'])$(id).hidden=true
+ for(const id of ['openLab','pause','speed','tracked','time','save','load','openSound','motion','flows','modes'])$(id).hidden=true
  // 物品栏只是看不见，也不占地方：调试读数按它的位置算高度，所以不能 display:none。
  Object.assign($('dock').style,{visibility:'hidden',position:'absolute',left:0,right:0,bottom:0})
  $('revision').textContent='材质测试场景'

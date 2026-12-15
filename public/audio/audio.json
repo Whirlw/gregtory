@@ -1,0 +1,32 @@
+{
+ "cues":{
+  "press":{"file":"ui/press.mp3","volume":0.5},
+  "open":{"file":"ui/open.mp3","volume":0.6},
+  "close":{"file":"ui/close.mp3","volume":0.6},
+  "on":{"file":"ui/toggle-on.mp3","volume":0.6},
+  "off":{"file":"ui/toggle-off.mp3","volume":0.6},
+  "pick":{"file":"ui/select.mp3","volume":0.6},
+  "drop":{"file":"ui/deselect.mp3","volume":0.5},
+  "mode":{"file":"ui/check.mp3","volume":0.5},
+  "turn":{"file":"ui/seek.mp3","volume":0.5},
+  "layer":{"file":"ui/progress-step.mp3","volume":0.35,"gap":60},
+  "pause":{"file":"ui/pause.mp3","volume":0.6},
+  "resume":{"file":"ui/play.mp3","volume":0.6},
+  "place":{"file":"ui/snap.mp3","volume":0.8,"vary":0.06},
+  "remove":{"file":"ui/delete.mp3","volume":0.7,"vary":0.06},
+  "link":{"file":"ui/connect.mp3","volume":0.6},
+  "undo":{"file":"ui/undo.mp3","volume":0.6},
+  "blocked":{"file":"ui/blocked.mp3","volume":0.7,"gap":150},
+  "saved":{"file":"ui/success.mp3","volume":0.6},
+  "take":{"file":"ui/add-to-cart.mp3","volume":0.6,"vary":0.04},
+  "put":{"file":"ui/remove-from-cart.mp3","volume":0.6,"vary":0.04},
+  "queue":{"file":"ui/queued.mp3","volume":0.6},
+  "cancel":{"file":"ui/cancel.mp3","volume":0.6},
+  "made":{"file":"ui/complete.mp3","volume":0.45,"gap":400},
+  "gain":{"file":"ui/receive.mp3","volume":0.6,"vary":0.04},
+  "broke":{"file":"ui/warning.mp3","volume":0.7},
+  "news":{"file":"ui/notification.mp3","volume":0.6},
+  "quest":{"file":"ui/achievement.mp3","volume":0.7}
+ },
+ "music":[]
+}

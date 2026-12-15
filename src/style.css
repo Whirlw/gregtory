@@ -56,7 +56,10 @@ header strong{margin-right:4px}
 #tracked{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;line-height:22px;border:1px solid var(--line);clip-path:var(--cut);background:var(--ctlp);color:var(--green)}
 #tracked:empty{display:none}
 #time{color:var(--acc);padding:0 4px}
-#revision{margin-left:auto}
+/* 版本号和绘制次数只占剩下的地方，放不下就截短，不把顶栏挤成两行。 */
+#revision,#calls{min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis}
+#revision{margin-left:auto;flex:1000 1 0}
+#calls{flex:1 1 0}
 main{flex:1;position:relative;min-height:0;overflow:hidden}
 canvas{display:block;image-rendering:pixelated}
 #map{width:100%;height:100%;touch-action:none}
@@ -138,6 +141,18 @@ progress::-moz-progress-bar{background:var(--acc)}
 .narrow #mint>#mintList{grid-template-columns:repeat(6,28px)}
 #mintList p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);line-height:12px}
 #mintList p:first-child{margin-top:0}
+/* 声音面板：三条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
+#sound{flex:none;display:grid;gap:4px}
+#soundRows{display:grid;gap:4px}
+#soundRows label{display:flex;gap:8px;line-height:16px}
+#soundRows label span{width:24px;text-align:right;color:var(--t2);font-variant-numeric:tabular-nums}
+#soundRows input{flex:none;width:100px;height:16px;margin:0 0 0 auto;padding:0;border:0;clip-path:none;background:linear-gradient(var(--lineh),var(--lineh)) 0 7px/100% 2px no-repeat;cursor:pointer}
+#soundRows input:focus-visible{box-shadow:none;outline:1px solid var(--lineh)}
+#soundRows input::-webkit-slider-thumb{appearance:none;width:4px;height:12px;background:var(--acc)}
+#soundRows input::-moz-range-thumb{width:4px;height:12px;border:0;border-radius:0;background:var(--acc)}
+#soundTrack{line-height:12px}
+#openSound{width:24px;padding:0 0 0 6px}
+#openSound svg{display:block}
 /* 手工合成面板：上面一排是排着队的订单，第一格下面的条是这一件的进度，点格子取消；下面是配方列表，每行右边的小按钮一次排五件。 */
 #craft{flex:0 1 auto;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
 #queue{display:flex;flex-wrap:wrap;gap:2px;min-height:28px}
@@ -251,6 +266,8 @@ details[open] summary{margin-bottom:4px}
 .compact :is(#revision,#calls){display:none}
 .narrow header{padding:4px 4px 3px}
 .narrow :is(header strong,#revision,#calls,#status small){display:none}
+/* 沙盒车间的顶栏多一个实验按钮，窄屏让出运行时间，保持一行。 */
+.narrow #openLab:not([hidden])~#time{display:none}
 .narrow #levels{top:4px;right:4px}
 .narrow #gesture{right:4px;bottom:4px}
 .narrow #left{inset:4px 56px 4px 4px}

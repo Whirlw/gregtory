@@ -9,6 +9,7 @@ import {planner} from './route.js'
 import {inspector} from './device.js'
 import {hotbar} from './hotbar.js'
 import {conjurer} from './creative.js'
+import {createSound} from './sound.js'
 import {wheel} from './wheel.js'
 import * as icons from './icons.js'
 import './style.css'
@@ -64,9 +65,11 @@ const view=createView($('map'),size,registry,art,models,calls=>{
 },probe,land)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
-// 本机设置，和存档分开存：动画开关（流体流动、指示灯闪烁）和物流线路层的开关。动画没存过时默认开，系统要求减少动态效果时默认关。
+// 本机设置，和存档分开存：动画开关（流体流动、指示灯闪烁）、物流线路层的开关和音量。动画没存过时默认开，系统要求减少动态效果时默认关。
 // 测试场景里按钮收起，由面板上自己的开关管（见 swatch.js）。
 const prefs='factory.settings.v1',settings=(()=>{try{return JSON.parse(localStorage.getItem(prefs))??{}}catch{return {}}})()
+const keep=()=>{try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}}
+const sound=createSound(settings.sound={on:true,all:80,music:60,ui:60,...settings.sound},keep)
 function motion(on){
  $('motion').setAttribute('aria-pressed',on)
  if(!lab)view.animate(on)
@@ -74,7 +77,7 @@ function motion(on){
 motion(settings.motion??!matchMedia('(prefers-reduced-motion: reduce)').matches)
 $('motion').onclick=()=>{
  settings.motion=$('motion').getAttribute('aria-pressed')!=='true'
- try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
+ keep();sound.cue(settings.motion?'on':'off')
  motion(settings.motion)
 }
 // 物流线路层（管道上的线、节点和排队的圆点）是按需打开的辅助视图，默认关。
@@ -85,7 +88,7 @@ function routes(on){
 routes(!!settings.flows)
 $('flows').onclick=()=>{
  settings.flows=$('flows').getAttribute('aria-pressed')!=='true'
- try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
+ keep();sound.cue(settings.flows?'on':'off')
  routes(settings.flows)
 }
 // 沙盒里三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
@@ -164,6 +167,7 @@ function stow(id){
  if(belt.includes(id)){belt=belt.filter(b=>b!==id);if(hand===id)grab(id)}
  else if((belt=belt.filter(b=>stock[b])).length<4)belt.push(id)
  else return notify('工具栏满了，先拿下一把')
+ sound.cue('pick')
  try{localStorage.setItem(beltKey,JSON.stringify(belt))}catch{}
  held='';ledger(stock)
 }
@@ -186,6 +190,7 @@ function strap(){
  }))
 }
 function grab(id){
+ sound.cue(hand===id?'drop':'pick')
  hand=hand===id?null:id;item=0
  pick(avail()[0],0,true)
 }
@@ -244,7 +249,7 @@ function learn(list,q=[...done]){
  learned=new Set(names)
  const next=ended?.length&&quests.filter(x=>open(x)&&ended.some(e=>x.after?.includes(e.id)))
  const news=[ended?.length&&'任务完成：'+ended.map(x=>x.name).join('、')+(next.length?'，下一个：'+next.map(x=>x.name).join('、'):''),fresh?.length&&'新的设备和配方：'+fresh.join('、')].filter(Boolean)
- if(news.length)notify(news.join('　'))
+ if(news.length)notify(news.join('　'),ended?.length?'quest':'news')
  listed='';recipes();tasks()
 }
 // 任务树：前置都完成了才开启。开着的任务列出目标和进度，有库存就数库存，要造的数地图上有几台；要交付的任务有「交付」按钮，交出去的东西从库存扣掉。
@@ -378,12 +383,14 @@ function reaped(h){
  // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
  if(h.gone){chunks.dig(h.cell);ghost()}
  const s=reg.spots[h.spot],got='+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
- notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got)
+ notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error?'blocked':h.broke?'broke':'gain')
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
 let timeout,speed=1
-function notify(text){
+// 提示多半是说为什么做不成，所以默认配「不行」的声音。
+function notify(text,cue='blocked'){
+ sound.cue(cue)
  clearTimeout(timeout)
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
@@ -391,10 +398,13 @@ function notify(text){
 const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',creative:'只有创造模式能随意拿取物品',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const post=lab?()=>false:connect(data=>{
  if(data.save){
-  try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
+  try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机','saved')}
   catch{notify('保存失败，请检查浏览器存储空间')}
   return
  }
+ // 命令做成了，放它的声音；被核心拒绝的走下面的报错，配「不行」的声音。
+ if(doing)sound.cue(doing)
+ doing=null
  if(data.stopped)return
  // 排队和取消合成的回执：库存、工具和队列。
  if(data.crafting){
@@ -424,12 +434,15 @@ const post=lab?()=>false:connect(data=>{
  $('revision').title='拓扑检查 '+data.visited+' 格'
  $('undo').disabled=!data.undo
  $('message').textContent=''
- if(data.broke)notify(reg.resources[data.broke].name+'用坏了')
+ if(data.broke)notify(reg.resources[data.broke].name+'用坏了','broke')
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
  // 工位建了或拆了，配方能不能做跟着变。
  listed='';recipes()
-},err=>notify(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
+},err=>(doing=null,notify)(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
+ // 队列里的件数在状态里变少，就是刚做好了一件；取消的回执不走这里。
+ const due=s.queue?.reduce((n,o)=>n+o.count,0)
+ if(due<queue.reduce((n,o)=>n+o.count,0))sound.cue('made')
  ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
@@ -442,7 +455,15 @@ const post=lab?()=>false:connect(data=>{
  if(s.index===state.selected&&!plan.active())display(s,registry[chunks.cells[state.selected]])
 })
 // 拆东西和采集带上手里的工具，核心据此判断拆不拆得动、采不采得了、扣谁的耐久。
-const send=cmd=>post(hand&&['edit','hatch','gather'].includes(cmd.op)?{...cmd,tool:hand}:cmd)
+// 每种命令做成了放什么声音，等回执到了才放。
+let doing=null
+const noise=({op,edits,hatch})=>op==='edit'?edits.every(e=>!e[1])?'remove':edits.every(([i,id])=>chunks.cells[i]===id)?'link':'place':op==='hatch'?hatch?'place':'remove':{port:'link',stop:'mode',undo:'undo',take:'take',put:'put',give:'take',void:'put',craft:'queue',cancel:'cancel',gather:'mode'}[op]
+function send(cmd){
+ const sent=post(hand&&['edit','hatch','gather'].includes(cmd.op)?{...cmd,tool:hand}:cmd)
+ // 选中和调速没有回执。按钮上的命令不再补按键声。
+ if(sent&&!['select','speed'].includes(cmd.op)){doing=noise(cmd);if(doing)sound.hush()}
+ return sent
+}
 const display=inspector(reg,send,art,chunks,()=>stock,room)
 const plan=planner(view,registry,send,notify,lack)
 function select(i){
@@ -479,7 +500,7 @@ function ghost(){
 // 建造模式下把待放置的机器顺时针转 90°。
 function spin(){
  if(mode!=='build'||!item||hatch()||registry[item].pipe)return
- rot=(rot+1)%4;ghost()
+ rot=(rot+1)%4;ghost();sound.cue('turn')
 }
 // keep 为真时不放下手里的工具：只有换模式和拿工具本身这么调。
 function pick(next,id=item,keep){
@@ -498,30 +519,33 @@ function pick(next,id=item,keep){
  else select(-1)
  ghost();marks();strap()
 }
-const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id),!!scenario.stock)
+const bar=hotbar(registry,reg,art,models,id=>{
+ const off=mode==='build'&&id===item
+ sound.cue(off?'drop':'pick');pick(off?'modify':'build',off?0:id)
+},!!scenario.stock)
 // 创造模式的物品面板，平时是 null。要在物品栏之后建：机器物品的图标是物品栏画出来的缩略图。
 const mint=scenario.creative?conjurer(reg,sign,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
-// 左边的面板：创造、库存、合成、任务，各有一个顶栏按钮和一个关闭按钮。窄屏放不下两块，开一块就收起别的。
+// 左边的面板：创造、库存、合成、任务、声音，各有一个顶栏按钮和一个关闭按钮。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow')
-const panels={mint:['openMint','closeMint'],stock:['bag','closeStock'],craft:['make','closeCraft'],quest:['task','closeQuest']}
+const panels={mint:['openMint','closeMint'],stock:['bag','closeStock'],craft:['make','closeCraft'],quest:['task','closeQuest'],sound:['openSound','closeSound']}
 function panel(id,open){
  $(id).hidden=!open;$(panels[id][0]).setAttribute('aria-pressed',open)
  if(open&&narrow())for(const other in panels)if(other!==id)panel(other,false)
 }
 for(const [id,[toggle,close]] of Object.entries(panels)){
- $(toggle).onclick=()=>panel(id,$(id).hidden)
- $(close).onclick=()=>panel(id,false)
+ $(toggle).onclick=()=>{sound.cue($(id).hidden?'open':'close');panel(id,$(id).hidden)}
+ $(close).onclick=()=>{sound.cue('close');panel(id,false)}
 }
 // 带任务树的世界一开局就摊开任务面板，告诉玩家第一步做什么；创造模式摊开的是物品面板。窄屏上不挡地图，留给玩家自己点开。
 $('openMint').hidden=!mint
 if(economy&&!narrow())mint?panel('mint',true):quests.length&&panel('quest',true)
-const cycle=()=>{const list=avail();pick(list[(list.indexOf(mode)+1)%list.length],item,true)}
+const cycle=()=>{const list=avail();if(list.length>1)sound.cue('mode');pick(list[(list.indexOf(mode)+1)%list.length],item,true)}
 // 有库存的场景没有撤销：摆错了拆掉重摆，材料原价退回。
 if(economy){$('modes').classList.add('kit');pick('modify',0)}
 $('tool').onclick=cycle
 $('spin').onclick=spin
 if(!economy){$('toolIcon').innerHTML=icons.modes[mode];$('hint').textContent=hints[mode]}
-$('closeDevice').onclick=()=>select(-1)
+$('closeDevice').onclick=()=>{sound.cue('close');select(-1)}
 $('save').onclick=()=>send({op:'save'})
 $('load').onclick=()=>{
  try{
@@ -533,11 +557,13 @@ $('load').onclick=()=>{
 function setSpeed(){
  send({op:'speed',speed:$('pause').textContent==='继续'?0:speed})
 }
-$('pause').onclick=()=>{$('pause').textContent=$('pause').textContent==='暂停'?'继续':'暂停';setSpeed()}
+$('pause').onclick=()=>{$('pause').textContent=$('pause').textContent==='暂停'?'继续':'暂停';sound.cue($('pause').textContent==='继续'?'pause':'resume');setSpeed()}
 $('speed').onclick=()=>{speed=speed===1?5:speed===5?20:1;$('speed').textContent=speed+'×';setSpeed()}
 send({op:'init',packs,scenario})
 function layer(z){
+ const old=state.layer
  state.layer=Math.min(size[2]-1,Math.max(0,z))
+ if(state.layer!==old)sound.cue('layer')
  hovered=-1;disc.close();plan.level(state.layer);sync();ghost();marks()
 }
 // 层级条：按下或拖动，跳到指针所在高度的那一层。
@@ -552,7 +578,7 @@ $('level').onpointerdown=$('level').onpointermove=e=>{
 function reach(){if(state.selected>=0)layer(chunks.point(state.selected)[2])}
 $('info').onclick=reach
 // 层级可见性：切换当前层上方各层的显示。
-function above(){state.above=!state.above;sync();marks()}
+function above(){state.above=!state.above;sound.cue(state.above?'on':'off');sync();marks()}
 // 层级栏的按钮：悬停或聚焦时在层级栏左边显示说明，与按钮顶边对齐。
 for(const [id,icon,title,key,text,act] of [
  ['above',icons.eye,'切换层级可见性','V','切换当前层级<em>上方</em>造物的可见性。',above],
@@ -573,13 +599,16 @@ for(const [id,icon,title,key,text,act] of [
 $('rotate').onclick=()=>view.rotate(Math.PI/2)
 $('home').onclick=view.home
 $('undo').onclick=()=>send({op:'undo'})
+// 放下手里的东西，回到空手。
+function rest(){if(item||hand)sound.cue('drop');pick('modify',0)}
 const pans={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]}
 window.onkeydown=e=>{
  if(document.querySelector('dialog[open]')||e.target.matches?.('input,select'))return
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
  else if(e.ctrlKey||e.metaKey){if(key==='z'&&!economy){e.preventDefault();$('undo').click()}}
- else if(key==='escape')pick('modify',0)
+ else if(key==='escape')rest()
+ else if(key==='m')sound.toggle()
  else if(key==='tab'){e.preventDefault();if(item||economy)cycle()}
  else if(key==='e'||key==='q')layer(state.layer+(key==='e'?1:-1))
  else if(key==='v')above()
@@ -617,6 +646,7 @@ bind($('map'),view,{
   if(look()){
    const again=i===state.selected
    select(i)
+   if(i>=0&&chunks.cells[i])sound.cue('pick')
    // 点到管道：鼠标直接弹出连接圆盘；触屏先选中，再点一次才弹出。
    if(dial()&&i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||again))disc.open(i)
    else disc.close()
@@ -661,7 +691,7 @@ bind($('map'),view,{
  cancel(){dialing=false;plan.cancel()},
  anchor:()=>plan.anchor(),
  wheel:step=>{if(!dialing)layer(state.layer+step)},
- menu:()=>pick('modify',0),
+ menu:rest,
  // 正在做的镜头手势：pan、turn、lean，或 null 表示没有。
  camera(kind){
   const g=$('gesture')
