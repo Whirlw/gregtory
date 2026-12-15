@@ -2,16 +2,10 @@ import * as T from 'three'
 const span=16
 export const pitch=1.16
 const FACES=['east','south','west','north','up','down']
-// 山顶长不长苔：5 格一个采样点、中间平滑过渡的噪声，再掺一点逐格的，所以苔是一团一团、边上零碎的，不是方块；越高的山顶越少。
 const noise=(x,y)=>{
  let h=Math.imul(x,374761393)^Math.imul(y,668265263)
  h=Math.imul(h^h>>>13,1274126177)
  return ((h^h>>>16)>>>0)/4294967296
-}
-const MOSS=[.56,.46,.34]
-const mossy=(x,y,z)=>{
- const a=Math.floor(x/5),b=Math.floor(y/5),u=x/5-a,v=y/5-b,s=t=>t*t*(3-2*t),mix=(p,q,t)=>p+(q-p)*t
- return mix(mix(noise(a,b),noise(a+1,b),s(u)),mix(noise(a,b+1),noise(a+1,b+1),s(u)),s(v))*.8+noise(x+91,y)*.2<(MOSS[z]??.3)
 }
 // 占地的宽、深、高：朝向为奇数时宽深互换。朝向是俯视顺时针转过几个 90°。
 export function extent(item,rot=0){
@@ -188,13 +182,16 @@ export class Chunks{
   }
   for(let y=top;y<Math.min(top+span,this.h);y++)for(let x=left;x<Math.min(left+span,this.w);x++){
    const i=this.index(x,y,z),id=this.cells[i],spot=this.spots.get(i)
-   // 岩体：露着的画成岩石，顶上没有岩体的按位置挑一种顶面；埋着的是一块黑，切层时看到的山体内部。
+   // 岩体：露着的画成岩石，同层顶面相接；埋着的是一块黑，切层时看到的山体内部。
    if(spot?.rock){
     const top=z+1===this.n||!this.rock(i+layer),side=top?(y>0&&!this.rock(i-this.w)?1:0)|(x+1<this.w&&!this.rock(i+1)?2:0)|(y+1<this.h&&!this.rock(i+this.w)?4:0)|(x>0&&!this.rock(i-1)?8:0):0
-    // 外沿的坡只用两种样子，山顶里面的用四种：少几种模型，少几次绘制。
-    add(models.rock(spot,this.bare(i),top?1+((x*7+y*13+(x^y)*5)&(side?1:3)):0,side,top&&mossy(x,y,z)),i);continue
+    add(models.rock(spot,this.bare(i),top,side),i);continue
    }
-   if(spot){add(models.tile(spot),i);continue}
+   if(spot){
+    // 树和矿块各缓存两个朝向，仍按区块合批。半圈不改变占地和拾取锚点。
+    const rot=(spot.class==='wood'||spot.class==='stone')&&noise(x,y)>.5?2:0
+    add(models.tile(spot,{rot}),i);continue
+   }
    if(!id||this.owner[i]!==i)continue
    const item=this.registry[id],port=this.ports.get(i)
    if(item.type==='pipe'){add(models.tile(item,{links:this.links[i],above:machine(i+layer),below:machine(i-layer)}),i);continue}
@@ -221,7 +218,16 @@ export class Chunks{
    mesh.userData.pipe=!!model.rock||this.registry[this.cells[indices[0]]]?.type==='pipe'
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
-    mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch,y))
+    matrix.makeTranslation(x,z*pitch,y)
+    const spot=this.spots.get(i)
+    if(spot?.class==='wood')matrix.elements[5]=.78+.22*noise(x+37,y)
+    // 两格见方的露头在占地内缩放、偏移，避免相邻矿块排成等距的队列。
+    if(spot?.class==='stone'&&!spot.rock&&spot.size[0]===2&&spot.size[1]===2){
+     const scale=.68+.32*noise(x+19,y),margin=1-scale
+     matrix.makeScale(scale,scale,scale)
+     matrix.setPosition(x+margin*(noise(x,y+15)*1.5-.25),z*pitch,y+margin*(noise(x+12,y)*1.5-.25))
+    }
+    mesh.setMatrixAt(j,matrix)
    })
    mesh.computeBoundingSphere()
    group.add(mesh)

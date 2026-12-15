@@ -16,7 +16,7 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  renderer.setClearColor(0x0b0e17)
  // 投影：平行光打一张硬边的阴影图，机器之间互相遮挡，也落在地面上。阴影图只跟着镜头看得见的那一片走，
  // 中心按阴影图的像素取整，平移镜头时影子边缘不抖。阴影图 2048² 不便宜，只在结果可能变了时重画（见 shadows）。
- const light=new T.DirectionalLight(0xfff4e0,2.3),sun=new T.Vector3(-4,8,3).normalize(),MAP=2048
+ const light=new T.DirectionalLight(0xfff4e0,2.3),sun=new T.Vector3(-5,7,4).normalize(),MAP=2048
  const aim0=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(sun,new T.Vector3(),new T.Vector3(0,1,0))),aim1=aim0.clone().invert()
  light.castShadow=true
  light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.0004;light.shadow.normalBias=.02
@@ -41,10 +41,11 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  ctx.fillStyle='#192632';ctx.fillRect(0,0,64,2);ctx.fillRect(0,0,2,64)
  ctx.fillStyle='#455766';ctx.fillRect(5,5,3,3)
  const ground=new T.CanvasTexture(tile)
+ ground.magFilter=ground.minFilter=T.NearestFilter;ground.generateMipmaps=false
  ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
  const floor=flat(soil?.material??new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
  // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。影子不是黑的，是压暗的蓝紫，和机器暗面的色偏一个方向。
- const shade=flat(new T.ShadowMaterial({color:0x161a44,opacity:.46}),-.015)
+ const shade=flat(new T.ShadowMaterial({color:0x202453,opacity:.53}),-.015)
  shade.receiveShadow=true
  // 当前层的半透明网格板：下层透过它压暗可见。按画布像素逐点判断，线宽恒为 1 像素、硬边，不随缩放糊开。
  // 网格分级：间距 1、4、16、64 格……取画面上间距不小于 16 像素的最细一级画暗线，再粗一级画亮线；缩小时细线整级消失。
@@ -73,6 +74,8 @@ void main(){
  // 网格板和建造虚影在描边之后另画一遍，不参与描边。
  const front=new T.Scene(),ghosts=new T.Group()
  scene.add(floor,shade);front.add(sheet,ghosts)
+ const details=soil?.details??[]
+ for(const d of details)scene.add(d.mesh)
  // 建造预览：半透明的模型本体。冲突格上已有的物体整个叠一层红色（同指针扫过的提亮），待拆格另加红框。
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
@@ -253,7 +256,7 @@ void main(){
  }
  float v=floor(min(1.,o/c*14.)*3.+.4)/3.;
  if(v<=0.)discard;
- gl_FragColor=vec4(.02,.03,.06,v*.5);
+ gl_FragColor=vec4(.02,.03,.06,v*.58);
 }`,
  })
  // 泛光：把发光缓冲横竖各做一遍高斯模糊（先横着画进 haze，再竖着直接加到画面上），发光件周围就有一圈同色的光。
@@ -308,7 +311,7 @@ void main(){
  // 阴影图要不要重画。投影的只有区块里的机器和管道（地面、阴影板、虚影都不投影），所以只看三件事：
  // 投影的网格换了没有（区块重建换成新对象、层的显隐都会让列表变），阴影相机挪了没有（update 里比），
  // 画布换了尺寸或 WebGL 上下文恢复。指针扫过、选中、转镜头都不重画。
- let stale=true,casts=[]
+ let stale=true,casts=null
  canvas.addEventListener('webglcontextrestored',()=>{stale=true;draw()})
  const meter=probe?createMeter(renderer,probe):null,info=renderer.info.render
  // 动画：流体和闪烁的发光按 models.tick 一格一格跳，每秒 10 跳。平时画面仍是按需重画，不开每帧循环：
@@ -338,17 +341,22 @@ void main(){
   edges.uniforms.sel.value=kind?selected+1:-1
   if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
   const list=meshes()
-  if(list.length!==casts.length||list.some((m,i)=>m!==casts[i]))stale=true
+  if(list.length!==casts?.length||list.some((m,i)=>m!==casts[i])){
+   stale=true
+   for(const d of details)d.sync(chunks)
+  }
   casts=list
   for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
   // 地面只写深度不写编号：编号缓冲里它仍算背景，接触压暗要用它的深度。
   floor.material=blank;shade.visible=false
+  for(const d of details)d.mesh.visible=false
   renderer.setClearColor(0,0);renderer.setRenderTarget(ids)
   meter?.begin(0);renderer.render(scene,camera);meter?.end(0)
   for(const m of list)m.material=m.userData.material
   // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
   if(aim){lit=aim.length?read(...aim):-1;aim=null}
   glows.uniforms.lit.value=lit>=0?lit+1:-1
+  for(const d of details)d.mesh.visible=true
   floor.material=paved;shade.visible=true;renderer.setClearColor(0x0b0e17,1)
   // 放在主画面这一遍：编号缓冲那一遍换了材质、藏了阴影板，不能在那时画阴影图。
   if(stale){renderer.shadowMap.needsUpdate=true;stale=false}

@@ -22,6 +22,13 @@ export async function loadLab(){
  const world=query.get('world')??(query.has('creative')||query.has('lab')?'workshop':'start')
  if(!/^[a-z0-9_-]+$/.test(world))throw Error('invalid world '+world)
  const [ids,scenario]=await Promise.all([read('/pack.json'),read('/'+world+'.json')])
+ // 林缘试摆共用开局地形，只在预览里放机器、免材料，存档另用一个键。
+ const showcase=world==='start'&&query.has('showcase')
+ if(showcase){
+  delete scenario.stock
+  for(const [x,y,name] of [[28,35,'bench'],[31,35,'furnace'],[33,28,'boiler'],[36,28,'forge_hammer'],[37,33,'macerator'],[32,37,'chest']])
+   scenario.fixtures.push([x+y*scenario.size[0],'base:'+name,0])
+ }
  const packs=await Promise.all(ids.map(async id=>{
   if(!/^[a-z0-9_-]+$/.test(id))throw Error('invalid pack '+id)
   const pack=await read('/mods/'+id+'.json')
@@ -32,7 +39,7 @@ export async function loadLab(){
  const registry=[null,...Object.values(reg.machines)]
  for(const m of registry)if(m?.parts)validateModel(m,M)
  showReports(reg,scenario,reports)
- return {registry,reg,packs,scenario,size:scenario.size,world}
+ return {registry,reg,packs,scenario,size:scenario.size,world:showcase?'showcase':world}
 }
 function showReports(reg,scenario,reports){
  function amount(id,n){

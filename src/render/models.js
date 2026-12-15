@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {rockGrain} from './ground.js'
 import {turn} from './chunks.js'
 
 // 模型坐标以 1/16 格为单位：x 向东，y 向南（默认镜头看到的正面），h 向上，各取 0–16。
@@ -15,7 +16,7 @@ const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
 // 流体：w 是不透明度，1 不透明，小于 1 时同玻璃一样抖动挖掉；g 是流速，0 静止只有波纹，1 最快（每跳一下前进一单位）。
 // 发光：w 是闪法，0 常亮，0.5 左右慢闪（约 1 秒亮 1 秒暗，暗时不全黑），1 像火一样乱跳；g 不用。
 // 木：w 是新旧，越旧板与板的深浅差得越多；g 不用。
-// 砖石：w 是新旧，越旧砖与砖的深浅差得越多；g 选纹理，0 是砖缝，1 是混凝土那样的颗粒。
+// 砖石：w 是新旧，越旧砖与砖的深浅差得越多；g 选纹理，0 是砖缝，1 是混凝土那样的颗粒，2 是叶簇，3 是草坡。
 // 类别决定受光分几档、有没有高光、表面带什么纹理，都在下面的着色器里；零件只说自己是哪种材质。
 const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
@@ -27,7 +28,7 @@ export const M={
  water:mt(5,0x2f78b8,1,.3),slurry:mt(5,0x6e6556,1,.12),
  lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
  wood:mt(7,0x8e6842,.5,0),
- brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),ore:mt(8,0x5f5348,.6,1),leaf:mt(8,0x4f7d3c,.7,1),
+ brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),ore:mt(8,0x5f5348,.6,1),leaf:mt(8,0x4f7d3c,.7,2),
 }
 // 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
 const moving=(k,w)=>k===5||k===6&&w>0
@@ -70,10 +71,11 @@ uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
 #define uQuant 1.
 #endif
 uniform float uTick;
+uniform sampler2D uRockGrain;
 `+LEVEL+`
 // 冷暖色偏，全场一个：影子里的面偏蓝紫，受光的面偏暖黄，中间那档接近本色。灰的东西（灰漆、石头）靠它带上颜色，
 // 不然亮面和暗面只是同一个灰的深浅。b 是分档后的亮度。
-vec3 tone(float b){return mix(vec3(.8,.9,1.24),vec3(1.14,1.05,.88),smoothstep(.42,.9,b));}
+vec3 tone(float b){return mix(vec3(.74,.88,1.3),vec3(1.24,1.1,.85),smoothstep(.42,.98,b));}
 // 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
  float sky=mix(.52,.78,smoothstep(-.4,.65,r.y));
@@ -93,7 +95,7 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  if(f.z>0.)e=min(f.x,f.z-f.x);
  if(f.w>0.)e=min(e,min(f.y,f.w-f.y));
  // 每类材质：三档底亮度、面内明暗的落差、横纹和颗粒的强弱、高光的宽窄和强弱、亮边的强弱、量化的档数。
- vec3 lv=paint?vec3(.5,.77,1.):vec3(.46,.6,.82);
+ vec3 lv=paint?vec3(.46,.8,1.16):vec3(.42,.65,1.);
  // 光洁度 m.z：金属越亮拉丝越明显、颗粒越细；橡胶越光颗粒越淡。
  float rows=(metal?mix(.02,.14,m.z):paint?.035:0.)*uRows,grain=(metal?mix(.1,.025,m.z):paint?.012:mix(.12,.05,m.z))*uGrain,steps=(metal?7.:paint?12.:7.)+uSteps;
  float b=lit>.62?lv.z:sun?lv.y:lv.x,spec=0.,worn=0.;
@@ -209,7 +211,7 @@ vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  float lit=dot(N,L)*s;
  vec2 u1=dFdx(f.xy),u2=dFdy(f.xy),w=sqrt(u1*u1+u2*u2);
  float q=max(w.x,w.y),fade=1.-smoothstep(.55,1.,q),far=1.-smoothstep(2.,4.,q);
- float b=lit>.62?.94:lit>.16?.72:.5,j=0.;
+ float b=lit>.62?1.26:lit>.16?.82:.46,j=0.;
  float k=(hash(floor(f.xy)+.5)-.5)*fade;
  if(m.x<7.5){
   // 木：木板顺着面的长边，宽 4 单位，板缝居中压在 4 的整数倍上（面宽是 4 的倍数时两边各露半条缝）。
@@ -243,6 +245,28 @@ vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
   b+=(max(rim.x*sh.x,rim.y*sh.y)*.2-max(dim.x*sh.x,dim.y*sh.y)*.1)*on;
   vec2 d=(vec2(hash(vec2(floor(x/8.),row)+3.),hash(vec2(floor(x/8.),row)+5.))-.5)*.4*far*uBend;
   if(tl>0.&&bl>0.)b+=clamp((dot(normalize(N+hand*(T/tl*d.x+B/bl*d.y)),L)-dot(N,L))*on*.8,-.1,.12);
+ }else if(m.z>3.5){
+  // 顺着岩面铺连续石纹，暗纹偏冷，浅色矿物细纹略暖。
+  float vein=texelFetch(uRockGrain,ivec2(floor(f.xy))&ivec2(255),0).r-.5;
+  base*=vec3(.83+vein*.14,.95,1.09-vein*.12);
+  b=(.44+.65*lit)*(1.+vein*1.23);
+ }else if(m.z>2.5){
+  // 砂岩层理沿相邻岩柱连续，浅色风化顶过渡到赭色岩壁和深褐基底。
+  float patchTone=hash(floor(f.xy/8.));
+  float h=floor(f.z+patchTone*1.6+hash(floor(f.xy/3.))*.6);
+  if(h<5.)base*=vec3(.43,.34,.31);
+  else if(h<12.)base*=h==8.?vec3(.84,.7,.63):vec3(.68,.51,.42);
+  else if(h<14.)base*=vec3(.89,.74,.59);
+  // 只在平顶积土长草，破碎边缘露出薄土，岩壁保留层理。
+  if(f.w>-.2){
+   float cover=f.w+.65*(patchTone-.5)+.34*(hash(floor(f.xy/3.))-.5);
+   if(cover>.38)base=cover>.54?vec3(.17,.30,.055):vec3(.33,.215,.105);
+  }
+  b=(.46+.63*lit)*(1.+(patchTone-.5)*.09+k*.1);
+ }else if(m.z>1.5){
+  // 叶簇沿枝头成片，缩小时收掉小亮点。
+  float tuft=hash(floor(f.xy/vec2(4.,3.))+7.);
+  b+=((tuft>.77?.18:tuft<.21?-.15:0.)*far+k*.19)*min(1.,b);
  }else{
   // 混凝土：只有颗粒和 4 单位见方的深浅斑。
   b+=k*.08*uGrain+(hash(floor(f.xy/4.)+7.)-.5)*.06*far;
@@ -258,15 +282,28 @@ export function createModels(art,resources,hatches={}){
  if(art.texture)material.map=art.texture
  material.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,knobs,clock)
+  sh.uniforms.uRockGrain={value:rockGrain}
   // vPhase：每台机器（实例）一个 0–1 的相位，按实例所在的格算；物品栏图标是普通网格，没有实例矩阵，相位取 0。
   sh.vertexShader=sh.vertexShader.replace('void main() {',`attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;
 void main() {
-vMat=mat;vFace=face;vFlat=normalMatrix*normal;
+vMat=mat;vFace=face;vec3 flatNormal=normal;
 #ifdef USE_INSTANCING
+if(mat.z>3.5){
+ // 以世界坐标拼接岩面，立壁按朝向展开，高度跨层连续。
+ vec3 p=(position+instanceMatrix[3].xyz+.5)*16.;
+ vFace.xy=normal.y>.9?p.xz:vec2(abs(normal.x)>.5?p.z:p.x,p.y);
+}else if(mat.z>2.5){
+ vec2 p=position.xz+instanceMatrix[3].xz+.5;
+ float cover=normal.y>.99?sin(dot(p,vec2(.94,.58)))+.73*cos(dot(p,vec2(.43,-1.26))):-2.;
+ vFace=vec4(p*16.,position.y*16.,cover);
+}
+// 树高由实例矩阵的 Y 缩放控制，斜面的法线要做反向缩放。
+flatNormal.y*=instanceMatrix[0].x/instanceMatrix[1].y;
 vPhase=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
 #else
 vPhase=0.;
 #endif
+vFlat=normalMatrix*flatNormal;
 `)
   sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;'+SURFACE+'\nvoid main() {').replace('#include <opaque_fragment>',`
   #if NUM_DIR_LIGHTS>0
@@ -328,8 +365,8 @@ vPhase=0.;
    for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*(r||o.top),len/U,-1],j*4)
    g.setAttribute('face',new T.BufferAttribute(f,4))
    // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
+   if(n<8)g.computeVertexNormals()
    if(n<8&&!brick){
-    g.computeVertexNormals()
     // 料斗等棱台按每块斜板算反射。沿板宽投影，避免上下口宽度不同造成三角形接缝。
     const width=2*Math.max(r0,r1)*Math.sin(Math.PI/n)/U,normal=g.attributes.normal
     for(const {start,count,materialIndex:m} of g.groups)if(!m)for(let j=start;j<start+count;j++){
@@ -835,25 +872,30 @@ vPhase=0.;
  }
  // 岩体：山的一格，四壁贴齐格边，一格挨一格连成整座山，所以不由数据包给零件，在这里统一画。
  // 身子往下多伸一个层间距，叠在别的岩体上面时把两层之间的缝填上。
- // top 为 0 是上面还压着岩体的：一块直上直下的石头。露天的是 1 到 4 四种，高矮、深浅各差一点，连起来的山顶不是一块平板；
+ // top 表示露天，同层顶面接平，石纹跨过格边。
  // side 是四位掩码（北、东、南、西），同一层的那一侧没有岩体时，顶面朝那边收成斜坡，山的外沿是坡，不是台阶。
  // open 为假是埋在里面的岩体：一块压暗的石头，只在切层时看得到，分不出里面是什么。
- const SHADE=[1,.88,1.07,.94],TALL=[16,15,16,14],LEAN=[6,8,5,7]
- // 山岩两个颜色：顶面是浅的灰白石（受光后偏暖），石壁和坡面是暗一号的褐石，背光的壁被全场的冷暖色偏带成蓝紫。
- // 整座山一个中性灰的话，和灰漆的机器、岩地糊成一片；全用褐色又和泥地分不开。数据包给了 tint 的岩体顶和壁都用它自己的颜色，不长苔。
- // moss 是这一格的顶上长了苔：顶面换成草绿，石壁不变。
- const CAP=0x7c7a78,WALL=0x826f5f
- const stone=(tint,k=1)=>mt(8,new T.Color(tint).multiplyScalar(k).getHex(),.5,1)
- function rock(item,open,top,side,moss){
-  moss=moss&&item.tint==null
-  const key='rock|'+item.id+'|'+(open?top+'|'+side+(moss?'|m':''):'x'),m=model(key,b=>{
+ // 山岩用浅灰顶和冷灰壁。数据包给了 tint 的岩体顶和壁都用它自己的颜色，不长苔。
+ const CAP=0xbac0c6,WALL=0x8c9198
+ const stone=(tint,k=1,grain=4)=>mt(8,new T.Color(tint).multiplyScalar(k).getHex(),.5,grain)
+ function rock(item,open,top,side){
+  const hill=item.id==='base:hill'
+  const key='rock|'+item.id+'|'+(open?top+'|'+side:'x'),m=model(key,b=>{
    const lo=-GAP*2
-   if(!open)return b.solid([0,0,lo],[16,16,16],stone(0x302b2b),{bevel:0,hide:'b'})
+   if(!open)return b.solid([0,0,lo],[16,16,16],stone(0x302b2b,1,1),{bevel:0,hide:'b'})
+   if(hill){
+    const sandstone=mt(8,0xc8aa82,.5,3)
+    if(!top)return b.solid([0,0,lo],[16,16,16],sandstone,{bevel:0,hide:'b'})
+    const ns=(side&5)===5?7:12,ew=(side&10)===10?7:12
+    const inset=[side&1?ns:0,side&2?ew:0,side&4?ns:0,side&8?ew:0]
+    b.solid([0,0,lo],[16,16,14],sandstone,{hide:'b',inset,rise:side?9:0})
+    return
+   }
    if(!top)return b.solid([0,0,lo],[16,16,16],stone(item.tint??WALL,.72),{bevel:0,hide:'b'})
    // 石壁和坡面用压暗的石色，顶上另盖一片浅色的顶：朝南的坡和顶面受光同一档，不分色的话连成一片，看不出哪是坡哪是顶。
-   const v=top-1,g=LEAN[v],[n,e,s,w]=[1,2,4,8].map(bit=>side&bit?g:0),h=TALL[v]
-   b.solid([0,0,lo],[16,16,h],stone(item.tint??WALL,SHADE[v]*.72),{hide:'b',rise:side?10:0,inset:[n,e,s,w]})
-   b.solid([w,n,h-.5],[16-e,16-s,h+.5],moss?stone(0x5c7a3c,SHADE[v]):stone(item.tint??CAP,SHADE[v]*1.12),{bevel:0,hide:'b'})
+   const [n,e,s,w]=[1,2,4,8].map(bit=>side&bit?3:0),h=16
+   b.solid([0,0,lo],[16,16,h],stone(item.tint??WALL,.72),{hide:'b',rise:side?10:0,inset:[n,e,s,w]})
+   b.solid([w,n,h-.5],[16-e,16-s,h+.5],stone(item.tint??CAP,1.12),{bevel:0,hide:'b'})
   })
   m.rock=true
   return m

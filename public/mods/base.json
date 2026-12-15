@@ -4797,68 +4797,119 @@
           "center": [
             1,
             1,
-            2.05
+            1.95
           ],
           "size": [
-            2.8,
-            2.8,
-            0.7
+            2.18,
+            2.18,
+            0.66
           ],
           "material": "leaf",
-          "color": "#3f6b33",
-          "bottom": 0.7,
+          "color": "#335b35",
+          "top": 1,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.94,
+            1.02,
+            2.69
+          ],
+          "size": [
+            2.68,
+            2.68,
+            1.1
+          ],
+          "material": "leaf",
+          "color": "#497a38",
+          "top": 0.68,
           "sides": 7
         },
         {
           "shape": "drum",
           "center": [
-            1,
-            1,
-            2.85
+            0.55,
+            0.72,
+            3.44
           ],
           "size": [
-            2.8,
-            2.8,
-            0.9
+            1.95,
+            1.95,
+            1.22
           ],
           "material": "leaf",
-          "color": "#4b7a3a",
-          "top": 0.93,
-          "sides": 7
+          "color": "#669536",
+          "top": 0.46,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1.05,
-            0.95,
-            3.75
+            1.63,
+            1.28,
+            3.19
           ],
           "size": [
-            2.6,
-            2.6,
-            0.9
+            1.7,
+            1.7,
+            1.25
           ],
           "material": "leaf",
-          "color": "#588a43",
-          "top": 0.7,
-          "sides": 7
+          "color": "#598b36",
+          "top": 0.48,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
-            0.95,
-            1,
-            4.55
+            0.77,
+            1.79,
+            2.86
           ],
           "size": [
-            1.8,
-            1.8,
-            0.7
+            1.38,
+            1.38,
+            0.79
           ],
           "material": "leaf",
-          "color": "#66994c",
-          "top": 0.33,
-          "sides": 7
+          "color": "#79a644",
+          "top": 0.45,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.42,
+            0.58,
+            3.48
+          ],
+          "size": [
+            1.46,
+            1.46,
+            0.87
+          ],
+          "material": "leaf",
+          "color": "#82aa3f",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.03,
+            1,
+            4.18
+          ],
+          "size": [
+            1.81,
+            1.81,
+            1.26
+          ],
+          "material": "leaf",
+          "color": "#88b842",
+          "top": 0.42,
+          "sides": 6
         }
       ]
     },
@@ -4899,51 +4950,68 @@
           "center": [
             0.5,
             0.5,
-            1.7
-          ],
-          "size": [
-            1.9,
-            1.9,
-            1.4
-          ],
-          "material": "leaf",
-          "color": "#2f5a3a",
-          "top": 0.45,
-          "sides": 7
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.5,
-            0.5,
-            2.9
-          ],
-          "size": [
-            1.5,
-            1.5,
-            1.4
-          ],
-          "material": "leaf",
-          "color": "#386845",
-          "top": 0.4,
-          "sides": 7
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.5,
-            0.5,
-            4.15
-          ],
-          "size": [
-            1.1,
-            1.1,
             1.5
           ],
+          "size": [
+            1.98,
+            1.98,
+            1.45
+          ],
           "material": "leaf",
-          "color": "#437650",
-          "top": 0,
+          "color": "#205143",
+          "top": 0.38,
           "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            2.3
+          ],
+          "size": [
+            1.76,
+            1.76,
+            1.62
+          ],
+          "material": "leaf",
+          "color": "#2e7050",
+          "top": 0.29,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            3.13
+          ],
+          "size": [
+            1.38,
+            1.38,
+            1.64
+          ],
+          "material": "leaf",
+          "color": "#438656",
+          "top": 0.23,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            4.05
+          ],
+          "size": [
+            1,
+            1,
+            1.86
+          ],
+          "material": "leaf",
+          "color": "#65a45c",
+          "top": 0,
+          "sides": 6
         }
       ]
     },
@@ -4964,85 +5032,87 @@
         {
           "shape": "drum",
           "center": [
-            0.25,
-            0.4,
-            0.4
-          ],
-          "size": [
-            1.2,
-            1.2,
-            0.8
-          ],
-          "material": "concrete",
-          "sides": 6,
-          "top": 0.65
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1,
-            0.85,
-            0.275
-          ],
-          "size": [
-            0.9,
-            0.9,
-            0.55
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#767a78"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.95,
-            0,
-            0.2
-          ],
-          "size": [
-            0.7,
-            0.7,
-            0.4
-          ],
-          "material": "concrete",
-          "sides": 6,
-          "top": 0.55,
-          "color": "#808482"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.2,
-            1.2,
-            0.125
-          ],
-          "size": [
-            0.5,
-            0.5,
-            0.25
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#6f7370"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1.3,
-            0.35,
-            0.1
-          ],
-          "size": [
+            0.31,
             0.36,
-            0.36,
-            0.2
+            0.35
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.7
           ],
           "material": "concrete",
-          "sides": 5,
-          "top": 0.6
+          "color": "#88898c",
+          "top": 0.66,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.01,
+            0.91,
+            0.26
+          ],
+          "size": [
+            0.97,
+            0.97,
+            0.52
+          ],
+          "material": "concrete",
+          "color": "#666974",
+          "top": 0.68,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.01,
+            1.1,
+            0.16
+          ],
+          "size": [
+            0.73,
+            0.73,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#666974",
+          "top": 0.64,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            -0.02,
+            0.16
+          ],
+          "size": [
+            0.62,
+            0.62,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#88898c",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.34,
+            0.34,
+            0.7
+          ],
+          "size": [
+            0.96,
+            0.96,
+            0.54
+          ],
+          "material": "concrete",
+          "color": "#abaab0",
+          "sides": 6,
+          "top": 0.58
         }
       ]
     },
@@ -5064,170 +5134,172 @@
         {
           "shape": "drum",
           "center": [
-            0.45,
-            0.5,
-            0.03
+            0.42,
+            0.47,
+            0.085
           ],
           "size": [
-            1.84,
-            1.84,
-            0.06
+            1.52,
+            1.52,
+            0.17
           ],
           "material": "concrete",
           "sides": 7,
-          "color": "#8a8d8a"
+          "top": 0.8,
+          "color": "#93867a"
         },
         {
           "shape": "drum",
           "center": [
-            1.55,
-            0.5,
-            0.04
+            1.56,
+            0.55,
+            0.07
           ],
           "size": [
-            1.84,
-            1.84,
-            0.08
-          ],
-          "material": "concrete",
-          "sides": 8,
-          "color": "#93968f"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.1,
-            0.2,
-            0.152
-          ],
-          "size": [
-            0.34,
-            0.34,
-            0.203
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#4f535c"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.8,
-            0.1,
-            0.134
-          ],
-          "size": [
-            0.26,
-            0.26,
-            0.167
-          ],
-          "material": "concrete",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#5a5f6b"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1.5,
-            0.7,
-            0.165
-          ],
-          "size": [
-            0.4,
-            0.4,
-            0.23
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#4f535c"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            2,
-            0.1,
-            0.143
-          ],
-          "size": [
-            0.3,
-            0.3,
-            0.185
-          ],
-          "material": "concrete",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#6b6f78"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            2.1,
-            1,
-            0.129
-          ],
-          "size": [
-            0.24,
-            0.24,
-            0.158
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#5a5f6b"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0.4,
-            1,
-            0.143
-          ],
-          "size": [
-            0.3,
-            0.3,
-            0.185
-          ],
-          "material": "concrete",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#6b6f78"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1.1,
-            1.1,
-            0.12
-          ],
-          "size": [
-            0.2,
-            0.2,
+            1.53,
+            1.53,
             0.14
           ],
           "material": "concrete",
+          "sides": 7,
+          "top": 0.76,
+          "color": "#948677"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.08,
+            0.19,
+            0.195
+          ],
+          "size": [
+            0.58,
+            0.58,
+            0.39
+          ],
+          "material": "concrete",
           "sides": 5,
-          "top": 0.6,
-          "color": "#4f535c"
+          "top": 0.62,
+          "color": "#697589"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.76,
+            0.12,
+            0.26
+          ],
+          "size": [
+            0.66,
+            0.66,
+            0.52
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.58,
+          "color": "#88929e"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.48,
+            0.66,
+            0.32
+          ],
+          "size": [
+            0.85,
+            0.85,
+            0.64
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.54,
+          "color": "#616d82"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            2.03,
+            0.15,
+            0.185
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.37
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.62,
+          "color": "#9299a0"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            2.12,
+            1,
+            0.14
+          ],
+          "size": [
+            0.45,
+            0.45,
+            0.28
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.48,
+          "color": "#657080"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.36,
+            0.89,
+            0.21
+          ],
+          "size": [
+            0.71,
+            0.71,
+            0.42
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.7,
+          "color": "#9299a0"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.02,
+            1.12,
+            0.16
+          ],
+          "size": [
+            0.43,
+            0.43,
+            0.32
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.57,
+          "color": "#555f77"
         },
         {
           "shape": "drum",
           "center": [
             -0.2,
-            0.8,
-            0.125
+            0.79,
+            0.12
           ],
           "size": [
-            0.22,
-            0.22,
-            0.149
+            0.38,
+            0.38,
+            0.24
           ],
           "material": "concrete",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#5a5f6b"
+          "sides": 5,
+          "top": 0.5,
+          "color": "#606a7a"
         }
       ]
     },
@@ -5378,139 +5450,155 @@
         {
           "shape": "drum",
           "center": [
-            0.4,
-            0.45,
-            0.45
+            0.31,
+            0.36,
+            0.35
           ],
           "size": [
             1.5,
             1.5,
-            0.9
+            0.7
           ],
-          "material": "ore",
-          "sides": 6,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#654337",
+          "top": 0.66,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.01,
+            0.91,
+            0.26
+          ],
+          "size": [
+            0.97,
+            0.97,
+            0.52
+          ],
+          "material": "concrete",
+          "color": "#45383a",
+          "top": 0.68,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.01,
+            1.1,
+            0.16
+          ],
+          "size": [
+            0.73,
+            0.73,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#45383a",
+          "top": 0.64,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
             1.1,
-            1,
-            0.25
+            -0.02,
+            0.16
           ],
           "size": [
-            0.8,
-            0.8,
+            0.62,
+            0.62,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#654337",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.13,
+            0.52,
+            0.74
+          ],
+          "size": [
+            0.69,
+            0.69,
+            0.48
+          ],
+          "material": "concrete",
+          "color": "#e16b2e",
+          "top": 0.57,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.54,
+            0.24,
+            0.78
+          ],
+          "size": [
+            0.57,
+            0.57,
+            0.42
+          ],
+          "material": "concrete",
+          "color": "#ffad52",
+          "top": 0.49,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.64,
+            0.9,
+            0.43
+          ],
+          "size": [
+            0.5,
+            0.5,
             0.5
           ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#e16b2e",
+          "top": 0.62,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
-            0,
-            1.15,
-            0.15
-          ],
-          "size": [
-            0.6,
-            0.6,
-            0.3
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#52473d"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.3,
-            0.4,
-            0.93
-          ],
-          "size": [
-            0.4,
-            0.3,
-            0.06
-          ],
-          "material": "copper"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.62,
-            0.3,
-            0.92
-          ],
-          "size": [
-            0.16,
-            0.2,
-            0.04
-          ],
-          "material": "copper"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.4,
             1.02,
-            0.425
+            0.95,
+            0.58
           ],
           "size": [
-            0.4,
-            0.1,
-            0.25
+            0.52,
+            0.52,
+            0.32
           ],
-          "material": "copper"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.1,
-            1,
-            0.525
-          ],
-          "size": [
-            0.26,
-            0.2,
-            0.05
-          ],
-          "material": "copper"
+          "material": "concrete",
+          "color": "#ffad52",
+          "top": 0.6,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
-            1.3,
-            0.2,
-            0.07
+            0.02,
+            1.14,
+            0.33
           ],
           "size": [
-            0.26,
-            0.26,
-            0.14
+            0.31,
+            0.31,
+            0.22
           ],
-          "material": "copper",
-          "sides": 5,
-          "top": 0.6
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1,
-            0.05,
-            0.05
-          ],
-          "size": [
-            0.2,
-            0.2,
-            0.1
-          ],
-          "material": "copper",
-          "sides": 5,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#e16b2e",
+          "top": 0.46,
+          "sides": 5
         }
       ]
     },
@@ -5531,139 +5619,155 @@
         {
           "shape": "drum",
           "center": [
-            0.4,
-            0.45,
-            0.45
+            0.31,
+            0.36,
+            0.35
           ],
           "size": [
             1.5,
             1.5,
-            0.9
+            0.7
           ],
-          "material": "ore",
-          "sides": 6,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#4a5164",
+          "top": 0.66,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.01,
+            0.91,
+            0.26
+          ],
+          "size": [
+            0.97,
+            0.97,
+            0.52
+          ],
+          "material": "concrete",
+          "color": "#3d4151",
+          "top": 0.68,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.01,
+            1.1,
+            0.16
+          ],
+          "size": [
+            0.73,
+            0.73,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#3d4151",
+          "top": 0.64,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
             1.1,
-            1,
-            0.25
+            -0.02,
+            0.16
           ],
           "size": [
-            0.8,
-            0.8,
+            0.62,
+            0.62,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#4a5164",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.13,
+            0.52,
+            0.74
+          ],
+          "size": [
+            0.69,
+            0.69,
+            0.48
+          ],
+          "material": "concrete",
+          "color": "#94b8da",
+          "top": 0.25,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.54,
+            0.24,
+            0.69
+          ],
+          "size": [
+            0.57,
+            0.57,
+            0.62
+          ],
+          "material": "concrete",
+          "color": "#daeff7",
+          "top": 0.25,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.64,
+            0.9,
+            0.43
+          ],
+          "size": [
+            0.5,
+            0.5,
             0.5
           ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#94b8da",
+          "top": 0.25,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            0,
-            1.15,
-            0.15
-          ],
-          "size": [
-            0.6,
-            0.6,
-            0.3
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#52473d"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.3,
-            0.4,
-            0.93
-          ],
-          "size": [
-            0.4,
-            0.3,
-            0.06
-          ],
-          "material": "bright"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.62,
-            0.3,
-            0.92
-          ],
-          "size": [
-            0.16,
-            0.2,
-            0.04
-          ],
-          "material": "bright"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.4,
             1.02,
-            0.425
+            0.95,
+            0.58
           ],
           "size": [
-            0.4,
-            0.1,
-            0.25
+            0.52,
+            0.52,
+            0.32
           ],
-          "material": "bright"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.1,
-            1,
-            0.525
-          ],
-          "size": [
-            0.26,
-            0.2,
-            0.05
-          ],
-          "material": "bright"
+          "material": "concrete",
+          "color": "#daeff7",
+          "top": 0.25,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1.3,
-            0.2,
-            0.07
+            0.02,
+            1.14,
+            0.33
           ],
           "size": [
-            0.26,
-            0.26,
-            0.14
+            0.31,
+            0.31,
+            0.22
           ],
-          "material": "bright",
-          "sides": 5,
-          "top": 0.6
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1,
-            0.05,
-            0.05
-          ],
-          "size": [
-            0.2,
-            0.2,
-            0.1
-          ],
-          "material": "bright",
-          "sides": 5,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#94b8da",
+          "top": 0.25,
+          "sides": 6
         }
       ]
     },
@@ -5684,145 +5788,155 @@
         {
           "shape": "drum",
           "center": [
-            0.4,
-            0.45,
-            0.45
+            0.31,
+            0.36,
+            0.35
           ],
           "size": [
             1.5,
             1.5,
-            0.9
+            0.7
           ],
-          "material": "ore",
-          "sides": 6,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#683d36",
+          "top": 0.66,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.01,
+            0.91,
+            0.26
+          ],
+          "size": [
+            0.97,
+            0.97,
+            0.52
+          ],
+          "material": "concrete",
+          "color": "#49353b",
+          "top": 0.68,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.01,
+            1.1,
+            0.16
+          ],
+          "size": [
+            0.73,
+            0.73,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#49353b",
+          "top": 0.64,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
             1.1,
-            1,
-            0.25
+            -0.02,
+            0.16
           ],
           "size": [
-            0.8,
-            0.8,
+            0.62,
+            0.62,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#683d36",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.13,
+            0.52,
+            0.74
+          ],
+          "size": [
+            0.69,
+            0.69,
+            0.48
+          ],
+          "material": "concrete",
+          "color": "#bd5138",
+          "top": 0.7,
+          "sides": 4
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.54,
+            0.24,
+            0.78
+          ],
+          "size": [
+            0.57,
+            0.57,
+            0.42
+          ],
+          "material": "concrete",
+          "color": "#ea8960",
+          "top": 0.7,
+          "sides": 4
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.64,
+            0.9,
+            0.43
+          ],
+          "size": [
+            0.5,
+            0.5,
             0.5
           ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6
+          "material": "concrete",
+          "color": "#bd5138",
+          "top": 0.7,
+          "sides": 4
         },
         {
           "shape": "drum",
           "center": [
-            0,
-            1.15,
-            0.15
-          ],
-          "size": [
-            0.6,
-            0.6,
-            0.3
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#52473d"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.3,
-            0.4,
-            0.93
-          ],
-          "size": [
-            0.4,
-            0.3,
-            0.06
-          ],
-          "material": "iron",
-          "color": "#a0644a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.62,
-            0.3,
-            0.92
-          ],
-          "size": [
-            0.16,
-            0.2,
-            0.04
-          ],
-          "material": "iron",
-          "color": "#a0644a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.4,
             1.02,
-            0.425
+            0.95,
+            0.58
           ],
           "size": [
-            0.4,
-            0.1,
-            0.25
+            0.52,
+            0.52,
+            0.32
           ],
-          "material": "iron",
-          "color": "#a0644a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.1,
-            1,
-            0.525
-          ],
-          "size": [
-            0.26,
-            0.2,
-            0.05
-          ],
-          "material": "iron",
-          "color": "#a0644a"
+          "material": "concrete",
+          "color": "#ea8960",
+          "top": 0.7,
+          "sides": 4
         },
         {
           "shape": "drum",
           "center": [
-            1.3,
-            0.2,
-            0.07
+            0.02,
+            1.14,
+            0.33
           ],
           "size": [
-            0.26,
-            0.26,
-            0.14
+            0.31,
+            0.31,
+            0.22
           ],
-          "material": "iron",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#a0644a"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1,
-            0.05,
-            0.05
-          ],
-          "size": [
-            0.2,
-            0.2,
-            0.1
-          ],
-          "material": "iron",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#a0644a"
+          "material": "concrete",
+          "color": "#bd5138",
+          "top": 0.7,
+          "sides": 4
         }
       ]
     },
@@ -5909,53 +6023,87 @@
         {
           "shape": "drum",
           "center": [
+            0.97,
             1,
-            1,
-            2.7
+            2.77
           ],
           "size": [
-            2.2,
-            2.2,
-            0.6
+            2.1,
+            2.1,
+            0.84
           ],
           "material": "leaf",
-          "color": "#5c8f45",
-          "bottom": 0.6,
-          "sides": 7
+          "color": "#386e45",
+          "top": 0.83,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1,
-            1,
-            3.45
+            0.44,
+            0.98,
+            3.36
           ],
           "size": [
-            2.2,
-            2.2,
-            0.9
+            1.76,
+            1.76,
+            1.28
           ],
           "material": "leaf",
-          "color": "#6fa152",
-          "top": 0.85,
-          "sides": 7
+          "color": "#5e9b46",
+          "top": 0.5,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1.05,
-            1,
-            4.3
+            1.53,
+            1.38,
+            3.62
           ],
           "size": [
-            1.87,
-            1.87,
-            0.8
+            1.88,
+            1.88,
+            1.19
           ],
           "material": "leaf",
-          "color": "#82b25e",
-          "top": 0.4,
-          "sides": 7
+          "color": "#77af49",
+          "top": 0.47,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.58,
+            3.78
+          ],
+          "size": [
+            1.67,
+            1.67,
+            1.38
+          ],
+          "material": "leaf",
+          "color": "#599845",
+          "top": 0.54,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.93,
+            0.98,
+            4.42
+          ],
+          "size": [
+            1.55,
+            1.55,
+            1.05
+          ],
+          "material": "leaf",
+          "color": "#a0c94d",
+          "top": 0.45,
+          "sides": 6
         }
       ]
     },
@@ -5976,147 +6124,155 @@
         {
           "shape": "drum",
           "center": [
-            0.4,
-            0.45,
-            0.45
+            0.31,
+            0.36,
+            0.2625
           ],
           "size": [
             1.5,
             1.5,
-            0.9
-          ],
-          "material": "ore",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#4a4744"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1.1,
-            1,
-            0.25
-          ],
-          "size": [
-            0.8,
-            0.8,
-            0.5
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#4a4744"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            0,
-            1.15,
-            0.15
-          ],
-          "size": [
-            0.6,
-            0.6,
-            0.3
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#3d3a38"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.3,
-            0.4,
-            0.93
-          ],
-          "size": [
-            0.4,
-            0.3,
-            0.06
-          ],
-          "material": "rubber",
-          "color": "#1d1e22"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.62,
-            0.3,
-            0.92
-          ],
-          "size": [
-            0.16,
-            0.2,
-            0.04
-          ],
-          "material": "rubber",
-          "color": "#1d1e22"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.4,
-            1.02,
-            0.425
-          ],
-          "size": [
-            0.4,
-            0.1,
-            0.25
-          ],
-          "material": "rubber",
-          "color": "#1d1e22"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.1,
-            1,
             0.525
           ],
-          "size": [
-            0.26,
-            0.2,
-            0.05
-          ],
-          "material": "rubber",
-          "color": "#1d1e22"
+          "material": "concrete",
+          "color": "#303040",
+          "top": 0.83,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1.3,
-            0.2,
-            0.07
+            1.01,
+            0.91,
+            0.195
           ],
           "size": [
-            0.26,
-            0.26,
-            0.14
+            0.97,
+            0.97,
+            0.39
           ],
-          "material": "rubber",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#1d1e22"
+          "material": "concrete",
+          "color": "#211f2c",
+          "top": 0.83,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
-            1,
-            0.05,
-            0.05
+            0.01,
+            1.1,
+            0.12
           ],
           "size": [
-            0.2,
-            0.2,
-            0.1
+            0.73,
+            0.73,
+            0.24
           ],
-          "material": "rubber",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#1d1e22"
+          "material": "concrete",
+          "color": "#211f2c",
+          "top": 0.83,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            -0.02,
+            0.12
+          ],
+          "size": [
+            0.62,
+            0.62,
+            0.24
+          ],
+          "material": "concrete",
+          "color": "#303040",
+          "top": 0.83,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.13,
+            0.52,
+            0.555
+          ],
+          "size": [
+            0.69,
+            0.69,
+            0.36
+          ],
+          "material": "concrete",
+          "color": "#171828",
+          "top": 0.52,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.54,
+            0.24,
+            0.585
+          ],
+          "size": [
+            0.57,
+            0.57,
+            0.315
+          ],
+          "material": "concrete",
+          "color": "#596074",
+          "top": 0.83,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.64,
+            0.9,
+            0.3225
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.375
+          ],
+          "material": "concrete",
+          "color": "#171828",
+          "top": 0.83,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.02,
+            0.95,
+            0.435
+          ],
+          "size": [
+            0.52,
+            0.52,
+            0.24
+          ],
+          "material": "concrete",
+          "color": "#596074",
+          "top": 0.83,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.02,
+            1.14,
+            0.2475
+          ],
+          "size": [
+            0.31,
+            0.31,
+            0.165
+          ],
+          "material": "concrete",
+          "color": "#171828",
+          "top": 0.83,
+          "sides": 5
         }
       ]
     },
@@ -6137,149 +6293,167 @@
         {
           "shape": "drum",
           "center": [
-            0.4,
-            0.45,
-            0.45
+            0.31,
+            0.36,
+            0.35
           ],
           "size": [
             1.5,
             1.5,
-            0.9
+            0.7
           ],
-          "material": "ore",
-          "sides": 6,
-          "top": 0.6,
-          "color": "#a39a78"
+          "material": "concrete",
+          "color": "#8b7542",
+          "top": 0.66,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.01,
+            0.91,
+            0.26
+          ],
+          "size": [
+            0.97,
+            0.97,
+            0.52
+          ],
+          "material": "concrete",
+          "color": "#66553d",
+          "top": 0.68,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.01,
+            1.1,
+            0.16
+          ],
+          "size": [
+            0.73,
+            0.73,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#66553d",
+          "top": 0.64,
+          "sides": 5
         },
         {
           "shape": "drum",
           "center": [
             1.1,
-            1,
-            0.25
+            -0.02,
+            0.16
           ],
           "size": [
-            0.8,
-            0.8,
+            0.62,
+            0.62,
+            0.32
+          ],
+          "material": "concrete",
+          "color": "#8b7542",
+          "top": 0.48,
+          "sides": 5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.13,
+            0.52,
+            0.74
+          ],
+          "size": [
+            0.69,
+            0.69,
+            0.48
+          ],
+          "material": "concrete",
+          "color": "#e9b62c",
+          "top": 0.25,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.54,
+            0.24,
+            0.69
+          ],
+          "size": [
+            0.57,
+            0.57,
+            0.62
+          ],
+          "material": "concrete",
+          "color": "#fff06a",
+          "top": 0.25,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.64,
+            0.9,
+            0.43
+          ],
+          "size": [
+            0.5,
+            0.5,
             0.5
           ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#a39a78"
+          "material": "concrete",
+          "color": "#e9b62c",
+          "top": 0.25,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            0,
-            1.15,
-            0.15
-          ],
-          "size": [
-            0.6,
-            0.6,
-            0.3
-          ],
-          "material": "ore",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#8f876a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.3,
-            0.4,
-            0.93
-          ],
-          "size": [
-            0.4,
-            0.3,
-            0.06
-          ],
-          "material": "concrete",
-          "color": "#e3d34b"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.62,
-            0.3,
-            0.92
-          ],
-          "size": [
-            0.16,
-            0.2,
-            0.04
-          ],
-          "material": "concrete",
-          "color": "#e3d34b"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.4,
             1.02,
-            0.425
+            0.95,
+            0.58
           ],
           "size": [
-            0.4,
-            0.1,
-            0.25
+            0.52,
+            0.52,
+            0.32
           ],
           "material": "concrete",
-          "color": "#e3d34b"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.1,
-            1,
-            0.525
-          ],
-          "size": [
-            0.26,
-            0.2,
-            0.05
-          ],
-          "material": "concrete",
-          "color": "#e3d34b"
+          "color": "#fff06a",
+          "top": 0.25,
+          "sides": 6
         },
         {
           "shape": "drum",
           "center": [
-            1.3,
-            0.2,
-            0.07
+            0.02,
+            1.14,
+            0.33
           ],
           "size": [
-            0.26,
-            0.26,
-            0.14
+            0.31,
+            0.31,
+            0.22
           ],
           "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#e3d34b"
-        },
-        {
-          "shape": "drum",
-          "center": [
-            1,
-            0.05,
-            0.05
-          ],
-          "size": [
-            0.2,
-            0.2,
-            0.1
-          ],
-          "material": "concrete",
-          "sides": 5,
-          "top": 0.6,
-          "color": "#e3d34b"
+          "color": "#e9b62c",
+          "top": 0.25,
+          "sides": 6
         }
       ]
+    },
+    {
+      "id": "base:hill",
+      "name": "砂岩",
+      "class": "stone",
+      "time": 80,
+      "yields": {
+        "base:stone": 2
+      },
+      "rock": true
     },
     {
       "id": "base:cliff",
