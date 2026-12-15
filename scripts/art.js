@@ -32,6 +32,10 @@ const tiles={
  i_clay:[I+'compressed_clay'],i_red_brick:[I+'coke_oven_brick'],i_piston:[I+'lv_electric_piston'],
  // 组件借机壳方块的一面当图标：管口、炉栅、青铜壳。
  i_pipe:[C+'pipe/machine_casing_pipe_bronze'],i_firebox:[C+'firebox/machine_casing_firebox_bronze'],i_hull:[C+'steam/bronze/side'],
+ // 炼钢到低压：煤和焦炭借宝石的图，线借细线的图，都按材料上色；树脂、基板、电路是原图，低压机壳借机壳方块的一面。
+ i_gem:[D+'gem'],i_gem_secondary:[D+'gem_secondary'],i_gem_overlay:[D+'gem_overlay'],
+ i_wire:[D+'wire_fine'],i_wire_secondary:[D+'wire_fine_secondary'],i_wire_overlay:[D+'wire_fine_overlay'],
+ i_resin:[I+'sticky_resin'],i_board:[I+'resin_circuit_board'],i_circuit:[I+'basic_electronic_circuit'],i_lv_hull:[C+'voltage/lv/side'],
 }
 // 物品图标：图层 [贴图, 模式]，0 原色，1 主色，2 主色压暗。
 const icons={
@@ -50,6 +54,9 @@ const icons={
  flint:[['i_flint',1],['i_flint_secondary',2],['i_flint_overlay',0]],
  clay:[['i_clay',0]],red_brick:[['i_red_brick',0]],piston:[['i_piston',0]],
  pipe:[['i_pipe',0]],firebox:[['i_firebox',0]],hull:[['i_hull',0]],
+ gem:[['i_gem',1],['i_gem_secondary',2],['i_gem_overlay',0]],
+ wire:[['i_wire',1],['i_wire_secondary',2],['i_wire_overlay',0]],
+ resin:[['i_resin',0]],board:[['i_board',0]],circuit:[['i_circuit',0]],lv_hull:[['i_lv_hull',0]],
 }
 const root='art/gtr/',from=process.argv[2]
 const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>l[0]!=='#')

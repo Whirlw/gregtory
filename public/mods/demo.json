@@ -137,7 +137,7 @@
         }
       ],
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     }
   ],

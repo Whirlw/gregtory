@@ -156,8 +156,7 @@
       "id": "base:circuit",
       "name": "基础电路",
       "unit": "item",
-      "icon": "gear",
-      "tint": 5216858,
+      "icon": "circuit",
       "layer": "component"
     },
     {
@@ -326,6 +325,206 @@
       "layer": "machine"
     },
     {
+      "id": "base:coal",
+      "name": "煤",
+      "unit": "item",
+      "layer": "material",
+      "icon": "gem",
+      "tint": 3421499
+    },
+    {
+      "id": "base:coke",
+      "name": "焦炭",
+      "unit": "item",
+      "layer": "material",
+      "icon": "gem",
+      "tint": 6975352
+    },
+    {
+      "id": "base:sulfur",
+      "name": "硫磺",
+      "unit": "item",
+      "layer": "material",
+      "icon": "dust",
+      "tint": 14930763
+    },
+    {
+      "id": "base:resin",
+      "name": "树脂",
+      "unit": "item",
+      "layer": "material",
+      "icon": "resin"
+    },
+    {
+      "id": "base:rubber",
+      "name": "橡胶",
+      "unit": "item",
+      "layer": "material",
+      "icon": "ingot",
+      "tint": 3816514
+    },
+    {
+      "id": "base:steel_ingot",
+      "name": "钢锭",
+      "unit": "item",
+      "layer": "material",
+      "icon": "ingot",
+      "tint": 7306120
+    },
+    {
+      "id": "base:steel_plate",
+      "name": "钢板",
+      "unit": "item",
+      "layer": "part",
+      "icon": "plate",
+      "tint": 7306120
+    },
+    {
+      "id": "base:steel_rod",
+      "name": "钢杆",
+      "unit": "item",
+      "layer": "part",
+      "icon": "rod",
+      "tint": 7306120
+    },
+    {
+      "id": "base:iron_rod",
+      "name": "铁杆",
+      "unit": "item",
+      "layer": "part",
+      "icon": "rod",
+      "tint": 11054515
+    },
+    {
+      "id": "base:copper_wire",
+      "name": "铜线",
+      "unit": "item",
+      "layer": "part",
+      "icon": "wire",
+      "tint": 14711356
+    },
+    {
+      "id": "base:tin_wire",
+      "name": "锡线",
+      "unit": "item",
+      "layer": "part",
+      "icon": "wire",
+      "tint": 13225428
+    },
+    {
+      "id": "base:cable",
+      "name": "线缆",
+      "unit": "item",
+      "layer": "part",
+      "icon": "wire",
+      "tint": 3816514
+    },
+    {
+      "id": "base:board",
+      "name": "电路基板",
+      "unit": "item",
+      "layer": "part",
+      "icon": "board"
+    },
+    {
+      "id": "base:motor",
+      "name": "电动机",
+      "unit": "item",
+      "layer": "component",
+      "icon": "motor"
+    },
+    {
+      "id": "base:lv_hull",
+      "name": "低压机壳",
+      "unit": "item",
+      "layer": "component",
+      "icon": "lv_hull"
+    },
+    {
+      "id": "base:miner_item",
+      "name": "采矿机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:crusher_item",
+      "name": "粉碎机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:washer_item",
+      "name": "洗矿机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:press_item",
+      "name": "压板机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:pump_item",
+      "name": "补水泵",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:purifier_item",
+      "name": "净水机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:kiln_item",
+      "name": "制砖机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:assembler_item",
+      "name": "组装机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:generator_item",
+      "name": "发电机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:transformer_item",
+      "name": "配电站",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:station_item",
+      "name": "变电站",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:battery_item",
+      "name": "储能站",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:coke_oven_item",
+      "name": "焦炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:blast_furnace_item",
+      "name": "土高炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
       "id": "base:axe",
       "name": "斧",
       "unit": "item",
@@ -409,6 +608,28 @@
         ],
         "uses": 128
       }
+    },
+    {
+      "id": "base:wire_cutter",
+      "name": "线钳",
+      "unit": "item",
+      "icon": "wire_cutter",
+      "tint": 12963538,
+      "tool": {
+        "works": [],
+        "uses": 64
+      }
+    },
+    {
+      "id": "base:screwdriver",
+      "name": "螺丝刀",
+      "unit": "item",
+      "icon": "screwdriver",
+      "tint": 12963538,
+      "tool": {
+        "works": [],
+        "uses": 64
+      }
     }
   ],
   "hatches": [
@@ -419,10 +640,10 @@
       "mode": "in",
       "rate": 16,
       "cost": {
-        "base:iron_plate": 1
+        "base:steel_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -432,10 +653,10 @@
       "mode": "out",
       "rate": 16,
       "cost": {
-        "base:iron_plate": 1
+        "base:steel_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -445,10 +666,10 @@
       "mode": "in",
       "rate": 5000,
       "cost": {
-        "base:iron_plate": 1
+        "base:steel_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -458,10 +679,10 @@
       "mode": "out",
       "rate": 5000,
       "cost": {
-        "base:iron_plate": 1
+        "base:steel_plate": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     }
   ],
@@ -491,12 +712,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 6,
-        "base:stone": 4,
-        "base:circuit": 1
+        "base:miner_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -530,12 +749,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 4,
-        "base:stone": 2,
-        "base:circuit": 1
+        "base:crusher_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -592,12 +809,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 5,
-        "base:stone": 4,
-        "base:circuit": 1
+        "base:washer_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -643,12 +858,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 4,
-        "base:stone": 2,
-        "base:circuit": 1
+        "base:press_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -673,10 +886,11 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 2
+        "base:steel_plate": 2,
+        "base:plank": 4
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -704,11 +918,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 3,
-        "base:circuit": 1
+        "base:pump_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -733,10 +946,11 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 2
+        "base:steel_plate": 4,
+        "base:bronze_pipe": 2
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -765,12 +979,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 4,
-        "base:stone": 2,
-        "base:circuit": 1
+        "base:purifier_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -816,12 +1028,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 3,
-        "base:stone": 8,
-        "base:circuit": 1
+        "base:kiln_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -846,10 +1056,11 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 2
+        "base:steel_plate": 2,
+        "base:plank": 4
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -863,11 +1074,10 @@
         2
       ],
       "cost": {
-        "base:iron_plate": 5,
-        "base:circuit": 1
+        "base:generator_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -881,11 +1091,10 @@
         2
       ],
       "cost": {
-        "base:iron_plate": 5,
-        "base:circuit": 1
+        "base:transformer_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -899,11 +1108,10 @@
         2
       ],
       "cost": {
-        "base:iron_plate": 5,
-        "base:circuit": 1
+        "base:station_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -917,11 +1125,10 @@
         1
       ],
       "cost": {
-        "base:iron_plate": 5,
-        "base:circuit": 1
+        "base:battery_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -966,12 +1173,10 @@
         }
       ],
       "cost": {
-        "base:iron_plate": 6,
-        "base:stone": 6,
-        "base:circuit": 1
+        "base:assembler_item": 1
       },
       "unlock": [
-        "base:circuit"
+        "base:lv_hull"
       ]
     },
     {
@@ -1983,7 +2188,10 @@
         "base:steam": 16000,
         "base:copper_ingot": 16,
         "base:tin_ingot": 16,
-        "base:bronze_ingot": 16
+        "base:bronze_ingot": 16,
+        "base:resin": 16,
+        "base:sulfur": 16,
+        "base:rubber": 16
       },
       "ports": [
         {
@@ -2271,7 +2479,9 @@
         "base:tin_ingot": 16,
         "base:bronze_plate": 16,
         "base:iron_plate": 16,
-        "base:tin_plate": 16
+        "base:tin_plate": 16,
+        "base:steel_ingot": 16,
+        "base:steel_plate": 16
       },
       "ports": [
         {
@@ -2717,6 +2927,402 @@
       ]
     },
     {
+      "id": "base:coke_oven",
+      "name": "焦炉",
+      "size": [
+        3,
+        3,
+        2
+      ],
+      "cost": {
+        "base:coke_oven_item": 1
+      },
+      "slots": {
+        "base:coal": 32,
+        "base:coke": 32
+      },
+      "ports": [
+        {
+          "face": "north",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            2,
+            2,
+            0
+          ],
+          "face": "east",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            1,
+            1,
+            0.35
+          ],
+          "size": [
+            2.84,
+            2.84,
+            0.7
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.025
+          ],
+          "size": [
+            2.6,
+            2.6,
+            0.65
+          ],
+          "material": "brick",
+          "sides": 12,
+          "top": 0.85
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.55
+          ],
+          "size": [
+            2.21,
+            2.21,
+            0.4
+          ],
+          "material": "brick",
+          "sides": 12,
+          "top": 0.5,
+          "color": "#84483a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.02
+          ],
+          "size": [
+            2.5,
+            2.5,
+            0.08
+          ],
+          "material": "iron",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.825
+          ],
+          "size": [
+            1.1,
+            1.1,
+            0.15
+          ],
+          "material": "cast",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.905
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.01
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            2.4,
+            0.36
+          ],
+          "size": [
+            0.8,
+            0.06,
+            0.52
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            2.44,
+            0.27
+          ],
+          "size": [
+            0.5,
+            0.03,
+            0.14
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            2.1,
+            -0.1,
+            1.3
+          ],
+          "size": [
+            0.4,
+            0.4,
+            1.2
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "box",
+          "center": [
+            2.1,
+            -0.1,
+            1.91
+          ],
+          "size": [
+            0.24,
+            0.24,
+            0.02
+          ],
+          "material": "pit"
+        }
+      ]
+    },
+    {
+      "id": "base:blast_furnace",
+      "name": "土高炉",
+      "size": [
+        3,
+        3,
+        3
+      ],
+      "cost": {
+        "base:blast_furnace_item": 1
+      },
+      "slots": {
+        "base:iron_ingot": 16,
+        "base:coke": 16,
+        "base:coal": 32,
+        "base:steel_ingot": 16
+      },
+      "ports": [
+        {
+          "face": "north",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            2,
+            2,
+            0
+          ],
+          "face": "east",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            1,
+            1,
+            0.35
+          ],
+          "size": [
+            2.84,
+            2.84,
+            0.7
+          ],
+          "material": "firebrick"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            0.95
+          ],
+          "size": [
+            2.5,
+            2.5,
+            0.5
+          ],
+          "material": "firebrick",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.9
+          ],
+          "size": [
+            2.5,
+            2.5,
+            1.4
+          ],
+          "material": "firebrick",
+          "sides": 12,
+          "top": 0.64
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            0.95
+          ],
+          "size": [
+            2.7,
+            2.7,
+            0.14
+          ],
+          "material": "bronze",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.325,
+            1,
+            0.95
+          ],
+          "size": [
+            0.25,
+            0.22,
+            0.22
+          ],
+          "material": "bronze",
+          "axis": "x"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            2.325,
+            1,
+            0.95
+          ],
+          "size": [
+            0.25,
+            0.22,
+            0.22
+          ],
+          "material": "bronze",
+          "axis": "x"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.25
+          ],
+          "size": [
+            2.56,
+            2.56,
+            0.1
+          ],
+          "material": "iron",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.89
+          ],
+          "size": [
+            2.16,
+            2.16,
+            0.08
+          ],
+          "material": "iron",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            2.69
+          ],
+          "size": [
+            1.8,
+            1.8,
+            0.18
+          ],
+          "material": "cast",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            2.785
+          ],
+          "size": [
+            1.3,
+            1.3,
+            0.01
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            2.4,
+            0.3
+          ],
+          "size": [
+            0.6,
+            0.06,
+            0.4
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            2.44,
+            0.22
+          ],
+          "size": [
+            0.36,
+            0.03,
+            0.16
+          ],
+          "material": "fire"
+        }
+      ]
+    },
+    {
       "id": "base:chest",
       "name": "青铜箱",
       "size": [
@@ -2740,7 +3346,12 @@
         "base:iron_ingot": 256,
         "base:bronze_plate": 256,
         "base:iron_plate": 256,
-        "base:tin_plate": 256
+        "base:tin_plate": 256,
+        "base:coal": 256,
+        "base:coke": 256,
+        "base:steel_ingot": 256,
+        "base:steel_plate": 256,
+        "base:rubber": 256
       },
       "ports": [
         {
@@ -3205,6 +3816,71 @@
       "outputs": {
         "base:iron_plate": 2
       }
+    },
+    {
+      "id": "base:bf_coke",
+      "machine": "base:blast_furnace",
+      "duration_ticks": 400,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ingot": 1,
+        "base:coke": 1
+      },
+      "outputs": {
+        "base:steel_ingot": 1
+      }
+    },
+    {
+      "id": "base:bf_coal",
+      "machine": "base:blast_furnace",
+      "duration_ticks": 600,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ingot": 1,
+        "base:coal": 2
+      },
+      "outputs": {
+        "base:steel_ingot": 1
+      }
+    },
+    {
+      "id": "base:alloy_rubber",
+      "machine": "base:alloy_smelter",
+      "duration_ticks": 100,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:resin": 3,
+        "base:sulfur": 1,
+        "base:steam": 8000
+      },
+      "outputs": {
+        "base:rubber": 4
+      }
+    },
+    {
+      "id": "base:hammer_steel",
+      "machine": "base:forge_hammer",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:steel_ingot": 3,
+        "base:steam": 4000
+      },
+      "outputs": {
+        "base:steel_plate": 2
+      }
+    },
+    {
+      "id": "base:bake_coke",
+      "machine": "base:coke_oven",
+      "duration_ticks": 200,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:coal": 1
+      },
+      "outputs": {
+        "base:coke": 1
+      }
     }
   ],
   "crafts": [
@@ -3499,14 +4175,18 @@
       "id": "base:craft_circuit",
       "time": 200,
       "inputs": {
-        "base:iron_plate": 2,
-        "base:copper_ingot": 2,
-        "base:bronze_plate": 1
+        "base:board": 1,
+        "base:copper_wire": 4,
+        "base:cable": 1
       },
       "outputs": {
         "base:circuit": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "tools": [
+        "base:wire_cutter",
+        "base:screwdriver"
+      ]
     },
     {
       "id": "base:craft_boiler",
@@ -3604,6 +4284,460 @@
       "tools": [
         "base:hammer",
         "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_wire_cutter",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:bronze_bolt": 1
+      },
+      "outputs": {
+        "base:wire_cutter": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_screwdriver",
+      "time": 60,
+      "inputs": {
+        "base:steel_rod": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:screwdriver": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_steel_plate",
+      "time": 80,
+      "inputs": {
+        "base:steel_ingot": 2
+      },
+      "outputs": {
+        "base:steel_plate": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ]
+    },
+    {
+      "id": "base:craft_steel_rod",
+      "time": 40,
+      "inputs": {
+        "base:steel_ingot": 1
+      },
+      "outputs": {
+        "base:steel_rod": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_iron_rod",
+      "time": 40,
+      "inputs": {
+        "base:iron_ingot": 1
+      },
+      "outputs": {
+        "base:iron_rod": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_copper_wire",
+      "time": 40,
+      "inputs": {
+        "base:copper_ingot": 1
+      },
+      "outputs": {
+        "base:copper_wire": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wire_cutter"
+      ]
+    },
+    {
+      "id": "base:craft_tin_wire",
+      "time": 40,
+      "inputs": {
+        "base:tin_ingot": 1
+      },
+      "outputs": {
+        "base:tin_wire": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wire_cutter"
+      ]
+    },
+    {
+      "id": "base:craft_cable",
+      "time": 30,
+      "inputs": {
+        "base:tin_wire": 1,
+        "base:rubber": 1
+      },
+      "outputs": {
+        "base:cable": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wire_cutter"
+      ]
+    },
+    {
+      "id": "base:craft_board",
+      "time": 40,
+      "inputs": {
+        "base:plank": 1,
+        "base:resin": 1
+      },
+      "outputs": {
+        "base:board": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:saw"
+      ]
+    },
+    {
+      "id": "base:craft_motor",
+      "time": 120,
+      "inputs": {
+        "base:iron_rod": 2,
+        "base:steel_rod": 1,
+        "base:copper_wire": 4,
+        "base:cable": 2
+      },
+      "outputs": {
+        "base:motor": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ]
+    },
+    {
+      "id": "base:craft_lv_hull",
+      "time": 120,
+      "inputs": {
+        "base:steel_plate": 8,
+        "base:cable": 2
+      },
+      "outputs": {
+        "base:lv_hull": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_coke_oven",
+      "time": 160,
+      "inputs": {
+        "base:fired_brick": 16,
+        "base:iron_plate": 2,
+        "base:bronze_bolt": 4
+      },
+      "outputs": {
+        "base:coke_oven_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_blast_furnace",
+      "time": 200,
+      "inputs": {
+        "base:fired_brick": 24,
+        "base:iron_plate": 4,
+        "base:bronze_pipe": 2
+      },
+      "outputs": {
+        "base:blast_furnace_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_miner",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 2,
+        "base:circuit": 1,
+        "base:steel_rod": 8,
+        "base:bronze_gear": 2
+      },
+      "outputs": {
+        "base:miner_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_crusher",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:grinder": 2
+      },
+      "outputs": {
+        "base:crusher_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_washer",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:steel_plate": 4,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:washer_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_press",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:piston": 2,
+        "base:steel_plate": 2
+      },
+      "outputs": {
+        "base:press_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_pump",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:pump_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_purifier",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:purifier_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_kiln",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:fired_brick": 16
+      },
+      "outputs": {
+        "base:kiln_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_assembler",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 2,
+        "base:circuit": 2,
+        "base:piston": 2
+      },
+      "outputs": {
+        "base:assembler_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_generator",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:motor": 1,
+        "base:circuit": 1,
+        "base:piston": 2,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:generator_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_transformer",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:circuit": 1,
+        "base:cable": 4,
+        "base:copper_wire": 8
+      },
+      "outputs": {
+        "base:transformer_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_station",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:circuit": 1,
+        "base:cable": 8
+      },
+      "outputs": {
+        "base:station_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_battery",
+      "time": 160,
+      "inputs": {
+        "base:lv_hull": 1,
+        "base:cable": 2,
+        "base:tin_plate": 4
+      },
+      "outputs": {
+        "base:battery_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench",
+        "base:screwdriver"
+      ],
+      "unlock": [
+        "base:lv_hull"
       ]
     }
   ],
@@ -4690,6 +5824,461 @@
           "color": "#a0644a"
         }
       ]
+    },
+    {
+      "id": "base:rubber_tree",
+      "name": "橡胶树",
+      "class": "wood",
+      "hand": true,
+      "time": 60,
+      "yields": {
+        "base:resin": 1
+      },
+      "size": [
+        3,
+        3,
+        5
+      ],
+      "parts": [
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "wood",
+          "color": "#8a8172",
+          "top": 0.65,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            1.55
+          ],
+          "size": [
+            0.38,
+            0.38,
+            2.5
+          ],
+          "material": "wood",
+          "color": "#8a8172",
+          "top": 0.75,
+          "sides": 6
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            1.2,
+            1.2
+          ],
+          "size": [
+            0.08,
+            0.04,
+            0.6
+          ],
+          "material": "rubber",
+          "color": "#2b1d12"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1.26,
+            0.8
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.2
+          ],
+          "material": "cast",
+          "bottom": 0.7,
+          "sides": 8
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            2.7
+          ],
+          "size": [
+            2.2,
+            2.2,
+            0.6
+          ],
+          "material": "leaf",
+          "color": "#5c8f45",
+          "bottom": 0.6,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            3.45
+          ],
+          "size": [
+            2.2,
+            2.2,
+            0.9
+          ],
+          "material": "leaf",
+          "color": "#6fa152",
+          "top": 0.85,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.05,
+            1,
+            4.3
+          ],
+          "size": [
+            1.87,
+            1.87,
+            0.8
+          ],
+          "material": "leaf",
+          "color": "#82b25e",
+          "top": 0.4,
+          "sides": 7
+        }
+      ]
+    },
+    {
+      "id": "base:coal_seam",
+      "name": "煤层露头",
+      "class": "stone",
+      "time": 80,
+      "yields": {
+        "base:coal": 1
+      },
+      "size": [
+        2,
+        2,
+        1
+      ],
+      "parts": [
+        {
+          "shape": "drum",
+          "center": [
+            0.4,
+            0.45,
+            0.45
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.9
+          ],
+          "material": "ore",
+          "sides": 6,
+          "top": 0.6,
+          "color": "#4a4744"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1,
+            0.25
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.5
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#4a4744"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            1.15,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#3d3a38"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.3,
+            0.4,
+            0.93
+          ],
+          "size": [
+            0.4,
+            0.3,
+            0.06
+          ],
+          "material": "rubber",
+          "color": "#1d1e22"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.62,
+            0.3,
+            0.92
+          ],
+          "size": [
+            0.16,
+            0.2,
+            0.04
+          ],
+          "material": "rubber",
+          "color": "#1d1e22"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            1.02,
+            0.425
+          ],
+          "size": [
+            0.4,
+            0.1,
+            0.25
+          ],
+          "material": "rubber",
+          "color": "#1d1e22"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.1,
+            1,
+            0.525
+          ],
+          "size": [
+            0.26,
+            0.2,
+            0.05
+          ],
+          "material": "rubber",
+          "color": "#1d1e22"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.2,
+            0.07
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.14
+          ],
+          "material": "rubber",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#1d1e22"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0.05,
+            0.05
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "rubber",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#1d1e22"
+        }
+      ]
+    },
+    {
+      "id": "base:sulfur_rock",
+      "name": "硫磺露头",
+      "class": "stone",
+      "time": 80,
+      "yields": {
+        "base:sulfur": 1
+      },
+      "size": [
+        2,
+        2,
+        1
+      ],
+      "parts": [
+        {
+          "shape": "drum",
+          "center": [
+            0.4,
+            0.45,
+            0.45
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.9
+          ],
+          "material": "ore",
+          "sides": 6,
+          "top": 0.6,
+          "color": "#a39a78"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1,
+            0.25
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.5
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#a39a78"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            1.15,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#8f876a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.3,
+            0.4,
+            0.93
+          ],
+          "size": [
+            0.4,
+            0.3,
+            0.06
+          ],
+          "material": "concrete",
+          "color": "#e3d34b"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.62,
+            0.3,
+            0.92
+          ],
+          "size": [
+            0.16,
+            0.2,
+            0.04
+          ],
+          "material": "concrete",
+          "color": "#e3d34b"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            1.02,
+            0.425
+          ],
+          "size": [
+            0.4,
+            0.1,
+            0.25
+          ],
+          "material": "concrete",
+          "color": "#e3d34b"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.1,
+            1,
+            0.525
+          ],
+          "size": [
+            0.26,
+            0.2,
+            0.05
+          ],
+          "material": "concrete",
+          "color": "#e3d34b"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.2,
+            0.07
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.14
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#e3d34b"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0.05,
+            0.05
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#e3d34b"
+        }
+      ]
     }
   ],
   "quests": [
@@ -4853,14 +6442,118 @@
       }
     },
     {
-      "id": "base:q15_circuit",
-      "name": "基础电路",
-      "text": "在工作台上用铁板、铜锭和青铜板做一块基础电路。有了它，低压电的设备就出现在物品栏里。",
+      "id": "base:q15_coke",
+      "name": "焦炉",
+      "text": "拿镐在煤层露头挖煤。16 块砖、2 块铁板和 4 个螺栓砌一座焦炉，把煤放进去干馏成焦炭。焦炉自己烧，不用蒸汽。",
       "after": [
         "base:q12_hammer"
       ],
+      "build": {
+        "base:coke_oven": 1
+      }
+    },
+    {
+      "id": "base:q16_blast",
+      "name": "土高炉",
+      "text": "24 块砖、4 块铁板和 2 根青铜管砌一座土高炉。放进铁锭和焦炭，炼出钢锭；没有焦炭时两份煤顶一份，慢一些。",
+      "after": [
+        "base:q15_coke"
+      ],
+      "build": {
+        "base:blast_furnace": 1
+      }
+    },
+    {
+      "id": "base:q17_steel",
+      "name": "钢",
+      "text": "钢是进低压电的门槛。攒 4 块钢锭，之后锤成钢板、锉成钢杆。蒸汽锻锤也收钢锭，3 锭出 2 板。",
+      "after": [
+        "base:q16_blast"
+      ],
+      "have": {
+        "base:steel_ingot": 4
+      }
+    },
+    {
+      "id": "base:q18_tools",
+      "name": "线钳和螺丝刀",
+      "text": "线钳拉线、剪线缆，用 2 块钢板和 1 个螺栓做。螺丝刀装电路和电动机，用 1 根钢杆和 1 根原木做。",
+      "after": [
+        "base:q17_steel"
+      ],
+      "have": {
+        "base:wire_cutter": 1,
+        "base:screwdriver": 1
+      }
+    },
+    {
+      "id": "base:q19_rubber",
+      "name": "橡胶",
+      "text": "空手在橡胶树上割树脂，拿镐挖硫磺。合金炉把 3 份树脂和 1 份硫磺炼成 4 块橡胶。",
+      "after": [
+        "base:q11_alloy"
+      ],
+      "have": {
+        "base:rubber": 4
+      }
+    },
+    {
+      "id": "base:q20_cable",
+      "name": "线和线缆",
+      "text": "铜锭、锡锭用锤和线钳拉成线。锡线包上橡胶就是线缆。",
+      "after": [
+        "base:q18_tools",
+        "base:q19_rubber"
+      ],
+      "have": {
+        "base:copper_wire": 4,
+        "base:cable": 2
+      }
+    },
+    {
+      "id": "base:q21_circuit",
+      "name": "基础电路",
+      "text": "木板刷上树脂做成电路基板，再接上 4 根铜线和 1 根线缆。",
+      "after": [
+        "base:q20_cable"
+      ],
       "have": {
         "base:circuit": 1
+      }
+    },
+    {
+      "id": "base:q22_motor",
+      "name": "电动机",
+      "text": "2 根铁杆、1 根钢杆、4 根铜线和 2 根线缆装成一台电动机。",
+      "after": [
+        "base:q20_cable"
+      ],
+      "have": {
+        "base:motor": 1
+      }
+    },
+    {
+      "id": "base:q23_hull",
+      "name": "低压机壳",
+      "text": "8 块钢板加 2 根线缆铆成低压机壳。做出第一个，低压电的设备就出现在合成面板和物品栏里。",
+      "after": [
+        "base:q20_cable"
+      ],
+      "have": {
+        "base:lv_hull": 1
+      }
+    },
+    {
+      "id": "base:q24_lv",
+      "name": "第一台低压设备",
+      "text": "每台低压设备都是机壳、电动机、电路加它自己的零件。先装一台发电机，放到地上。",
+      "after": [
+        "base:q21_circuit",
+        "base:q22_motor",
+        "base:q23_hull"
+      ],
+      "build": {
+        "base:generator": 1
       }
     }
   ]

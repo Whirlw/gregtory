@@ -1,9 +1,10 @@
 // The whole stock-world route on the real start map: from an empty stock through the
-// bronze age to the first circuit, driven through the same calls the client makes.
+// bronze age and the steel gate to the first LV machine, driven through the same calls
+// the client makes.
 // Every call and every tick checks the stock against a ledger kept here from the
 // pack's own numbers, so what goes in and out of the stock adds up item by item.
 // What each thing costs is read from the pack: `need` works back from an item to the
-// spots, furnaces and hand crafts that make it.
+// spots, furnaces, machines and hand crafts that make it.
 use serde_json::{json, Value};
 use sim_core::factory::{live::Live, Registry, Scenario};
 use std::collections::BTreeMap as Map;
@@ -24,6 +25,9 @@ const TIN: u32 = 34 + 64 * 40;
 const IRON: u32 = 45 + 64 * 42;
 const GRAVEL: u32 = 26 + 64 * 37;
 const CLAY: u32 = 18 + 64 * 35;
+const COAL: u32 = 46 + 64 * 21;
+const SULFUR: u32 = 50 + 64 * 33;
+const RUBBER: u32 = 13 + 64 * 27;
 const PICK: Option<&str> = Some("base:pickaxe");
 // Where a raw material is gathered and with what.
 fn raw(id: &str) -> Option<(u32, Option<&'static str>)> {
@@ -34,6 +38,9 @@ fn raw(id: &str) -> Option<(u32, Option<&'static str>)> {
         "base:ore" => (COPPER, PICK),
         "base:tin_ore" => (TIN, PICK),
         "base:iron_ore" => (IRON, PICK),
+        "base:coal" => (COAL, PICK),
+        "base:sulfur" => (SULFUR, PICK),
+        "base:resin" => (RUBBER, None),
         _ => return None,
     })
 }
@@ -59,6 +66,11 @@ struct Game {
     furnace: Option<u32>,
     boiler: Option<u32>,
     steam: Option<u32>,
+    alloy: Option<u32>,
+    // The forge hammer and the chest its plates end up in.
+    hammer: Option<(u32, u32)>,
+    oven: Option<u32>,
+    blast: Option<u32>,
 }
 impl Game {
     fn new() -> Self {
@@ -83,6 +95,10 @@ impl Game {
             furnace: None,
             boiler: None,
             steam: None,
+            alloy: None,
+            hammer: None,
+            oven: None,
+            blast: None,
         }
     }
     fn find(&self, list: &str, id: &str) -> Value {
@@ -213,6 +229,13 @@ impl Game {
         }
         if id == "base:iron_ingot" {
             return self.iron(short as u32);
+        }
+        match id {
+            "base:coke" => return self.coke(short as u32),
+            "base:steel_ingot" => return self.steel(short as u32),
+            "base:rubber" => return self.rubber(short as u32),
+            "base:steel_plate" if self.hammer.is_some() => return self.plates(short as u32),
+            _ => {}
         }
         let c = self.pack["crafts"]
             .as_array()
@@ -364,6 +387,71 @@ impl Game {
             self.carry(boiler, "base:log", 8, false);
         }
     }
+    // Put a batch into a machine, wait for what it makes to show up in `out` and take
+    // it. The boiler is kept burning for the ones that run on steam.
+    fn batch(&mut self, cell: u32, inputs: &[(&str, u32)], out: u32, id: &str, n: u32) {
+        let before = self.slot(out, id);
+        for &(input, k) in inputs {
+            assert_eq!(self.carry(cell, input, k, false), k as i64, "{input}");
+        }
+        let mut ticks = 0;
+        while self.slot(out, id) < before + n as u64 {
+            self.feed();
+            self.run(20);
+            ticks += 20;
+            assert!(ticks < 40000, "no {id}");
+        }
+        assert_eq!(self.carry(out, id, n, true), n as i64);
+    }
+    // Coal bakes into coke in the coke oven, one for one.
+    fn coke(&mut self, mut n: u32) {
+        let oven = self.oven.expect("coke needs the coke oven");
+        while n > 0 {
+            let k = n.min(32);
+            self.need("base:coal", k as i64);
+            self.batch(oven, &[("base:coal", k)], oven, "base:coke", k);
+            n -= k
+        }
+    }
+    // Steel comes out of the blast furnace: an iron ingot and a coke each.
+    fn steel(&mut self, mut n: u32) {
+        let blast = self.blast.expect("steel needs the blast furnace");
+        while n > 0 {
+            let k = n.min(16);
+            self.need("base:coke", k as i64);
+            self.need("base:iron_ingot", k as i64);
+            let inputs = [("base:iron_ingot", k), ("base:coke", k)];
+            self.batch(blast, &inputs, blast, "base:steel_ingot", k);
+            n -= k
+        }
+    }
+    // The alloy smelter makes 4 rubber out of 3 resin and 1 sulfur. Nothing downstream
+    // takes rubber, so it waits in the smelter.
+    fn rubber(&mut self, n: u32) {
+        let alloy = self.alloy.expect("rubber needs the alloy smelter");
+        let mut batches = n.div_ceil(4);
+        while batches > 0 {
+            let k = batches.min(5);
+            self.need("base:resin", 3 * k as i64);
+            self.need("base:sulfur", k as i64);
+            let inputs = [("base:resin", 3 * k), ("base:sulfur", k)];
+            self.batch(alloy, &inputs, alloy, "base:rubber", 4 * k);
+            batches -= k
+        }
+    }
+    // Once the forge hammer stands, steel plates come from it, 2 out of 3 ingots, and
+    // land in the chest behind it.
+    fn plates(&mut self, n: u32) {
+        let (hammer, chest) = self.hammer.unwrap();
+        let mut batches = n.div_ceil(2);
+        while batches > 0 {
+            let k = batches.min(5);
+            self.need("base:steel_ingot", 3 * k as i64);
+            let inputs = [("base:steel_ingot", 3 * k)];
+            self.batch(hammer, &inputs, chest, "base:steel_plate", 2 * k);
+            batches -= k
+        }
+    }
     // Iron only melts in the steam furnace. Nothing downstream takes iron ingots, so
     // they wait in it.
     fn iron(&mut self, mut n: u32) {
@@ -386,7 +474,7 @@ impl Game {
 }
 
 #[test]
-fn from_an_empty_stock_to_the_first_circuit() {
+fn from_an_empty_stock_to_the_first_lv_machine() {
     let mut g = Game::new();
     g.check();
     assert_eq!(g.done(), json!([]));
@@ -463,8 +551,6 @@ fn from_an_empty_stock_to_the_first_circuit() {
     g.steam = Some(furnace);
     g.run(1);
     assert!(g.has("base:q10_steam_furnace"));
-    // LV shows up with the first circuit, not before.
-    assert_eq!(g.refused(at(40, 10), "base:press"), "locked");
     // The bronze line steps down to the south-east: a machine gives by the east face of
     // its south-east cell and the next one takes by the north face of its north-west
     // cell, with a bent pipe between them. Macerator, steam furnace, alloy smelter, forge
@@ -496,6 +582,8 @@ fn from_an_empty_stock_to_the_first_circuit() {
         line.push((at(17, y), steam, N | S))
     }
     g.place(&line);
+    g.alloy = Some(alloy);
+    g.hammer = Some((hammer, chest));
     // A quest opens the tick after the ones before it are done.
     g.run(3);
     for q in ["q11_alloy", "q12_hammer", "q13_macerator", "q14_line"] {
@@ -516,12 +604,49 @@ fn from_an_empty_stock_to_the_first_circuit() {
     }
     assert_eq!(g.slot(hammer, "base:bronze_ingot"), 2);
     g.carry(chest, "base:bronze_plate", 20, true);
-    // The first circuit: iron plates from the steam furnace's iron, copper ingots.
+    // The steel gate. The coke oven and the blast furnace burn by themselves: coal
+    // bakes into coke, and an iron ingot with a coke comes out as steel.
+    let (oven, blast) = (at(32, 8), at(36, 8));
+    g.place(&[(oven, "base:coke_oven", 0)]);
+    g.oven = Some(oven);
+    g.run(3);
+    assert!(g.has("base:q15_coke"));
+    g.place(&[(blast, "base:blast_furnace", 0)]);
+    g.blast = Some(blast);
+    g.run(3);
+    assert!(g.has("base:q16_blast"));
+    g.need("base:steel_ingot", 4);
+    g.run(3);
+    assert!(g.has("base:q17_steel"));
+    // Steel plates come from the forge hammer; the wire cutter and the screwdriver are
+    // the first things made of steel.
+    g.need("base:wire_cutter", 1);
+    g.need("base:screwdriver", 1);
+    g.run(3);
+    assert!(g.has("base:q18_tools"));
+    g.need("base:rubber", 4);
+    g.run(3);
+    assert!(g.has("base:q19_rubber"));
+    g.need("base:copper_wire", 4);
+    g.need("base:cable", 2);
+    g.run(3);
+    assert!(g.has("base:q20_cable"));
+    // LV shows up with the first LV hull, not before: neither the machines' recipes nor
+    // the tank, which is built straight from plates and pipes.
     g.need("base:circuit", 1);
-    g.run(1);
-    assert!(g.has("base:q15_circuit"));
-    assert_eq!(g.done().as_array().unwrap().len(), 15);
-    // LV is known now: the press only lacks what it is built from.
-    assert_eq!(g.refused(at(40, 10), "base:press"), "cost");
+    g.need("base:motor", 1);
+    g.run(3);
+    assert!(g.has("base:q21_circuit") && g.has("base:q22_motor"));
+    assert_eq!(g.f.order("base:craft_press", 1).unwrap_err(), "locked");
+    assert_eq!(g.refused(at(40, 10), "base:tank"), "locked");
+    g.need("base:lv_hull", 1);
+    g.run(3);
+    assert!(g.has("base:q23_hull"));
+    // An LV machine is a hull, a motor, a circuit and parts of its own, made into one
+    // item at the bench.
+    g.place(&[(at(44, 10), "base:generator", 0)]);
+    g.run(3);
+    assert!(g.has("base:q24_lv"));
+    assert_eq!(g.done().as_array().unwrap().len(), 24);
     eprintln!("route took {} ticks", g.f.status(None)["tick"]);
 }

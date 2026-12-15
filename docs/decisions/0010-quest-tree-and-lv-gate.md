@@ -9,7 +9,7 @@
 
 已生效。补充 [ADR-0009](0009-unlock-by-materials.md) 的门槛：门槛除了物品，也可以是任务。
 
-其中「交付任务打开低压电」已被 [ADR-0013](0013-four-layer-recipes-and-guide-only-quests.md) 取代：默认包不再有交付任务，低压电设备改挂在物品 `base:circuit` 上。任务树的格式和交付机制仍然有效。
+其中「交付任务打开低压电」已被 [ADR-0013](0013-four-layer-recipes-and-guide-only-quests.md) 取代：默认包不再有交付任务，低压电设备改挂在物品上（先是 `base:circuit`，[ADR-0015](0015-steel-gate-and-lv-hull.md) 起是低压机壳 `base:lv_hull`）。任务树的格式和交付机制仍然有效。
 
 ## 背景
 

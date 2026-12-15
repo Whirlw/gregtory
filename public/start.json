@@ -139,10 +139,46 @@
     [
       2836,
       "base:claypit"
+    ],
+    [
+      1390,
+      "base:coal_seam"
+    ],
+    [
+      1711,
+      "base:coal_seam"
+    ],
+    [
+      1965,
+      "base:coal_seam"
+    ],
+    [
+      2162,
+      "base:sulfur_rock"
+    ],
+    [
+      2420,
+      "base:sulfur_rock"
+    ],
+    [
+      1676,
+      "base:rubber_tree"
+    ],
+    [
+      1998,
+      "base:rubber_tree"
+    ],
+    [
+      1355,
+      "base:rubber_tree"
+    ],
+    [
+      1994,
+      "base:rubber_tree"
     ]
   ],
   "nodes": [],
   "links": [],
   "cases": [],
-  "slots": 36
+  "slots": 48
 }
