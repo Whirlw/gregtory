@@ -109,19 +109,33 @@ function sync(){
 // 每个场景一份存档：沙盒车间用原来的键，其他场景在后面接场景名。
 const storage='factory.local.v1'+(world==='workshop'?'':'.'+world)
 // 工厂库存：资源 ID 到数量，建造从这里扣、拆除退回这里。沙盒里一直是 null，建造不要钱。
-let stock=null,held
+// 库存按格子算：每种物品每满一堆占一格，零头再占一格，格数有上限。格子自动排，不能手摆。
+let stock=null,held,used=0
+const slots=scenario.slots??24,pile=id=>reg.resources[id].stack??64
+// 这种物品还放得下几件：补满它最后一堆，再加上所有空格。
+const room=id=>(slots-used)*pile(id)+(pile(id)-(stock[id]??0)%pile(id))%pile(id)
 function ledger(next){
  if(!next)return
  stock=next;bar.stock(stock)
  const text=JSON.stringify(stock)
  if(text===held)return
  held=text;$('bag').hidden=false
- $('stockList').replaceChildren(...Object.entries(stock).map(([id,n])=>{
-  const div=document.createElement('div'),span=document.createElement('span')
-  span.textContent=n+' 件';div.append(art.icon(id),reg.resources[id].name,span)
-  return div
+ const cells=[]
+ for(const [id,n] of Object.entries(stock))for(let left=n;left>0;left-=pile(id))cells.push([id,Math.min(left,pile(id)),n])
+ used=cells.length
+ const note=()=>$('stockNote').textContent='已用 '+used+' / '+slots+' 格'
+ $('stockList').replaceChildren(...Array.from({length:Math.max(slots,used)},(_,k)=>{
+  const b=document.createElement('button'),c=cells[k]
+  b.className='cell';b.disabled=!c
+  if(!c)return b
+  const [id,n,total]=c,i=document.createElement('i'),name=reg.resources[id].name
+  i.textContent=n;b.append(art.icon(id),i);b.setAttribute('aria-label',name+' '+n+' 件')
+  // 格子里只有图标和数量，指到或点到时在下面写出名字和总数。
+  b.onpointerenter=b.onfocus=()=>$('stockNote').textContent=name+' 共 '+total+' 件'
+  b.onpointerleave=b.onblur=note
+  return b
  }))
- plan.refresh()
+ note();plan.refresh()
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
@@ -131,7 +145,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={cost:'材料不足',carry:'这种东西不能用手取放',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const send=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -169,7 +183,7 @@ const send=lab?()=>false:connect(data=>{
  $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
  if(s.index===state.selected&&!plan.active())display(s,registry[chunks.cells[state.selected]])
 })
-const display=inspector(reg,send,art,chunks,()=>stock)
+const display=inspector(reg,send,art,chunks,()=>stock,room)
 const plan=planner(view,registry,send,notify,lack)
 function select(i){
  state.selected=i;$('device').hidden=true;sync()

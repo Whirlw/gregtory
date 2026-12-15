@@ -110,7 +110,9 @@ pub struct Live {
     fresh: bool,
     // The factory's own items: what building costs and what the player carries by hand.
     // None is the sandbox, where building is free and nothing can be carried.
+    // It is counted per item but held in slots: every started stack of an item takes one.
     stock: Option<Map<String, u64>>,
+    slots: u64,
 }
 fn neighbor([w, h, n]: [u32; 3], i: usize, d: usize) -> Option<usize> {
     let (w, h, n) = (w as usize, h as usize, n as usize);
@@ -251,7 +253,16 @@ impl Live {
             visited: 0,
             fresh: false,
             stock,
+            slots: scenario.slots.unwrap_or(SLOTS) as u64,
         };
+        if sim.stock.as_ref().is_some_and(|s| sim.used(s) > sim.slots) {
+            return Err(if backup.is_some() {
+                "save"
+            } else {
+                "inventory"
+            }
+            .into());
+        }
         for &Placement(i, k, ..) in &update.edits {
             sim.install(i as usize, k, None)
         }
@@ -570,13 +581,30 @@ impl Live {
             }
         }
     }
+    fn stack(&self, id: &str) -> u64 {
+        self.reg.resources[id].stack.unwrap_or(STACK) as u64
+    }
+    fn used(&self, stock: &Map<String, u64>) -> u64 {
+        stock
+            .iter()
+            .map(|(id, &n)| n.div_ceil(self.stack(id)))
+            .sum()
+    }
+    // The stock must cover what the bill takes and have slots for what it returns.
     fn afford(&self, bill: &Bill) -> Result<()> {
-        let short = |stock: &Map<String, u64>| {
-            bill.iter()
-                .any(|(id, &n)| n > 0 && stock.get(id).copied().unwrap_or(0) < n as u64)
+        let Some(stock) = &self.stock else {
+            return Ok(());
         };
-        if self.stock.as_ref().is_some_and(short) {
-            return Err("cost".into());
+        let mut next = stock.clone();
+        for (id, &n) in bill {
+            let held = next.entry(id.clone()).or_default();
+            if (*held as i64) < n {
+                return Err("cost".into());
+            }
+            *held = (*held as i64 - n) as u64;
+        }
+        if self.used(&next) > self.slots {
+            return Err("full".into());
         }
         Ok(())
     }
@@ -601,7 +629,9 @@ impl Live {
         {
             return Err("carry".into());
         }
-        let stock = self.stock.as_mut().ok_or("carry")?;
+        let stack = self.stack(resource);
+        let free = self.slots - self.used(self.stock.as_ref().ok_or("carry")?);
+        let stock = self.stock.as_mut().unwrap();
         let slots = &mut self.cells[a].as_mut().unwrap().slots;
         let s = slots
             .iter_mut()
@@ -609,7 +639,9 @@ impl Live {
             .ok_or("carry")?;
         let held = stock.entry(resource.to_owned()).or_default();
         let moved = if take {
-            amount.min(s.stock)
+            // Room is what tops up this item's last stack plus every empty slot.
+            let room = free * stack + (stack - *held % stack) % stack;
+            amount.min(s.stock).min(room.min(u32::MAX as u64) as u32)
         } else {
             amount
                 .min(s.cap - s.stock - s.reserved)

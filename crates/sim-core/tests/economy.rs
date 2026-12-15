@@ -205,3 +205,70 @@ fn costs_are_whole_items_from_known_packs() {
         assert!(reg(p).err().unwrap().ends_with("cost"));
     }
 }
+
+#[test]
+fn stock_is_held_in_slots() {
+    let mut p = pack();
+    p["resources"][0]["stack"] = json!(10);
+    let world = |slots: u32, stock: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"slots":slots,"fixtures":[],"links":[],"cases":[],
+            "nodes":[{"key":"m","machine":"t:big","cell":0,"initial":{"t:a":20}}]
+        }))
+        .unwrap()
+    };
+    let open = |slots, stock| Live::new(reg(p.clone()).unwrap(), world(slots, stock), None);
+    // Ten A fill a slot; eleven need two.
+    assert_eq!(open(1, json!({"t:a":11})).err().unwrap(), "inventory");
+    let mut f = open(1, json!({"t:a":10})).unwrap();
+    assert_eq!(f.carry(0, "t:a", 99, true).unwrap()["moved"], 0);
+    edit(&mut f, 0, json!([[16, 2, 0]])).unwrap();
+    // Taking stops when the last stack is full and no slot is free.
+    assert_eq!(f.carry(0, "t:a", 99, true).unwrap()["moved"], 1);
+    assert_eq!(stock(&f), json!({"t:a":10}));
+    // A refund that does not fit refuses the removal and the undo alike.
+    assert_eq!(edit(&mut f, 1, json!([[16, 0, 0]])).unwrap_err(), "full");
+    assert_eq!(undo(&mut f, 1).unwrap_err(), "full");
+    assert_eq!(f.anchor(16), Some(16));
+    assert_eq!(stock(&f), json!({"t:a":10}));
+    // Putting one back makes room for the refund.
+    assert_eq!(f.carry(0, "t:a", 5, false).unwrap()["moved"], 1);
+    edit(&mut f, 1, json!([[16, 0, 0]])).unwrap();
+    assert_eq!(stock(&f), json!({"t:a":10}));
+    // A second kind needs a slot of its own.
+    assert_eq!(f.carry(0, "t:b", 1, true).unwrap()["moved"], 0);
+    let save = f.save();
+    let mut big = open(3, json!({})).unwrap();
+    for _ in 0..3 {
+        big.step()
+    }
+    assert_eq!(big.carry(0, "t:a", 99, true).unwrap()["moved"], 20);
+    assert_eq!(big.carry(0, "t:b", 99, true).unwrap()["moved"], 0);
+    let mut wide = big.save();
+    assert!(Live::new(
+        reg(p.clone()).unwrap(),
+        world(3, json!({})),
+        Some(wide.clone())
+    )
+    .is_ok());
+    // A save whose stock no longer fits the scenario's slots is refused.
+    assert_eq!(
+        Live::new(
+            reg(p.clone()).unwrap(),
+            world(1, json!({})),
+            Some(wide.take())
+        )
+        .err()
+        .unwrap(),
+        "save"
+    );
+    assert!(Live::new(reg(p.clone()).unwrap(), world(1, json!({})), Some(save)).is_ok());
+    for (unit, stack) in [("item", 0), ("ml", 8)] {
+        let mut bad = pack();
+        bad["resources"][0]["unit"] = json!(unit);
+        bad["resources"][0]["stack"] = json!(stack);
+        bad["machines"][0]["cost"] = json!({});
+        bad["machines"][1]["cost"] = json!({});
+        assert!(reg(bad).is_err());
+    }
+}

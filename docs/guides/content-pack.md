@@ -41,7 +41,7 @@
 
 机器（含管道）和舱室可写 `"cost":{"base:plate":4}`：造一个要从工厂库存里扣的物品和数量，拆掉时原数退回。只能写以件计的资源，数量是正整数，不写就是免费。
 
-场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
+场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。库存按格子算：场景可写 `"slots":24` 指定格数（缺省 24），以件计的资源可写 `"stack":16` 指定一格堆多少（缺省 64），初始库存不能超出格数。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
 
 网址加 `?world=start` 读 `public/start.json`，不加时读 `workshop.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 

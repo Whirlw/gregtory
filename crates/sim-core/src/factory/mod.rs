@@ -113,7 +113,12 @@ pub struct Resource {
     icon: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tint: Option<u32>,
+    /// How many of this item one slot of the factory stock holds; 64 when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stack: Option<u32>,
 }
+pub const STACK: u32 = 64;
+pub const SLOTS: u32 = 24;
 /// Atlas names are short lowercase identifiers; the client decides whether one exists.
 fn art(name: &Option<String>) -> bool {
     name.as_ref().is_none_or(|s| {
@@ -197,6 +202,9 @@ pub struct Scenario {
     /// The factory stock a new world starts with. Building is free when this is absent.
     #[serde(default)]
     pub stock: Option<Amounts>,
+    /// How many slots the factory stock has; 24 when absent.
+    #[serde(default)]
+    pub slots: Option<u32>,
     /// Cell, machine id, link mask (pipes only).
     pub fixtures: Vec<(u32, String, u8)>,
     pub nodes: Vec<Node>,
@@ -285,6 +293,7 @@ impl Registry {
                     || r.name.trim().is_empty()
                     || !art(&r.icon)
                     || !rgb(r.tint)
+                    || r.stack.is_some_and(|n| n == 0 || r.unit != "item")
                 {
                     return Err(format!("{} unit/name", r.id));
                 }

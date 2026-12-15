@@ -5,8 +5,8 @@ function row(parent,title,value,icon){
  const div=document.createElement('div'),span=document.createElement('span')
  span.textContent=value;div.append(...icon?[icon]:[],title,span);parent.append(div)
 }
-// held() 返回工厂库存（资源 ID 到数量），沙盒里是 null：有库存时物品后面跟「取」「放」按钮。
-export function inspector(reg,send,art,chunks,held){
+// held() 返回工厂库存（资源 ID 到数量），沙盒里是 null：有库存时物品后面跟「取」「放」按钮。room(id) 是库存还放得下几件。
+export function inspector(reg,send,art,chunks,held,room){
  // spots 是面板里能配置的位置：没有舱位的机器是锚点格的六个面，有舱位的机器是它的各个舱位。
  let latest,spots=[],socketed=false,shown
  const hatches=reg.hatches??{}
@@ -100,7 +100,7 @@ export function inspector(reg,send,art,chunks,held){
   ids.forEach((id,k)=>{
    const slot=s.slots[id],div=$('inventory').children[k]
    div.querySelector('span').textContent=amount(id,slot.stock)+' / '+amount(id,slot.cap)+(slot.reserved?' · 预留 '+amount(id,slot.reserved):'')
-   for(const b of div.querySelectorAll('button'))b.disabled=b.value==='take'?!slot.stock:!bag[id]||slot.stock+slot.reserved>=slot.cap
+   for(const b of div.querySelectorAll('button'))b.disabled=b.value==='take'?!slot.stock||!room(id):!bag[id]||slot.stock+slot.reserved>=slot.cap
   })
   let status='库存'
   if(j){

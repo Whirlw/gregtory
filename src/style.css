@@ -108,12 +108,18 @@ progress{display:block;width:100%;height:4px;appearance:none;border:0;background
 progress::-webkit-progress-bar{background:var(--line)}
 progress::-webkit-progress-value{background:var(--acc)}
 progress::-moz-progress-bar{background:var(--acc)}
-#inventory,#portList,#stockList{display:grid;gap:2px}
-#inventory>div,#portList>div,#stockList>div{display:flex;align-items:flex-start;gap:4px;padding:2px 4px;background:var(--card);clip-path:var(--cut);font-variant-numeric:tabular-nums}
-#inventory span,#portList span,#stockList span{margin-left:auto;color:var(--t2);text-align:right}
-/* 库存面板：工厂自己的物品。设备面板里每种物品后面跟「取」「放」两个小按钮，和库存互相搬。 */
-#stock{flex:0 1 144px;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
-#stockList:empty::after{content:'库存是空的';color:var(--dim)}
+#inventory,#portList{display:grid;gap:2px}
+#inventory>div,#portList>div{display:flex;align-items:flex-start;gap:4px;padding:2px 4px;background:var(--card);clip-path:var(--cut);font-variant-numeric:tabular-nums}
+#inventory span,#portList span{margin-left:auto;color:var(--t2);text-align:right}
+/* 库存面板：工厂自己的物品，一格一堆，自动排好，不能拖。设备面板里每种物品后面跟「取」「放」两个小按钮，和库存互相搬。 */
+#stock{flex:none;max-height:100%;overflow:auto;display:grid;gap:4px}
+#stockList{display:grid;grid-template-columns:repeat(6,28px);gap:2px}
+.narrow #stockList{grid-template-columns:repeat(4,28px)}
+#stockNote{color:var(--dim);line-height:12px}
+.cell{position:relative;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--line)}
+.cell:disabled{background:var(--ctlp)}
+.cell .icon{position:absolute;left:2px;top:2px;pointer-events:none}
+.cell i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 #inventory button{height:16px;line-height:14px;padding:0 3px}
 #inventory>div:has(button){flex-wrap:wrap}
 #inventory>div:has(button) span{order:1;flex-basis:100%}
