@@ -43,8 +43,8 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  const ground=new T.CanvasTexture(tile)
  ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
  const floor=flat(soil?.material??new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
- // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。
- const shade=flat(new T.ShadowMaterial({opacity:.42}),-.015)
+ // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。影子不是黑的，是压暗的蓝紫，和机器暗面的色偏一个方向。
+ const shade=flat(new T.ShadowMaterial({color:0x161a44,opacity:.46}),-.015)
  shade.receiveShadow=true
  // 当前层的半透明网格板：下层透过它压暗可见。按画布像素逐点判断，线宽恒为 1 像素、硬边，不随缩放糊开。
  // 网格分级：间距 1、4、16、64 格……取画面上间距不小于 16 像素的最细一级画暗线，再粗一级画亮线；缩小时细线整级消失。

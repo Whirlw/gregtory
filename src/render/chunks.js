@@ -2,6 +2,17 @@ import * as T from 'three'
 const span=16
 export const pitch=1.16
 const FACES=['east','south','west','north','up','down']
+// 山顶长不长苔：5 格一个采样点、中间平滑过渡的噪声，再掺一点逐格的，所以苔是一团一团、边上零碎的，不是方块；越高的山顶越少。
+const noise=(x,y)=>{
+ let h=Math.imul(x,374761393)^Math.imul(y,668265263)
+ h=Math.imul(h^h>>>13,1274126177)
+ return ((h^h>>>16)>>>0)/4294967296
+}
+const MOSS=[.56,.46,.34]
+const mossy=(x,y,z)=>{
+ const a=Math.floor(x/5),b=Math.floor(y/5),u=x/5-a,v=y/5-b,s=t=>t*t*(3-2*t),mix=(p,q,t)=>p+(q-p)*t
+ return mix(mix(noise(a,b),noise(a+1,b),s(u)),mix(noise(a,b+1),noise(a+1,b+1),s(u)),s(v))*.8+noise(x+91,y)*.2<(MOSS[z]??.3)
+}
 // 占地的宽、深、高：朝向为奇数时宽深互换。朝向是俯视顺时针转过几个 90°。
 export function extent(item,rot=0){
  const [w,d,h]=item?.size??[1,1,1]
@@ -181,7 +192,7 @@ export class Chunks{
    if(spot?.rock){
     const top=z+1===this.n||!this.rock(i+layer),side=top?(y>0&&!this.rock(i-this.w)?1:0)|(x+1<this.w&&!this.rock(i+1)?2:0)|(y+1<this.h&&!this.rock(i+this.w)?4:0)|(x>0&&!this.rock(i-1)?8:0):0
     // 外沿的坡只用两种样子，山顶里面的用四种：少几种模型，少几次绘制。
-    add(models.rock(spot,this.bare(i),top?1+((x*7+y*13+(x^y)*5)&(side?1:3)):0,side),i);continue
+    add(models.rock(spot,this.bare(i),top?1+((x*7+y*13+(x^y)*5)&(side?1:3)):0,side,top&&mossy(x,y,z)),i);continue
    }
    if(spot){add(models.tile(spot),i);continue}
    if(!id||this.owner[i]!==i)continue

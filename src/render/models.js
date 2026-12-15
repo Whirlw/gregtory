@@ -71,6 +71,9 @@ uniform float uBend,uRows,uGrain,uWorn,uEnv,uSpec,uSteps,uQuant;
 #endif
 uniform float uTick;
 `+LEVEL+`
+// 冷暖色偏，全场一个：影子里的面偏蓝紫，受光的面偏暖黄，中间那档接近本色。灰的东西（灰漆、石头）靠它带上颜色，
+// 不然亮面和暗面只是同一个灰的深浅。b 是分档后的亮度。
+vec3 tone(float b){return mix(vec3(.8,.9,1.24),vec3(1.14,1.05,.88),smoothstep(.42,.9,b));}
 // 世界空间的厂房倒影。用方向分量构造连续亮带，避免方位角接缝和随机块的跳变。最后与受光一起分档。
 float env(vec3 r){
  float sky=mix(.52,.78,smoothstep(-.4,.65,r.y));
@@ -136,7 +139,7 @@ vec3 surface(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  }
  // uQuant 为 0 时不分档，只在测试场景里用来看分档前的连续亮度。
  if(uQuant>.5)b=floor(b*steps+.5)/steps;
- vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
+ vec3 c=base*b*tone(b);
  return c+(uQuant>.5?floor(min(spec,1.)*3.+.5)/3.:min(spec,1.))*(metal?.7*mix(base,vec3(1.),.85):.3*mix(base,vec3(1.),.7));
 }
 // 下面三类（玻璃、流体、发光）单独成一个函数，不并进 surface：surface 的写法一动，D3D 编出来的指令就可能变，前三类的像素跟着差最低一位。
@@ -245,7 +248,7 @@ vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
   b+=k*.08*uGrain+(hash(floor(f.xy/4.)+7.)-.5)*.06*far;
  }
  if(uQuant>.5)b=floor(b*8.+.5)/8.;
- vec3 c=base*b*mix(vec3(.92,.98,1.14),vec3(1.08,1.04,.97),clamp(b,0.,1.));
+ vec3 c=base*b*tone(b);
  return mix(c,vec3(dot(c,vec3(.3,.5,.2))),j*.45);
 }`
 // 时间：每秒 10 跳的整数，平时也是 uniform（只有上面三类用到，前三类的像素不受影响）。view.js 每次重画前按墙钟设。
@@ -836,16 +839,21 @@ vPhase=0.;
  // side 是四位掩码（北、东、南、西），同一层的那一侧没有岩体时，顶面朝那边收成斜坡，山的外沿是坡，不是台阶。
  // open 为假是埋在里面的岩体：一块压暗的石头，只在切层时看得到，分不出里面是什么。
  const SHADE=[1,.88,1.07,.94],TALL=[16,15,16,14],LEAN=[6,8,5,7]
- const stone=(tint=0x6f7270,k=1)=>mt(8,new T.Color(tint).multiplyScalar(k).getHex(),.5,1)
- function rock(item,open,top,side){
-  const key='rock|'+item.id+'|'+(open?top+'|'+side:'x'),m=model(key,b=>{
+ // 山岩两个颜色：顶面是浅的灰白石（受光后偏暖），石壁和坡面是暗一号的褐石，背光的壁被全场的冷暖色偏带成蓝紫。
+ // 整座山一个中性灰的话，和灰漆的机器、岩地糊成一片；全用褐色又和泥地分不开。数据包给了 tint 的岩体顶和壁都用它自己的颜色，不长苔。
+ // moss 是这一格的顶上长了苔：顶面换成草绿，石壁不变。
+ const CAP=0x7c7a78,WALL=0x826f5f
+ const stone=(tint,k=1)=>mt(8,new T.Color(tint).multiplyScalar(k).getHex(),.5,1)
+ function rock(item,open,top,side,moss){
+  moss=moss&&item.tint==null
+  const key='rock|'+item.id+'|'+(open?top+'|'+side+(moss?'|m':''):'x'),m=model(key,b=>{
    const lo=-GAP*2
-   if(!open)return b.solid([0,0,lo],[16,16,16],stone(0x2c2e32),{bevel:0,hide:'b'})
-   if(!top)return b.solid([0,0,lo],[16,16,16],stone(item.tint,.78),{bevel:0,hide:'b'})
+   if(!open)return b.solid([0,0,lo],[16,16,16],stone(0x302b2b),{bevel:0,hide:'b'})
+   if(!top)return b.solid([0,0,lo],[16,16,16],stone(item.tint??WALL,.72),{bevel:0,hide:'b'})
    // 石壁和坡面用压暗的石色，顶上另盖一片浅色的顶：朝南的坡和顶面受光同一档，不分色的话连成一片，看不出哪是坡哪是顶。
    const v=top-1,g=LEAN[v],[n,e,s,w]=[1,2,4,8].map(bit=>side&bit?g:0),h=TALL[v]
-   b.solid([0,0,lo],[16,16,h],stone(item.tint,SHADE[v]*.78),{hide:'b',rise:side?10:0,inset:[n,e,s,w]})
-   b.solid([w,n,h-.5],[16-e,16-s,h+.5],stone(item.tint,SHADE[v]*1.12),{bevel:0,hide:'b'})
+   b.solid([0,0,lo],[16,16,h],stone(item.tint??WALL,SHADE[v]*.72),{hide:'b',rise:side?10:0,inset:[n,e,s,w]})
+   b.solid([w,n,h-.5],[16-e,16-s,h+.5],moss?stone(0x5c7a3c,SHADE[v]):stone(item.tint??CAP,SHADE[v]*1.12),{bevel:0,hide:'b'})
   })
   m.rock=true
   return m
