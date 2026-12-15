@@ -115,6 +115,27 @@
       "tint": 14262363
     },
     {
+      "id": "base:iron_ore",
+      "name": "铁矿",
+      "unit": "item",
+      "icon": "raw_ore",
+      "tint": 10511434
+    },
+    {
+      "id": "base:iron_ingot",
+      "name": "铁锭",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 11054515
+    },
+    {
+      "id": "base:iron_plate",
+      "name": "铁板",
+      "unit": "item",
+      "icon": "plate",
+      "tint": 11054515
+    },
+    {
       "id": "base:circuit",
       "name": "基础电路",
       "unit": "item",
@@ -1168,6 +1189,676 @@
           "material": "fire"
         }
       ]
+    },
+    {
+      "id": "base:steam_furnace",
+      "name": "蒸汽熔炉",
+      "size": [
+        2,
+        2,
+        1
+      ],
+      "cost": {
+        "base:bronze_plate": 10,
+        "base:stone": 8
+      },
+      "slots": {
+        "base:steam": 8000,
+        "base:ore": 16,
+        "base:tin_ore": 16,
+        "base:iron_ore": 16,
+        "base:copper_ingot": 16,
+        "base:tin_ingot": 16,
+        "base:iron_ingot": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:steam",
+          "mode": "in",
+          "rate": 2000
+        },
+        {
+          "face": "north",
+          "resource": "base:ore",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "north",
+          "resource": "base:tin_ore",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            0,
+            1,
+            0
+          ],
+          "face": "west",
+          "resource": "base:iron_ore",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "east",
+          "resource": "base:copper_ingot",
+          "mode": "out",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "face": "east",
+          "resource": "base:tin_ingot",
+          "mode": "out",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            1,
+            0
+          ],
+          "face": "south",
+          "resource": "base:iron_ingot",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.5,
+            0.12
+          ],
+          "size": [
+            1.86,
+            1.86,
+            0.24
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.6,
+            0.5
+          ],
+          "size": [
+            1.56,
+            1.4,
+            0.52
+          ],
+          "material": "firebrick"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            1.38,
+            0.32
+          ],
+          "size": [
+            0.56,
+            0.2,
+            0.26
+          ],
+          "material": "pit"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            1.44,
+            0.26
+          ],
+          "size": [
+            0.36,
+            0.08,
+            0.12
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.6,
+            0.8
+          ],
+          "size": [
+            1.3,
+            1.1,
+            0.08
+          ],
+          "material": "concrete",
+          "color": "#6f7370"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            -0.3,
+            0.6
+          ],
+          "size": [
+            1.7,
+            0.24,
+            0.24
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.3,
+            -0.3,
+            0.82
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.2
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.2,
+            0.2,
+            0.92
+          ],
+          "size": [
+            0.22,
+            0.22,
+            0.16
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.2,
+            0.2,
+            0.62
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.44
+          ],
+          "material": "brick"
+        }
+      ]
+    },
+    {
+      "id": "base:alloy_smelter",
+      "name": "合金炉",
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "cost": {
+        "base:bronze_plate": 8,
+        "base:stone": 6
+      },
+      "slots": {
+        "base:steam": 8000,
+        "base:copper_ingot": 16,
+        "base:tin_ingot": 16,
+        "base:bronze_ingot": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:steam",
+          "mode": "in",
+          "rate": 2000
+        },
+        {
+          "face": "north",
+          "resource": "base:copper_ingot",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "north",
+          "resource": "base:tin_ingot",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "east",
+          "resource": "base:bronze_ingot",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0,
+            0.12
+          ],
+          "size": [
+            1.86,
+            0.86,
+            0.24
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            0,
+            0.48
+          ],
+          "size": [
+            0.62,
+            0.62,
+            0.48
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0,
+            0.48
+          ],
+          "size": [
+            0.62,
+            0.62,
+            0.48
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.73
+          ],
+          "size": [
+            0.4,
+            0.4,
+            0.02
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            0,
+            0.73
+          ],
+          "size": [
+            0.4,
+            0.4,
+            0.02
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.3,
+            0.36
+          ],
+          "size": [
+            0.44,
+            0.12,
+            0.12
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            -0.3,
+            0.86
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.28
+          ],
+          "material": "brick"
+        }
+      ]
+    },
+    {
+      "id": "base:forge_hammer",
+      "name": "蒸汽锻锤",
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "cost": {
+        "base:bronze_plate": 6,
+        "base:stone": 4,
+        "base:log": 2
+      },
+      "slots": {
+        "base:steam": 8000,
+        "base:bronze_ingot": 16,
+        "base:iron_ingot": 16,
+        "base:bronze_plate": 16,
+        "base:iron_plate": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:steam",
+          "mode": "in",
+          "rate": 2000
+        },
+        {
+          "face": "north",
+          "resource": "base:bronze_ingot",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "north",
+          "resource": "base:iron_ingot",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "east",
+          "resource": "base:bronze_plate",
+          "mode": "out",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "south",
+          "resource": "base:iron_plate",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0,
+            0.1
+          ],
+          "size": [
+            1.8,
+            0.8,
+            0.2
+          ],
+          "material": "concrete"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.8,
+            0,
+            0.3
+          ],
+          "size": [
+            0.5,
+            0.4,
+            0.2
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            0,
+            0.55
+          ],
+          "size": [
+            0.1,
+            0.5,
+            0.7
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.2,
+            0,
+            0.55
+          ],
+          "size": [
+            0.1,
+            0.5,
+            0.7
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.8,
+            0,
+            0.93
+          ],
+          "size": [
+            0.9,
+            0.5,
+            0.12
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.8,
+            0,
+            0.66
+          ],
+          "size": [
+            0.34,
+            0.3,
+            0.22
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.8,
+            0,
+            0.82
+          ],
+          "size": [
+            0.12,
+            0.12,
+            0.12
+          ],
+          "material": "steel"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.1,
+            0,
+            0.4
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.6
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        }
+      ]
+    },
+    {
+      "id": "base:chest",
+      "name": "青铜箱",
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "cost": {
+        "base:bronze_plate": 2,
+        "base:log": 4
+      },
+      "slots": {
+        "base:bronze_plate": 256,
+        "base:iron_plate": 256
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:bronze_plate",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "face": "east",
+          "resource": "base:bronze_plate",
+          "mode": "out",
+          "rate": 4
+        },
+        {
+          "face": "north",
+          "resource": "base:iron_plate",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "face": "south",
+          "resource": "base:iron_plate",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.28
+          ],
+          "size": [
+            0.8,
+            0.7,
+            0.56
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.6
+          ],
+          "size": [
+            0.84,
+            0.74,
+            0.08
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.84,
+            0.74,
+            0.06
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0.36,
+            0.44
+          ],
+          "size": [
+            0.12,
+            0.04,
+            0.12
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        }
+      ]
     }
   ],
   "recipes": [
@@ -1315,6 +2006,85 @@
       "outputs": {
         "base:steam": 4000
       }
+    },
+    {
+      "id": "base:steam_copper",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 40,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:ore": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:copper_ingot": 1
+      }
+    },
+    {
+      "id": "base:steam_tin",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 40,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:tin_ore": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:tin_ingot": 1
+      }
+    },
+    {
+      "id": "base:steam_iron",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 80,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ore": 1,
+        "base:steam": 4000
+      },
+      "outputs": {
+        "base:iron_ingot": 1
+      }
+    },
+    {
+      "id": "base:alloy_bronze",
+      "machine": "base:alloy_smelter",
+      "duration_ticks": 60,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:copper_ingot": 3,
+        "base:tin_ingot": 1,
+        "base:steam": 4000
+      },
+      "outputs": {
+        "base:bronze_ingot": 4
+      }
+    },
+    {
+      "id": "base:hammer_bronze",
+      "machine": "base:forge_hammer",
+      "duration_ticks": 40,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:bronze_ingot": 3,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:bronze_plate": 2
+      }
+    },
+    {
+      "id": "base:hammer_iron",
+      "machine": "base:forge_hammer",
+      "duration_ticks": 40,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ingot": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:iron_plate": 1
+      }
     }
   ],
   "crafts": [
@@ -1391,6 +2161,33 @@
       "tools": [
         "base:hammer"
       ]
+    },
+    {
+      "id": "base:craft_iron_plate",
+      "time": 80,
+      "inputs": {
+        "base:iron_ingot": 2
+      },
+      "outputs": {
+        "base:iron_plate": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ]
+    },
+    {
+      "id": "base:craft_circuit",
+      "time": 200,
+      "inputs": {
+        "base:iron_plate": 2,
+        "base:copper_ingot": 2,
+        "base:bronze_plate": 1
+      },
+      "outputs": {
+        "base:circuit": 1
+      },
+      "station": "base:bench"
     }
   ],
   "spots": [
@@ -1621,6 +2418,76 @@
             0.12
           ],
           "material": "bright"
+        }
+      ]
+    },
+    {
+      "id": "base:iron",
+      "name": "铁矿露头",
+      "class": "stone",
+      "time": 100,
+      "yields": {
+        "base:iron_ore": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.72,
+            0.62,
+            0.4
+          ],
+          "material": "ore"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.18,
+            -0.12,
+            0.44
+          ],
+          "size": [
+            0.16,
+            0.14,
+            0.08
+          ],
+          "material": "iron",
+          "color": "#a0644a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.2,
+            0.14,
+            0.43
+          ],
+          "size": [
+            0.14,
+            0.12,
+            0.06
+          ],
+          "material": "iron",
+          "color": "#a0644a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.36,
+            -0.1,
+            0.22
+          ],
+          "size": [
+            0.06,
+            0.16,
+            0.12
+          ],
+          "material": "iron",
+          "color": "#a0644a"
         }
       ]
     }
