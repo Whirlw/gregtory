@@ -44,7 +44,12 @@ pub extern "C" fn experiment() -> usize {
         let (packs, scenario, warm, ticks): (Vec<Pack>, Scenario, u32, u32) =
             serde_json::from_slice(buf).map_err(|e| e.to_string())?;
         let reg = Registry::load(packs)?;
-        let reports = run(&reg, &scenario, warm, ticks)?;
+        // A scenario without cases has no experiment; the caller still needs the registry.
+        let reports = if scenario.cases.is_empty() {
+            vec![]
+        } else {
+            run(&reg, &scenario, warm, ticks)?
+        };
         Ok((reg, reports))
     });
     OUTPUT.with_borrow_mut(|buf| {
@@ -112,6 +117,15 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     .and_then(|d| usize::try_from(d).ok())
                     .ok_or("port")?,
                 serde_json::from_value(cmd["config"].take()).map_err(|_| "port")?,
+            ),
+            // Hand transfers; without an amount, as many as will move.
+            "take" | "put" => sim.carry(
+                index.ok_or("carry")?,
+                cmd["resource"].as_str().ok_or("carry")?,
+                cmd["amount"]
+                    .as_u64()
+                    .map_or(u32::MAX, |n| n.min(u32::MAX as u64) as u32),
+                op == "take",
             ),
             "stop" => {
                 let i = index.ok_or("empty")?;

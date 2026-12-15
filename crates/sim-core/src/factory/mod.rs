@@ -39,6 +39,9 @@ pub struct Hatch {
     carries: String,
     mode: String,
     rate: u32,
+    /// Items taken from the factory stock to install one, returned when it is removed.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    cost: Amounts,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -140,6 +143,9 @@ pub struct Machine {
     tint: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parts: Option<Vec<Part>>,
+    /// Items taken from the factory stock to build one, returned when it is removed.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    cost: Amounts,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -188,6 +194,9 @@ pub struct Recipe {
 pub struct Scenario {
     pub monitor: Option<String>,
     pub size: [u32; 3],
+    /// The factory stock a new world starts with. Building is free when this is absent.
+    #[serde(default)]
+    pub stock: Option<Amounts>,
     /// Cell, machine id, link mask (pipes only).
     pub fixtures: Vec<(u32, String, u8)>,
     pub nodes: Vec<Node>,
@@ -281,8 +290,17 @@ impl Registry {
                 }
                 reg.resources.insert(r.id.clone(), r);
             }
+            // A build cost is paid in whole items, never in fluids.
+            let priced = |cost: &Amounts, reg: &Self| {
+                cost.iter().all(|(id, &n)| {
+                    n > 0 && allowed(id) && reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                })
+            };
             for h in p.hatches {
                 check(&h.id)?;
+                if !priced(&h.cost, &reg) {
+                    return Err(format!("{} cost", h.id));
+                }
                 if h.name.trim().is_empty()
                     || h.rate == 0
                     || unit_for(&h.carries).is_none()
@@ -296,6 +314,9 @@ impl Registry {
                 check(&m.id)?;
                 if m.size.iter().any(|d| !(1..=4).contains(d)) {
                     return Err(format!("{} size", m.id));
+                }
+                if !priced(&m.cost, &reg) {
+                    return Err(format!("{} cost", m.id));
                 }
                 let visual = match (&m.model, &m.parts) {
                     (Some(t), None) => {

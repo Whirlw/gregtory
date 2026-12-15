@@ -3,9 +3,10 @@ const opposite=[2,3,0,1,5,4]
 // 拖拽铺管：按下处是起点，管线跟到指针所在格，先走先拉动的方向再拐一次弯。途中可加折点或换层。
 // 管道不会自动和邻格相连：路径上每一格只朝前后两格打开连接，已有的同种管道在原有连接上追加。
 // 路径两头可以落在机器上，机器不动，紧挨着的那格管道朝它打开连接。松手时整批提交。
-export function planner(view,registry,send,notify){
+// short(造价, 个数) 返回库存还缺什么（不缺或不计造价时是空串），缺料的线路不提交。
+export function planner(view,registry,send,notify,short){
  const {chunks,state}=view
- let points=null,turns,tip,lead,pipe,edits,errors,blame
+ let points=null,turns,tip,lead,pipe,edits,errors,blame,lacking
  const active=()=>points!==null
  function cancel(){
   if(!active())return
@@ -45,7 +46,8 @@ export function planner(view,registry,send,notify){
   }
   blame=wrong.join('、')
   $('summary').textContent='L'+[...layers].sort((a,b)=>a-b).join(' / L')+' · 新建 '+built+' 格 · 改接 '+joined+' 格 · 冲突 '+errors
-  $('draft').querySelector('p').textContent=errors?blame:'松手建造 · 空格或右键加折点 · 滚轮换层'
+  lacking=short(registry[pipe].cost,built)
+  $('draft').querySelector('p').textContent=errors?blame:lacking?'材料不足：还缺 '+lacking:'松手建造 · 空格或右键加折点 · 滚轮换层'
   view.preview(markers,errors>0)
  }
  function anchor(){
@@ -76,6 +78,7 @@ export function planner(view,registry,send,notify){
   commit(){
    if(!active())return
    if(errors)notify('无法铺设：'+blame)
+   else if(lacking)notify('材料不足：还缺 '+lacking)
    else if(edits.length&&!send({op:'edit',edits}))notify('等待上次操作完成')
    cancel()
   },

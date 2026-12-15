@@ -83,6 +83,14 @@ impl Routes {
     }
 }
 type Source = (usize, usize);
+// Signed item counts for one operation: positive is paid from the factory stock,
+// negative is returned to it.
+type Bill = Map<String, i64>;
+fn tally(bill: &mut Bill, cost: &Amounts, sign: i64) {
+    for (id, &n) in cost {
+        *bill.entry(id.clone()).or_default() += sign * n as i64
+    }
+}
 pub struct Live {
     world: World,
     content: String,
@@ -100,6 +108,9 @@ pub struct Live {
     tick: u64,
     visited: usize,
     fresh: bool,
+    // The factory's own items: what building costs and what the player carries by hand.
+    // None is the sandbox, where building is free and nothing can be carried.
+    stock: Option<Map<String, u64>>,
 }
 fn neighbor([w, h, n]: [u32; 3], i: usize, d: usize) -> Option<usize> {
     let (w, h, n) = (w as usize, h as usize, n as usize);
@@ -157,6 +168,17 @@ impl Live {
             .map(serde_json::from_value)
             .transpose()
             .map_err(|_| "save")?;
+        let item = |id: &String| reg.resources.get(id).is_some_and(|r| r.unit == "item");
+        if !scenario.stock.iter().flatten().all(|(id, _)| item(id)) {
+            return Err("inventory".into());
+        }
+        let stock: Option<Map<String, u64>> = match &backup {
+            Some(save) => save.stock.clone(),
+            None => scenario
+                .stock
+                .as_ref()
+                .map(|a| a.iter().map(|(k, &v)| (k.clone(), v as u64)).collect()),
+        };
         let mut edits = vec![];
         let mut add = |i: u32, k: &String, links: u8, r: i64| -> Result<()> {
             if links != 0 && reg.machines.get(k).is_none_or(|m| m.pipe.is_none()) {
@@ -178,6 +200,8 @@ impl Live {
                 || save.format != 1
                 || save.size != scenario.size
                 || save.tick >= (1u64 << 52)
+                || save.stock.is_some() != scenario.stock.is_some()
+                || !save.stock.iter().flatten().all(|(id, _)| item(id))
             {
                 return Err("save".into());
             }
@@ -226,6 +250,7 @@ impl Live {
             tick: 0,
             visited: 0,
             fresh: false,
+            stock,
         };
         for &Placement(i, k, ..) in &update.edits {
             sim.install(i as usize, k, None)
@@ -420,7 +445,9 @@ impl Live {
             Command::Snapshot => return self.snapshot(),
             _ => return Err("command".into()),
         };
+        let undo = matches!(cmd, Command::Undo { .. });
         let mut affected = Set::new();
+        let mut bill = Bill::new();
         for &Placement(i, k, links, _) in edits {
             // Only pipes carry links; machines connect through their ports.
             if links != 0
@@ -441,11 +468,34 @@ impl Live {
                     if u.slots.iter().any(|s| s.stock != 0) {
                         return Err("stock".into());
                     }
+                    self.worth(self.world.cells[i as usize], u, &mut bill, -1);
+                }
+            } else if self
+                .world
+                .cells
+                .get(i as usize)
+                .is_some_and(|&old| old != k)
+            {
+                // Relinking a pipe in place keeps its id and costs nothing. Undoing a
+                // removal brings the unit back with the hatches it had.
+                let back = self.removed.back().filter(|_| undo);
+                match back.and_then(|list| list.iter().find(|(j, _)| *j == i as usize)) {
+                    Some((_, u)) => self.worth(k, u, &mut bill, 1),
+                    None => {
+                        if let Some(m) = self
+                            .keys
+                            .get(k as usize)
+                            .and_then(|key| self.reg.machines.get(key))
+                        {
+                            tally(&mut bill, &m.cost, 1)
+                        }
+                    }
                 }
             }
         }
-        let undo = matches!(cmd, Command::Undo { .. });
+        self.afford(&bill)?;
         let update = self.world.execute(cmd)?;
+        self.settle(bill);
         if undo {
             for (i, u) in self.removed.pop_back().unwrap() {
                 if u.pipe {
@@ -503,7 +553,77 @@ impl Live {
         v["ports"] = json!(ports);
         v["hatches"] = json!(hatches);
         v["visited"] = json!(self.visited);
+        if let Some(stock) = &self.stock {
+            v["stock"] = json!(stock)
+        }
         v
+    }
+    // What a built unit is worth: the machine, plus the hatches the player mounted on it.
+    fn worth(&self, k: u16, u: &Unit, bill: &mut Bill, sign: i64) {
+        let m = &self.reg.machines[&self.keys[k as usize]];
+        tally(bill, &m.cost, sign);
+        for mount in u.mounts.values() {
+            if let Some(id) = &mount.hatch {
+                if m.sockets.as_ref().unwrap()[mount.socket].hatch.is_none() {
+                    tally(bill, &self.reg.hatches[id].cost, sign)
+                }
+            }
+        }
+    }
+    fn afford(&self, bill: &Bill) -> Result<()> {
+        let short = |stock: &Map<String, u64>| {
+            bill.iter()
+                .any(|(id, &n)| n > 0 && stock.get(id).copied().unwrap_or(0) < n as u64)
+        };
+        if self.stock.as_ref().is_some_and(short) {
+            return Err("cost".into());
+        }
+        Ok(())
+    }
+    fn settle(&mut self, bill: Bill) {
+        if let Some(stock) = &mut self.stock {
+            for (id, n) in bill {
+                let v = stock.entry(id).or_default();
+                *v = (*v as i64 - n) as u64;
+            }
+            stock.retain(|_, v| *v != 0)
+        }
+    }
+    // Hand transfers between a machine and the factory stock. Only whole items move;
+    // the result says how many did, which may be fewer than asked for or none.
+    pub fn carry(&mut self, i: usize, resource: &str, amount: u32, take: bool) -> Result<Value> {
+        let a = self.anchor(i).ok_or("carry")?;
+        if self
+            .reg
+            .resources
+            .get(resource)
+            .is_none_or(|r| r.unit != "item")
+        {
+            return Err("carry".into());
+        }
+        let stock = self.stock.as_mut().ok_or("carry")?;
+        let slots = &mut self.cells[a].as_mut().unwrap().slots;
+        let s = slots
+            .iter_mut()
+            .find(|s| s.resource == resource)
+            .ok_or("carry")?;
+        let held = stock.entry(resource.to_owned()).or_default();
+        let moved = if take {
+            amount.min(s.stock)
+        } else {
+            amount
+                .min(s.cap - s.stock - s.reserved)
+                .min((*held).min(u32::MAX as u64) as u32)
+        };
+        if take {
+            s.stock -= moved;
+            *held += moved as u64
+        } else {
+            s.stock += moved;
+            *held -= moved as u64
+        }
+        stock.retain(|_, v| *v != 0);
+        Ok(json!({"moved":moved,"anchor":a,"stock":stock}))
     }
     // Pipes never connect by adjacency alone. Two pipes join when both carry the same
     // kind and each has its link towards the other; a pipe reaches a machine face when
@@ -801,6 +921,9 @@ impl Live {
     }
     pub fn status(&self, index: Option<usize>) -> Value {
         let mut v = json!({"tick":self.tick,"index":index,"sources":self.paths.len(),"visited":self.visited});
+        if let Some(stock) = &self.stock {
+            v["stock"] = json!(stock)
+        }
         if let Some(i) = index.and_then(|i| self.anchor(i)) {
             v["anchor"] = json!(i);
             v["rot"] = json!(self.world.rotations[i]);
@@ -955,7 +1078,19 @@ impl Live {
         Ok(())
     }
     pub fn hatch(&mut self, i: usize, d: usize, id: Option<&str>) -> Result<Value> {
+        let mut bill = Bill::new();
+        let old = self
+            .anchor(i)
+            .and_then(|_| self.unit(i).mounts.get(&(i, d))?.hatch.as_ref());
+        if let Some(old) = old {
+            tally(&mut bill, &self.reg.hatches[old].cost, -1)
+        }
+        if let Some(h) = id.and_then(|id| self.reg.hatches.get(id)) {
+            tally(&mut bill, &h.cost, 1)
+        }
+        self.afford(&bill)?;
         self.mount(i, d, id)?;
+        self.settle(bill);
         Ok(self.refresh(i))
     }
     fn refresh(&mut self, i: usize) -> Value {
@@ -1018,6 +1153,8 @@ struct Save {
     format: u32,
     size: [u32; 3],
     tick: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stock: Option<Map<String, u64>>,
     entries: Vec<Entry>,
 }
 impl Live {
@@ -1079,6 +1216,7 @@ impl Live {
             format: 1,
             size: self.world.size,
             tick: self.tick,
+            stock: self.stock.clone(),
             entries
         })
     }

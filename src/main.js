@@ -14,7 +14,7 @@ import './style.css'
 
 const $=id=>document.getElementById(id)
 const fail=e=>{$('message').textContent=e.message;throw e}
-const {size,registry,packs,scenario,reg}=await loadLab().catch(fail)
+const {size,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
@@ -106,14 +106,32 @@ function sync(){
  }else $('info').textContent=mode==='modify'?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':hatch()?'安装 '+hatch().name:item?'放置 '+registry[item].name:'从物品栏选要建的东西'
  view.draw()
 }
-const storage='factory.local.v1'
+// 每个场景一份存档：沙盒车间用原来的键，其他场景在后面接场景名。
+const storage='factory.local.v1'+(world==='workshop'?'':'.'+world)
+// 工厂库存：资源 ID 到数量，建造从这里扣、拆除退回这里。沙盒里一直是 null，建造不要钱。
+let stock=null,held
+function ledger(next){
+ if(!next)return
+ stock=next;bar.stock(stock)
+ const text=JSON.stringify(stock)
+ if(text===held)return
+ held=text;$('bag').hidden=false
+ $('stockList').replaceChildren(...Object.entries(stock).map(([id,n])=>{
+  const div=document.createElement('div'),span=document.createElement('span')
+  span.textContent=n+' 件';div.append(art.icon(id),reg.resources[id].name,span)
+  return div
+ }))
+ plan.refresh()
+}
+// 造 n 个还缺什么，不缺或不计造价时是空串。
+const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
 let timeout,speed=1
 function notify(text){
  clearTimeout(timeout)
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={cost:'材料不足',carry:'这种东西不能用手取放',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const send=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -121,6 +139,13 @@ const send=lab?()=>false:connect(data=>{
   return
  }
  if(data.stopped)return
+ // 手动取放的回执：只带库存和搬了几件。
+ if(data.moved!=null){
+  ledger(data.stock)
+  if(!data.moved)notify('一件也没搬动')
+  return
+ }
+ ledger(data.stock)
  if(data.base===null){
   plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
  }
@@ -133,6 +158,7 @@ const send=lab?()=>false:connect(data=>{
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
 },err=>notify(errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
+ ledger(s.stock)
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
@@ -143,8 +169,8 @@ const send=lab?()=>false:connect(data=>{
  $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
  if(s.index===state.selected&&!plan.active())display(s,registry[chunks.cells[state.selected]])
 })
-const display=inspector(reg,send,art,chunks)
-const plan=planner(view,registry,send,notify)
+const display=inspector(reg,send,art,chunks,()=>stock)
+const plan=planner(view,registry,send,notify,lack)
 function select(i){
  state.selected=i;$('device').hidden=true;sync()
  send({op:'select',index:i<0?null:i})
@@ -193,7 +219,10 @@ function pick(next,id=item){
  else select(-1)
  ghost();marks()
 }
-const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id))
+const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id),!!scenario.stock)
+function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open)}
+$('bag').onclick=()=>bag($('stock').hidden)
+$('closeStock').onclick=()=>bag(false)
 const cycle=()=>pick(order[(order.indexOf(mode)+1)%3])
 $('tool').onclick=cycle
 $('spin').onclick=spin
@@ -261,7 +290,9 @@ bind($('map'),view,{
   // 拿着舱室：点泛绿光的面，把它装到那个舱位上。
   if(mode==='build'&&hatch()){
    const s=view.socketAt(x,y)
+   const short=lack(hatch().cost)
    if(!s)notify('点泛绿光的面来安装舱室')
+   else if(short)notify('材料不足：还缺 '+short)
    else if(!send({op:'hatch',index:s.cell,face:s.face,hatch:item}))notify('等待上次操作完成')
    return
   }
@@ -278,7 +309,9 @@ bind($('map'),view,{
   }
   state.selected=i;sync()
   const edit=mode==='destroy'?[i,0,0]:registry[item]?.pipe||!rot?[i,item,0]:[i,item,0,rot]
-  if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[edit]}))$('message').textContent='等待上次操作完成'
+  const short=mode==='build'&&item?lack(registry[item].cost):''
+  if(i>=0&&short)notify('材料不足：还缺 '+short)
+  else if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[edit]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
   if(mode==='build'&&hatch())return view.socketAt(ready?x:null,y,true)
@@ -319,6 +352,8 @@ bind($('map'),view,{
   if(kind)g.innerHTML=icons.camera[kind]
  },
 })
+// 空场景从地面层建起。
+if(!scenario.nodes.length&&!scenario.fixtures.length)state.layer=0
 sync()
 // 测试场景的代码按需加载，平时不请求。
 if(lab)import('./swatch.js').then(m=>m.open(view,models,registry,query)).catch(fail)

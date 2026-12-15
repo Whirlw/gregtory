@@ -108,9 +108,16 @@ progress{display:block;width:100%;height:4px;appearance:none;border:0;background
 progress::-webkit-progress-bar{background:var(--line)}
 progress::-webkit-progress-value{background:var(--acc)}
 progress::-moz-progress-bar{background:var(--acc)}
-#inventory,#portList{display:grid;gap:2px}
-#inventory>div,#portList>div{display:flex;align-items:flex-start;gap:4px;padding:2px 4px;background:var(--card);clip-path:var(--cut);font-variant-numeric:tabular-nums}
-#inventory span,#portList span{margin-left:auto;color:var(--t2);text-align:right}
+#inventory,#portList,#stockList{display:grid;gap:2px}
+#inventory>div,#portList>div,#stockList>div{display:flex;align-items:flex-start;gap:4px;padding:2px 4px;background:var(--card);clip-path:var(--cut);font-variant-numeric:tabular-nums}
+#inventory span,#portList span,#stockList span{margin-left:auto;color:var(--t2);text-align:right}
+/* 库存面板：工厂自己的物品。设备面板里每种物品后面跟「取」「放」两个小按钮，和库存互相搬。 */
+#stock{flex:0 1 144px;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
+#stockList:empty::after{content:'库存是空的';color:var(--dim)}
+#inventory button{height:16px;line-height:14px;padding:0 3px}
+#inventory>div:has(button){flex-wrap:wrap}
+#inventory>div:has(button) span{order:1;flex-basis:100%}
+#inventory span+button{margin-left:auto}
 #faces{color:var(--dim)}
 
 /* 底部物品栏：上排是状态，下排是格子。照任务栏的做法：格子平时没有底和边，悬停才浮出一块控件面，选中的格子底下压一条强调色短线。 */
@@ -126,6 +133,10 @@ output{margin-left:8px;padding:1px 7px;color:var(--amber)}
 .slot{position:relative;width:32px;height:32px;padding:0;background:none;border-color:transparent}
 .slot canvas{position:absolute;left:0;top:0;width:30px;height:30px;pointer-events:none}
 .slot .icon{position:absolute;right:-1px;bottom:-1px;pointer-events:none}
+/* 有造价的格子右下角标库存够造几个，一个都造不起时缩略图变暗、数字变红 */
+.slot i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--t2);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
+.slot[data-short] canvas{opacity:.4}
+.slot[data-short] i{color:var(--red)}
 .slot kbd{position:absolute;left:2px;top:0;margin:0;line-height:12px;color:var(--dim);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot[aria-pressed=true]{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line);color:var(--text)}
 .slot[aria-pressed=true]::after{content:'';position:absolute;left:9px;bottom:1px;width:12px;height:2px;background:var(--acc)}

@@ -5,9 +5,10 @@ function row(parent,title,value,icon){
  const div=document.createElement('div'),span=document.createElement('span')
  span.textContent=value;div.append(...icon?[icon]:[],title,span);parent.append(div)
 }
-export function inspector(reg,send,art,chunks){
+// held() 返回工厂库存（资源 ID 到数量），沙盒里是 null：有库存时物品后面跟「取」「放」按钮。
+export function inspector(reg,send,art,chunks,held){
  // spots 是面板里能配置的位置：没有舱位的机器是锚点格的六个面，有舱位的机器是它的各个舱位。
- let latest,spots=[],socketed=false
+ let latest,spots=[],socketed=false,shown
  const hatches=reg.hatches??{}
  const name=r=>reg.resources[r].name
  const amount=(id,n)=>reg.resources[id].unit==='ml'?n/1000+' L':n+' 件'
@@ -82,10 +83,25 @@ export function inspector(reg,send,art,chunks){
   $('ports').textContent=socketed?'舱室':'六面端口'
   $('stop').hidden=!j
   $('stop').textContent=s.stopped?'恢复生产':'本批后停机'
-  $('inventory').replaceChildren()
-  for(const [id,slot] of Object.entries(s.slots)){
-   row($('inventory'),name(id),amount(id,slot.stock)+' / '+amount(id,slot.cap)+(slot.reserved?' · 预留 '+amount(id,slot.reserved):''),art.icon(id))
+  // 状态每秒来几次：行只在换了设备或库存开关变了时重建，平时只改数字，免得按钮在按下和松开之间被换掉。
+  const ids=Object.keys(s.slots),bag=held(),key=s.anchor+' '+ids+' '+!!bag
+  if(key!==shown||item.pipe){
+   shown=key;$('inventory').replaceChildren()
+   for(const id of ids){
+    row($('inventory'),name(id),'',art.icon(id))
+    if(bag&&reg.resources[id].unit==='item')for(const [op,text,label] of [['take','取','取出到库存'],['put','放','从库存放入']]){
+     const b=document.createElement('button')
+     b.textContent=text;b.value=op;b.title=label;b.setAttribute('aria-label',label+' '+name(id))
+     b.onclick=()=>send({op,index:latest.anchor,resource:id})
+     $('inventory').lastChild.append(b)
+    }
+   }
   }
+  ids.forEach((id,k)=>{
+   const slot=s.slots[id],div=$('inventory').children[k]
+   div.querySelector('span').textContent=amount(id,slot.stock)+' / '+amount(id,slot.cap)+(slot.reserved?' · 预留 '+amount(id,slot.reserved):'')
+   for(const b of div.querySelectorAll('button'))b.disabled=b.value==='take'?!slot.stock:!bag[id]||slot.stock+slot.reserved>=slot.cap
+  })
   let status='库存'
   if(j){
    $('progress').value=j.remaining?1-j.remaining/j.duration:0

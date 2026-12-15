@@ -3,7 +3,7 @@
 > 目的：说明 WASM 怎么被调用、Worker 怎么步进、客户端协议 v1 的规矩。
 > 适用读者：改 Worker、协议或 WASM 接口的开发者。
 > 前置条件：读过[架构总览](README.md)。
-> 最后更新：2026-12-14
+> 最后更新：2026-12-15
 
 ## runtime-wasm
 
@@ -45,6 +45,13 @@
 - `{"op":"port","index":1,"face":0,"config":{"resource":"demo:plate","mode":2,"rate":5}}` 指定转向后的世界格和面。`mode` 为 1 输入、2 输出、3 双向。`config:null` 清空端口，保留舱室。改配置会清零端口额度。
 - `{"op":"hatch","index":1,"face":0,"hatch":"demo:bus"}` 安装或更换舱室，`"hatch":null` 拆下。与 `port` 一样，成功返回带 `anchor` 和 `configured:true` 的局部更新，`edits:[]`，`base` 与 `version` 相同，撤销历史不变。
 - 状态的 `sockets` 按格和面排序。每项含 `cell`、`face`、`accepts`（ID 数组或 null，null 表示不限定 ID）、`hatch`（当前 ID 或 null）和 `builtin`（是否自带）。无舱位时为空数组。
+
+### 工厂库存
+
+只在场景带 `stock` 时有，规则见[模拟核心](sim-core.md#工厂库存与造价)。
+
+- 状态响应、`snapshot`/`edit`/`undo` 的结果、`port` 和 `hatch` 的局部更新都多一项 `stock`：资源 ID 到数量的映射，数量为 0 的不列。沙盒里没有这一项。
+- `{"op":"take","index":21,"resource":"base:plate","amount":5}` 把机器里的物品取到工厂库存，`put` 反过来。`index` 可以是任意占地格。不写 `amount` 表示能搬多少搬多少。返回 `{"moved":5,"anchor":0,"stock":{…}}`，`moved` 可以是 0。不推进版本，不进撤销历史。
 
 ### 多格示例
 
@@ -100,11 +107,14 @@
 | `socket` | 没有舱位、自带舱室锁定、舱室不存在或不适配 |
 | `port` | 内部面、未安装舱室或端口配置不合法 |
 | `bounds` / `occupied` | 占地越界或与现有格、批内其他编辑重叠 |
-| `save` | 存档的占地、朝向、舱室、端口或内容指纹不合法 |
+| `save` | 存档的占地、朝向、舱室、端口或内容指纹不合法，或者存档和场景一个有库存一个没有 |
+| `cost` | 工厂库存不够付这次建造、装舱室或撤销 |
+| `carry` | 手动取放的目标不是机器、没有这种资源的槽、资源不是以件计，或者场景没有库存 |
+| `inventory` | 场景的初始库存里有不存在或不以件计的资源 |
 
 ## M0 实验
 
-`src/lab.js` 读 `pack.json`、`mods/*.json` 和 `workshop.json`，在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。
+`src/lab.js` 读 `pack.json`、`mods/*.json` 和场景（默认 `workshop.json`，网址带 `?world=名字` 时读 `public/名字.json`），在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。场景没有 `cases` 时 `experiment` 不跑实验，只返回注册表和空的报告列表。
 
 ## 相关文档
 

@@ -1,0 +1,16 @@
+{
+  "monitor": null,
+  "size": [
+    64,
+    64,
+    3
+  ],
+  "stock": {
+    "base:plate": 120,
+    "base:brick": 40
+  },
+  "fixtures": [],
+  "nodes": [],
+  "links": [],
+  "cases": []
+}

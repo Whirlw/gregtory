@@ -17,7 +17,10 @@ async function experiment(args){
  }finally{worker.terminate()}
 }
 export async function loadLab(){
- const [ids,scenario]=await Promise.all([read('/pack.json'),read('/workshop.json')])
+ // 网址带 world=名字 时读 public/名字.json 这个场景，不带时是沙盒车间。
+ const world=new URLSearchParams(location.search).get('world')??'workshop'
+ if(!/^[a-z0-9_-]+$/.test(world))throw Error('invalid world '+world)
+ const [ids,scenario]=await Promise.all([read('/pack.json'),read('/'+world+'.json')])
  const packs=await Promise.all(ids.map(async id=>{
   if(!/^[a-z0-9_-]+$/.test(id))throw Error('invalid pack '+id)
   const pack=await read('/mods/'+id+'.json')
@@ -28,7 +31,7 @@ export async function loadLab(){
  const registry=[null,...Object.values(reg.machines)]
  for(const m of registry)if(m?.parts)validateModel(m,M)
  showReports(reg,scenario,reports)
- return {registry,reg,packs,scenario,size:scenario.size}
+ return {registry,reg,packs,scenario,size:scenario.size,world}
 }
 function showReports(reg,scenario,reports){
  function amount(id,n){
@@ -46,6 +49,8 @@ function showReports(reg,scenario,reports){
   row(recipes,reg.machines[r.machine].name,amounts(r.inputs),amounts(r.outputs),r.duration_ticks/20+' 秒',r.energy_per_tick)
  }
  $('recipes').append(recipes)
+ // 没有实验用例的场景不开产线实验。
+ if(!reports.length){$('openLab').hidden=true;return}
  function select(i){
   for(const [j,button] of [...$('cases').children].entries())button.setAttribute('aria-pressed',i===j)
   const table=document.createElement('table')

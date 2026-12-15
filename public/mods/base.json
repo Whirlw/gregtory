@@ -72,28 +72,40 @@
       "name": "输入总线",
       "carries": "item",
       "mode": "in",
-      "rate": 16
+      "rate": 16,
+      "cost": {
+        "base:plate": 2
+      }
     },
     {
       "id": "base:item_out",
       "name": "输出总线",
       "carries": "item",
       "mode": "out",
-      "rate": 16
+      "rate": 16,
+      "cost": {
+        "base:plate": 2
+      }
     },
     {
       "id": "base:fluid_in",
       "name": "输入仓",
       "carries": "fluid",
       "mode": "in",
-      "rate": 5000
+      "rate": 5000,
+      "cost": {
+        "base:plate": 2
+      }
     },
     {
       "id": "base:fluid_out",
       "name": "输出仓",
       "carries": "fluid",
       "mode": "out",
-      "rate": 5000
+      "rate": 5000,
+      "cost": {
+        "base:plate": 2
+      }
     }
   ],
   "machines": [
@@ -120,7 +132,11 @@
           "hatch": "base:item_out",
           "resource": "base:ore"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 12,
+        "base:brick": 4
+      }
     },
     {
       "id": "base:crusher",
@@ -151,7 +167,11 @@
           "hatch": "base:item_out",
           "resource": "base:crushed"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 8,
+        "base:brick": 2
+      }
     },
     {
       "id": "base:washer",
@@ -205,7 +225,11 @@
           "hatch": "base:fluid_out",
           "resource": "base:return"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 10,
+        "base:brick": 4
+      }
     },
     {
       "id": "base:press",
@@ -248,7 +272,11 @@
             "base:item_out"
           ]
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 8,
+        "base:brick": 2
+      }
     },
     {
       "id": "base:plates",
@@ -270,7 +298,10 @@
           "resource": "base:plate",
           "rate": 16
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 4
+      }
     },
     {
       "id": "base:pump",
@@ -295,7 +326,10 @@
           "hatch": "base:fluid_out",
           "resource": "base:water"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 6
+      }
     },
     {
       "id": "base:tank",
@@ -317,7 +351,10 @@
           "mode": "both",
           "rate": 5000
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 4
+      }
     },
     {
       "id": "base:purifier",
@@ -343,7 +380,11 @@
           "hatch": "base:fluid_out",
           "resource": "base:water"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 8,
+        "base:brick": 2
+      }
     },
     {
       "id": "base:kiln",
@@ -386,7 +427,11 @@
             "base:item_out"
           ]
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 6,
+        "base:brick": 8
+      }
     },
     {
       "id": "base:bricks",
@@ -408,7 +453,10 @@
           "resource": "base:brick",
           "rate": 16
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 4
+      }
     },
     {
       "id": "base:generator",
@@ -419,7 +467,10 @@
         3,
         2,
         2
-      ]
+      ],
+      "cost": {
+        "base:plate": 10
+      }
     },
     {
       "id": "base:transformer",
@@ -430,7 +481,10 @@
         2,
         1,
         2
-      ]
+      ],
+      "cost": {
+        "base:plate": 10
+      }
     },
     {
       "id": "base:station",
@@ -441,7 +495,10 @@
         2,
         2,
         2
-      ]
+      ],
+      "cost": {
+        "base:plate": 10
+      }
     },
     {
       "id": "base:battery",
@@ -452,7 +509,10 @@
         2,
         1,
         1
-      ]
+      ],
+      "cost": {
+        "base:plate": 10
+      }
     },
     {
       "id": "base:assembler",
@@ -494,7 +554,11 @@
           "hatch": "base:item_out",
           "resource": "base:pump_part"
         }
-      ]
+      ],
+      "cost": {
+        "base:plate": 12,
+        "base:brick": 6
+      }
     },
     {
       "id": "base:fluid_pipe",
@@ -504,6 +568,9 @@
       "pipe": {
         "carries": "fluid",
         "rate": 4000
+      },
+      "cost": {
+        "base:plate": 1
       }
     },
     {
@@ -514,6 +581,9 @@
       "pipe": {
         "carries": "item",
         "rate": 8
+      },
+      "cost": {
+        "base:plate": 1
       }
     }
   ],
