@@ -172,6 +172,12 @@ instrumental minimal background music, soft Rhodes electric piano playing slow g
 - Suno 的曲子可能左右不平：「晨雾」的吉他起音偏左、余音不偏，结尾右声道还晚约 0.2 毫秒。调平衡旋钮修不好，要把每件乐器的本体放到正中，两边只留和本体无关的空间感。
 - 听一下结尾：声音没收完就断的，补三秒淡出。
 - 几首之间响度要一样，统一到 -17.1 LUFS（「晨雾」的值），峰值不超过 0.87。分轨加起来会超过满刻度，先用浮点相加，再调低响度、限幅。
+- 分轨 wav 里带着一行来源注释（`made with suno studio` 和时间），混音导出时会丢。Suno 条款不许去掉平台加的元数据，把它写回 mp3 的 ID3 注释里。
+- 在 `public/audio/music/LICENSE-AUDIO.txt` 开头加上文件名和曲名，下载日期不同的话一起写明。
+
+### 授权文件
+
+Suno 的曲子可以随仓库和成品一起分发，但不能按开源协议、CC0 或 Creative Commons 公开。所以文件旁边放一份 `LICENSE-AUDIO.txt`，写明来源、依据哪一版条款，以及只能作为本项目的一部分原样再分发。它在 `public/` 里，构建时会跟着进 `dist/` 和桌面版，不要删。现在依据的是 2026-09-03 生效的 [Suno 服务条款](https://suno.com/terms)。
 
 ## 从 Sonniss 挑音效
 

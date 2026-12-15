@@ -54,7 +54,7 @@
 ## 来源与许可
 
 - 图集里的贴花、舱室接口图和物品图标来自 [GregTechRefreshed](https://github.com/ULSTICK/GregTechRefreshed)（MIT，Copyright (c) 2023 ULSTICK，提交 370725c）。用到的源文件原样放在 `art/gtr`，许可证在 `art/gtr/LICENSE`。机器和管道的表面是自己写的程序化材质，不用它的贴图。合成步骤见[美术流水线](../operations/art-pipeline.md)。
-- 界面音效来自 [uisfx](https://github.com/romainsimon/uisfx)（音频 CC0），背景音乐和其他音效的来源与限制见 [ADR-0018](../decisions/0018-sound-sources-and-mix.md)。
+- 界面音效来自 [uisfx](https://github.com/romainsimon/uisfx)（音频 CC0）。背景音乐由 Suno 生成，只限随本项目分发，不适用其他协议，全文在 `public/audio/music/LICENSE-AUDIO.txt`。其他音效的来源与限制见 [ADR-0018](../decisions/0018-sound-sources-and-mix.md)。
 - 界面字体是[缝合像素字体](https://github.com/TakWolf/fusion-pixel-font) 12px 比例版（SIL OFL 1.1），文件和许可证在 `public/fonts`。
 - 默认整合包早期内容的流程和零件体系参考自 [GregTech CEu Modern](https://github.com/GregTechCEu/GregTech-Modern)，配方数值自己设计，不用它的代码、文本和贴图。GregTech 原版的 Logo 可以按 CC BY-NC 4.0 使用，目前还没有加；GregTech CEu 的 Logo 不能用。界线见 [ADR-0012](../decisions/0012-greg-source-naming-and-licenses.md)。
 

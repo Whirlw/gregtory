@@ -56,6 +56,7 @@ M1.5 的青铜期做完后试玩，数值和流程没有格雷的味道：机器
 |---|---|---|
 | 图集里的贴花、接口图和物品图标 | MIT | 来自 GregTechRefreshed，见美术与界面约定 |
 | 界面字体 | SIL OFL 1.1 | 缝合像素字体 |
+| 背景音乐 | 限本项目 | Suno 生成，全文在 `public/audio/music/LICENSE-AUDIO.txt` |
 | GregTech Logo（加入之后） | CC BY-NC 4.0 | 署名、非商用 |
 | 本项目自己的代码和数据包 | 未定 | 仓库里还没有 LICENSE |
 
