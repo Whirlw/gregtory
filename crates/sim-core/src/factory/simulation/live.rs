@@ -113,6 +113,22 @@ pub struct Live {
     // It is counted per item but held in slots: every started stack of an item takes one.
     stock: Option<Map<String, u64>>,
     slots: u64,
+    // Uses left on every tool in the stock, most worn first. The stock counts them too.
+    tools: Map<String, Vec<u32>>,
+    // Hand crafting: orders are made one item at a time from the front. An order's
+    // inputs are paid when it is queued and returned for what is left when cancelled.
+    queue: VecDeque<Order>,
+    // Why the front order is not moving, if it is not.
+    wait: Option<&'static str>,
+    // How many of each machine stand in the world, by registry number.
+    census: Vec<u32>,
+}
+#[derive(Clone, Deserialize, Serialize)]
+struct Order {
+    craft: String,
+    count: u32,
+    // Ticks left on the item being made.
+    left: u32,
 }
 fn neighbor([w, h, n]: [u32; 3], i: usize, d: usize) -> Option<usize> {
     let (w, h, n) = (w as usize, h as usize, n as usize);
@@ -254,7 +270,37 @@ impl Live {
             fresh: false,
             stock,
             slots: scenario.slots.unwrap_or(SLOTS) as u64,
+            queue: VecDeque::new(),
+            wait: None,
+            census: vec![],
+            tools: backup
+                .as_ref()
+                .map(|save| save.tools.clone())
+                .unwrap_or_default(),
         };
+        // A save lists its tools exactly; a new world starts with unworn ones.
+        if backup.is_some() && !sim.sound() {
+            return Err("save".into());
+        }
+        sim.fit();
+        if let Some(save) = &backup {
+            let fine = |o: &Order| {
+                o.count >= 1
+                    && o.count <= BATCH
+                    && sim
+                        .reg
+                        .crafts
+                        .get(&o.craft)
+                        .is_some_and(|c| o.left <= c.time)
+            };
+            if save.queue.len() > ORDERS
+                || !save.queue.iter().all(fine)
+                || !save.queue.is_empty() && sim.stock.is_none()
+            {
+                return Err("save".into());
+            }
+            sim.queue = save.queue.iter().cloned().collect();
+        }
         if sim.stock.as_ref().is_some_and(|s| sim.used(s) > sim.slots) {
             return Err(if backup.is_some() {
                 "save"
@@ -291,6 +337,7 @@ impl Live {
             }
         }
         sim.repair(sim.expanded(&update));
+        sim.count();
         Ok(sim)
     }
     fn unit(&self, i: usize) -> &Unit {
@@ -449,7 +496,17 @@ impl Live {
             .is_some_and(|res| unit_for(&h.carries) == Some(res.unit.as_str()))
     }
     pub fn edit(&mut self, cmd: Command) -> Result<Value> {
+        self.edit_with(cmd, None)
+    }
+    // The same with a tool in hand, named by its resource id. Where building costs,
+    // removal needs a tool that works on everything removed and takes one use off it
+    // for the batch; there is no undo, a mistake is taken apart and built again.
+    pub fn edit_with(&mut self, cmd: Command, tool: Option<&str>) -> Result<Value> {
         let cmd = cmd.normalize();
+        if self.stock.is_some() && matches!(cmd, Command::Undo { .. }) {
+            return Err("history".into());
+        }
+        let mut worn = false;
         let edits = match &cmd {
             Command::Place { edits, .. } => edits,
             Command::Undo { .. } => self.world.history.back().ok_or("history")?,
@@ -479,6 +536,8 @@ impl Live {
                     if u.slots.iter().any(|s| s.stock != 0) {
                         return Err("stock".into());
                     }
+                    self.fits(tool, self.machine(i as usize).class())?;
+                    worn = true;
                     self.worth(self.world.cells[i as usize], u, &mut bill, -1);
                 }
             } else if self
@@ -487,26 +546,21 @@ impl Live {
                 .get(i as usize)
                 .is_some_and(|&old| old != k)
             {
-                // Relinking a pipe in place keeps its id and costs nothing. Undoing a
-                // removal brings the unit back with the hatches it had.
-                let back = self.removed.back().filter(|_| undo);
-                match back.and_then(|list| list.iter().find(|(j, _)| *j == i as usize)) {
-                    Some((_, u)) => self.worth(k, u, &mut bill, 1),
-                    None => {
-                        if let Some(m) = self
-                            .keys
-                            .get(k as usize)
-                            .and_then(|key| self.reg.machines.get(key))
-                        {
-                            tally(&mut bill, &m.cost, 1)
-                        }
-                    }
+                // Relinking a pipe in place keeps its id and costs nothing. Undo only
+                // exists where nothing is billed.
+                if let Some(m) = self
+                    .keys
+                    .get(k as usize)
+                    .and_then(|key| self.reg.machines.get(key))
+                {
+                    tally(&mut bill, &m.cost, 1)
                 }
             }
         }
         self.afford(&bill)?;
         let update = self.world.execute(cmd)?;
         self.settle(bill);
+        let broke = if worn { self.wear(tool) } else { None };
         if undo {
             for (i, u) in self.removed.pop_back().unwrap() {
                 if u.pipe {
@@ -523,7 +577,10 @@ impl Live {
                     removed.push((i as usize, self.cells[i as usize].take().unwrap()))
                 }
             }
-            self.removed.push_back(removed);
+            // Removed units are kept only for undo.
+            if self.stock.is_none() {
+                self.removed.push_back(removed);
+            }
             if self.removed.len() > 64 {
                 self.removed.pop_front();
             }
@@ -535,7 +592,12 @@ impl Live {
         }
         affected.extend(self.expanded(&update));
         let changed = self.repair(affected);
-        Ok(self.patch(update, changed))
+        self.count();
+        let mut v = self.patch(update, changed);
+        if let Some(id) = broke {
+            v["broke"] = json!(id)
+        }
+        Ok(v)
     }
     pub fn snapshot(&mut self) -> Result<Value> {
         let u = self.world.execute(Command::Snapshot)?;
@@ -565,7 +627,8 @@ impl Live {
         v["hatches"] = json!(hatches);
         v["visited"] = json!(self.visited);
         if let Some(stock) = &self.stock {
-            v["stock"] = json!(stock)
+            v["stock"] = json!(stock);
+            v["tools"] = json!(self.tools)
         }
         v
     }
@@ -582,7 +645,78 @@ impl Live {
         }
     }
     fn stack(&self, id: &str) -> u64 {
-        self.reg.resources[id].stack.unwrap_or(STACK) as u64
+        let r = &self.reg.resources[id];
+        if r.tool.is_some() {
+            1
+        } else {
+            r.stack.unwrap_or(STACK) as u64
+        }
+    }
+    // Whether the tool list matches the stock: one entry per tool held, none worn out
+    // or over its limit, nothing listed that is not a tool.
+    fn sound(&self) -> bool {
+        let held = |id: &str| self.stock.as_ref().and_then(|s| s.get(id)).copied();
+        self.tools.iter().all(|(id, list)| {
+            self.reg
+                .resources
+                .get(id)
+                .and_then(|r| r.tool.as_ref())
+                .is_some_and(|t| {
+                    held(id) == Some(list.len() as u64)
+                        && list.iter().all(|&n| (1..=t.uses).contains(&n))
+                        && list.is_sorted()
+                })
+        }) && self.reg.resources.values().all(|r| {
+            r.tool.is_none()
+                || held(&r.id).unwrap_or(0) == self.tools.get(&r.id).map_or(0, Vec::len) as u64
+        })
+    }
+    // Bring the tool list in line with the stock after it changed: tools gained are
+    // unworn, tools given up are the most worn ones.
+    fn fit(&mut self) {
+        let Some(stock) = &self.stock else { return };
+        for r in self.reg.resources.values() {
+            let Some(t) = &r.tool else { continue };
+            let n = stock.get(&r.id).copied().unwrap_or(0) as usize;
+            let list = self.tools.entry(r.id.clone()).or_default();
+            if list.len() > n {
+                list.drain(..list.len() - n);
+            }
+            list.resize(n, t.uses);
+        }
+        self.tools.retain(|_, list| !list.is_empty())
+    }
+    // Taking something apart needs a tool in hand that works on its class. The sandbox
+    // needs none.
+    fn fits(&self, tool: Option<&str>, class: &str) -> Result<()> {
+        if self.stock.is_none() {
+            return Ok(());
+        }
+        let works = tool
+            .filter(|id| self.tools.contains_key(*id))
+            .and_then(|id| self.reg.resources[id].tool.as_ref())
+            .is_some_and(|t| t.works.iter().any(|c| c == class));
+        if works {
+            Ok(())
+        } else {
+            Err("tool".into())
+        }
+    }
+    // One use off the most worn tool of this kind. A tool at zero breaks and leaves
+    // the stock; the result names it then.
+    fn wear(&mut self, tool: Option<&str>) -> Option<String> {
+        let id = tool?;
+        let list = self.tools.get_mut(id)?;
+        list[0] -= 1;
+        if list[0] != 0 {
+            return None;
+        }
+        list.remove(0);
+        let stock = self.stock.as_mut().unwrap();
+        *stock.get_mut(id).unwrap() -= 1;
+        stock.retain(|_, v| *v != 0);
+        self.tools.retain(|_, list| !list.is_empty());
+        Some(id.to_owned())
     }
     fn used(&self, stock: &Map<String, u64>) -> u64 {
         stock
@@ -616,6 +750,119 @@ impl Live {
             }
             stock.retain(|_, v| *v != 0)
         }
+        self.fit()
+    }
+    fn count(&mut self) {
+        self.census = vec![0; self.keys.len()];
+        for (i, c) in self.cells.iter().enumerate() {
+            if c.is_some() {
+                self.census[self.world.cells[i] as usize] += 1
+            }
+        }
+    }
+    // What keeps a craft from being made right now: its station is not built, or a
+    // tool it needs is not in the stock.
+    fn missing(&self, c: &Craft) -> Option<&'static str> {
+        let built = |id: &String| {
+            self.keys
+                .binary_search(id)
+                .is_ok_and(|k| self.census[k] != 0)
+        };
+        if c.station.as_ref().is_some_and(|id| !built(id)) {
+            Some("station")
+        } else if c.tools.iter().any(|id| !self.tools.contains_key(id)) {
+            Some("tool")
+        } else {
+            None
+        }
+    }
+    fn scaled(amounts: &Amounts, n: u32, sign: i64) -> Bill {
+        amounts
+            .iter()
+            .map(|(id, &a)| (id.clone(), sign * a as i64 * n as i64))
+            .collect()
+    }
+    fn crafting(&self) -> Value {
+        json!({"stock":self.stock,"tools":self.tools,"queue":self.queue,"wait":self.wait,"crafting":true})
+    }
+    // Queue `count` of a craft. The inputs for all of them leave the stock now; the
+    // same craft as the last order joins it.
+    pub fn order(&mut self, craft: &str, count: u32) -> Result<Value> {
+        if self.stock.is_none() {
+            return Err("craft".into());
+        }
+        let c = self.reg.crafts.get(craft).ok_or("craft")?;
+        let joins = self.queue.back().is_some_and(|o| o.craft == craft);
+        let total = count as u64
+            + if joins {
+                self.queue.back().unwrap().count as u64
+            } else {
+                0
+            };
+        if count == 0 || total > BATCH as u64 || !joins && self.queue.len() >= ORDERS {
+            return Err("queue".into());
+        }
+        if let Some(why) = self.missing(c) {
+            return Err(why.into());
+        }
+        let bill = Self::scaled(&c.inputs, count, 1);
+        let time = c.time;
+        self.afford(&bill)?;
+        self.settle(bill);
+        if joins {
+            self.queue.back_mut().unwrap().count += count
+        } else {
+            self.queue.push_back(Order {
+                craft: craft.to_owned(),
+                count,
+                left: time,
+            })
+        }
+        Ok(self.crafting())
+    }
+    // Drop an order and take back the inputs of everything not made yet, the item in
+    // progress included.
+    pub fn cancel(&mut self, at: usize) -> Result<Value> {
+        let o = self.queue.get(at).ok_or("queue")?;
+        let bill = Self::scaled(&self.reg.crafts[&o.craft].inputs, o.count, -1);
+        self.afford(&bill)?;
+        self.settle(bill);
+        self.queue.remove(at);
+        if at == 0 {
+            self.wait = None
+        }
+        Ok(self.crafting())
+    }
+    // One tick of hand crafting. A finished item needs room in the stock; until there
+    // is room the order stays at the front, done but not delivered.
+    fn handwork(&mut self) {
+        let Some(o) = self.queue.front() else { return };
+        let c = &self.reg.crafts[&o.craft];
+        self.wait = self.missing(c);
+        if self.wait.is_some() {
+            return;
+        }
+        if o.left > 1 {
+            self.queue[0].left -= 1;
+            return;
+        }
+        let bill = Self::scaled(&c.outputs, 1, -1);
+        if self.afford(&bill).is_err() {
+            self.queue[0].left = 0;
+            self.wait = Some("full");
+            return;
+        }
+        let (tools, time) = (c.tools.clone(), c.time);
+        self.settle(bill);
+        for id in tools {
+            self.wear(Some(&id));
+        }
+        let o = &mut self.queue[0];
+        o.count -= 1;
+        o.left = time;
+        if o.count == 0 {
+            self.queue.pop_front();
+        }
     }
     // Hand transfers between a machine and the factory stock. Only whole items move;
     // the result says how many did, which may be fewer than asked for or none.
@@ -625,7 +872,7 @@ impl Live {
             .reg
             .resources
             .get(resource)
-            .is_none_or(|r| r.unit != "item")
+            .is_none_or(|r| r.unit != "item" || r.tool.is_some())
         {
             return Err("carry".into());
         }
@@ -905,6 +1152,7 @@ impl Live {
                 }
             }
         }
+        self.handwork()
     }
     // Once per window: a flat list of cell and code for every pipe that moved
     // something in the last SPAN finished windows. The code packs the entry sides, the exit sides shifted by 6, a level
@@ -954,7 +1202,10 @@ impl Live {
     pub fn status(&self, index: Option<usize>) -> Value {
         let mut v = json!({"tick":self.tick,"index":index,"sources":self.paths.len(),"visited":self.visited});
         if let Some(stock) = &self.stock {
-            v["stock"] = json!(stock)
+            v["stock"] = json!(stock);
+            v["tools"] = json!(self.tools);
+            v["queue"] = json!(self.queue);
+            v["wait"] = json!(self.wait)
         }
         if let Some(i) = index.and_then(|i| self.anchor(i)) {
             v["anchor"] = json!(i);
@@ -1110,11 +1361,23 @@ impl Live {
         Ok(())
     }
     pub fn hatch(&mut self, i: usize, d: usize, id: Option<&str>) -> Result<Value> {
+        self.hatch_with(i, d, id, None)
+    }
+    // Taking a mounted hatch off, or swapping it, is a removal like any other.
+    pub fn hatch_with(
+        &mut self,
+        i: usize,
+        d: usize,
+        id: Option<&str>,
+        tool: Option<&str>,
+    ) -> Result<Value> {
         let mut bill = Bill::new();
         let old = self
             .anchor(i)
             .and_then(|_| self.unit(i).mounts.get(&(i, d))?.hatch.as_ref());
+        let worn = old.is_some();
         if let Some(old) = old {
+            self.fits(tool, CLASS)?;
             tally(&mut bill, &self.reg.hatches[old].cost, -1)
         }
         if let Some(h) = id.and_then(|id| self.reg.hatches.get(id)) {
@@ -1123,7 +1386,12 @@ impl Live {
         self.afford(&bill)?;
         self.mount(i, d, id)?;
         self.settle(bill);
-        Ok(self.refresh(i))
+        let broke = if worn { self.wear(tool) } else { None };
+        let mut v = self.refresh(i);
+        if let Some(id) = broke {
+            v["broke"] = json!(id)
+        }
+        Ok(v)
     }
     fn refresh(&mut self, i: usize) -> Value {
         let a = self.anchor(i).unwrap();
@@ -1187,6 +1455,10 @@ struct Save {
     tick: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stock: Option<Map<String, u64>>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    tools: Map<String, Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    queue: Vec<Order>,
     entries: Vec<Entry>,
 }
 impl Live {
@@ -1249,6 +1521,8 @@ impl Live {
             size: self.world.size,
             tick: self.tick,
             stock: self.stock.clone(),
+            tools: self.tools.clone(),
+            queue: self.queue.iter().cloned().collect(),
             entries
         })
     }

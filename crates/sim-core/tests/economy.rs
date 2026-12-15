@@ -7,7 +7,9 @@ fn pack() -> Value {
         "resources":[
             {"id":"t:a","name":"A","unit":"item"},
             {"id":"t:b","name":"B","unit":"item"},
-            {"id":"t:w","name":"水","unit":"ml"}
+            {"id":"t:w","name":"水","unit":"ml"},
+            {"id":"t:k","name":"扳手","unit":"item","tool":{"works":["machine"],"uses":50}},
+            {"id":"t:axe","name":"斧","unit":"item","tool":{"works":["wood"],"uses":50}}
         ],
         "hatches":[
             {"id":"t:out","name":"输出","mode":"out","carries":"item","rate":10,"cost":{"t:b":2}},
@@ -19,10 +21,17 @@ fn pack() -> Value {
              "sockets":[{"face":"west","accepts":["t:in","t:out"]},
                         {"cell":[1,0,0],"face":"east","hatch":"t:out"}]},
             {"id":"t:pipe","type":"pipe","name":"管","slots":{},
-             "pipe":{"carries":"item","rate":20},"cost":{"t:a":1}}
+             "pipe":{"carries":"item","rate":20},"cost":{"t:a":1}},
+            {"id":"t:wood","type":"crate","name":"木箱","slots":{},"class":"wood",
+             "cost":{"t:a":1}}
         ],
         "recipes":[{"id":"t:make","machine":"t:big","duration_ticks":3,
-                    "energy_per_tick":1,"inputs":{"t:b":1},"outputs":{"t:a":1}}]
+                    "energy_per_tick":1,"inputs":{"t:b":1},"outputs":{"t:a":1}}],
+        "crafts":[
+            {"id":"t:split","time":2,"inputs":{"t:a":1},"outputs":{"t:b":2}},
+            {"id":"t:forge","time":4,"inputs":{"t:a":2},"outputs":{"t:k":1},
+             "station":"t:wood","tools":["t:axe"]}
+        ]
     })
 }
 fn reg(p: Value) -> Result<Registry, String> {
@@ -34,17 +43,29 @@ fn scenario(stock: Value) -> Scenario {
     )
     .unwrap()
 }
-fn start(stock: Value) -> Live {
+// Every world here starts with one wrench on top of what the test names, and edits
+// are made with it in hand.
+fn start(mut stock: Value) -> Live {
+    stock["t:k"] = json!(1);
     Live::new(reg(pack()).unwrap(), scenario(stock), None).unwrap()
 }
+fn place(base: u32, edits: Value) -> sim_core::Command {
+    serde_json::from_value(json!({"op":"edit","base":base,"edits":edits})).unwrap()
+}
 fn edit(f: &mut Live, base: u32, edits: Value) -> Result<Value, String> {
-    f.edit(serde_json::from_value(json!({"op":"edit","base":base,"edits":edits})).unwrap())
+    f.edit_with(place(base, edits), Some("t:k"))
+}
+// The stock without the wrench.
+fn rest(v: &Value) -> Value {
+    let mut v = v.clone();
+    v.as_object_mut().unwrap().remove("t:k");
+    v
 }
 fn undo(f: &mut Live, base: u32) -> Result<Value, String> {
     f.edit(serde_json::from_value(json!({"op":"undo","base":base})).unwrap())
 }
 fn stock(f: &Live) -> Value {
-    f.status(None)["stock"].clone()
+    rest(&f.status(None)["stock"])
 }
 
 #[test]
@@ -57,7 +78,7 @@ fn building_pays_and_removal_refunds() {
     );
     assert_eq!(stock(&f), json!({"t:a":7,"t:b":1}));
     let patch = edit(&mut f, 0, json!([[0, 1, 0], [16, 2, 0], [17, 2, 0]])).unwrap();
-    assert_eq!(patch["stock"], json!({}));
+    assert_eq!(rest(&patch["stock"]), json!({}));
     assert_eq!(edit(&mut f, 1, json!([[18, 2, 0]])).unwrap_err(), "cost");
     // Changing a pipe's links in place is not a new pipe.
     edit(&mut f, 1, json!([[16, 2, 1], [17, 2, 4]])).unwrap();
@@ -70,29 +91,101 @@ fn building_pays_and_removal_refunds() {
 }
 
 #[test]
-fn undo_reverses_the_bill() {
+fn removal_returns_mounted_hatches_and_cannot_be_undone() {
     let mut f = start(json!({"t:a":6,"t:b":3}));
     edit(&mut f, 0, json!([[0, 1, 0]])).unwrap();
     assert_eq!(stock(&f), json!({"t:a":1,"t:b":2}));
-    undo(&mut f, 1).unwrap();
-    assert_eq!(stock(&f), json!({"t:a":6,"t:b":3}));
-    edit(&mut f, 2, json!([[0, 1, 0]])).unwrap();
+    // A mistake is taken apart and built again; there is no undo where building costs.
+    assert_eq!(undo(&mut f, 1).unwrap_err(), "history");
     f.hatch(0, 2, Some("t:out")).unwrap();
     assert_eq!(stock(&f), json!({"t:a":1}));
     // Removing the machine returns the hatch the player mounted, not the built-in one.
-    edit(&mut f, 3, json!([[0, 0, 0]])).unwrap();
+    edit(&mut f, 1, json!([[0, 0, 0]])).unwrap();
     assert_eq!(stock(&f), json!({"t:a":6,"t:b":3}));
-    // Spend the refund, then the undo cannot pay for the machine and its hatch again.
-    edit(&mut f, 4, json!([[32, 2, 0], [33, 2, 0]])).unwrap();
-    f.carry(0, "t:a", 1, true).unwrap_err();
-    let before = stock(&f);
-    edit(&mut f, 5, json!([[40, 1, 0]])).unwrap_err();
-    assert_eq!(stock(&f), before);
-    undo(&mut f, 5).unwrap();
-    assert_eq!(stock(&f), json!({"t:a":6,"t:b":3}));
-    undo(&mut f, 6).unwrap();
-    assert_eq!(stock(&f), json!({"t:a":1}));
-    assert_eq!(f.status(Some(0))["sockets"][0]["hatch"], "t:out");
+    assert_eq!(undo(&mut f, 2).unwrap_err(), "history");
+}
+
+#[test]
+fn tools_wear_out_and_gate_removal() {
+    let mut p = pack();
+    p["resources"][3]["tool"]["uses"] = json!(2);
+    let world = scenario(json!({"t:a":20,"t:b":5,"t:k":2,"t:axe":1}));
+    let mut f = Live::new(reg(p.clone()).unwrap(), world.clone(), None).unwrap();
+    let tools = |f: &Live| f.status(None)["tools"].clone();
+    assert_eq!(tools(&f), json!({"t:axe":[50],"t:k":[2,2]}));
+    f.edit(place(
+        0,
+        json!([[0, 1, 0], [16, 2, 0], [17, 2, 0], [24, 3, 0]]),
+    ))
+    .unwrap();
+    // Nothing in hand, the wrong tool, and something that is not a tool at all.
+    for hand in [None, Some("t:axe"), Some("t:a"), Some("t:none")] {
+        let err = f.edit_with(place(1, json!([[16, 0, 0]])), hand);
+        assert_eq!(err.unwrap_err(), "tool");
+    }
+    // Wood comes apart with an axe, and one tool has to work on the whole batch.
+    for edits in [json!([[24, 0, 0]]), json!([[16, 0, 0], [24, 0, 0]])] {
+        let err = f.edit_with(place(1, edits), Some("t:k"));
+        assert_eq!(err.unwrap_err(), "tool");
+    }
+    f.edit_with(place(1, json!([[24, 0, 0]])), Some("t:axe"))
+        .unwrap();
+    // A batch takes one use, off the most worn tool of its kind.
+    let patch = f
+        .edit_with(place(2, json!([[16, 0, 0], [17, 0, 0]])), Some("t:k"))
+        .unwrap();
+    assert_eq!(patch["tools"], json!({"t:axe":[49],"t:k":[1,2]}));
+    assert!(patch.get("broke").is_none());
+    // Mounting needs no tool, taking a hatch off does. The worn wrench breaks on it.
+    f.hatch(0, 2, Some("t:in")).unwrap();
+    assert_eq!(f.hatch(0, 2, None).unwrap_err(), "tool");
+    let patch = f.hatch_with(0, 2, None, Some("t:k")).unwrap();
+    assert_eq!(patch["broke"], "t:k");
+    assert_eq!(patch["stock"]["t:k"], 1);
+    assert_eq!(tools(&f), json!({"t:axe":[49],"t:k":[2]}));
+    // Tools stay in the stock: they are not put into machines.
+    assert_eq!(f.carry(0, "t:k", 1, false).unwrap_err(), "carry");
+    f.edit_with(place(3, json!([[0, 0, 0]])), Some("t:k"))
+        .unwrap();
+    // The last wrench breaks on the next job and nothing can be removed after it.
+    f.edit(place(4, json!([[16, 2, 0], [17, 2, 0]]))).unwrap();
+    let save = f.save();
+    assert_eq!(save["tools"], json!({"t:axe":[49],"t:k":[1]}));
+    let patch = f
+        .edit_with(place(5, json!([[16, 0, 0]])), Some("t:k"))
+        .unwrap();
+    assert_eq!(patch["broke"], "t:k");
+    assert_eq!(patch["tools"], json!({"t:axe":[49]}));
+    assert!(patch["stock"].get("t:k").is_none());
+    let err = f.edit_with(place(6, json!([[17, 0, 0]])), Some("t:k"));
+    assert_eq!(err.unwrap_err(), "tool");
+    // A save keeps the wear, and is refused when the list does not match the stock.
+    let open = |save: Value| Live::new(reg(p.clone()).unwrap(), world.clone(), Some(save));
+    assert_eq!(tools(&open(save.clone()).unwrap()), save["tools"]);
+    for bad in [
+        json!({"t:axe":[49]}),
+        json!({"t:axe":[49],"t:k":[0]}),
+        json!({"t:axe":[49],"t:k":[3]}),
+        json!({"t:axe":[49],"t:k":[1,2]}),
+        json!({"t:axe":[49],"t:k":[1],"t:a":[1]}),
+    ] {
+        let mut s = save.clone();
+        s["tools"] = bad;
+        assert_eq!(open(s).err().unwrap(), "save");
+    }
+    // Tools are items that never stack; classes are plain names.
+    for (path, key, value) in [
+        ("resources", "unit", json!("ml")),
+        ("resources", "stack", json!(4)),
+        ("resources", "tool", json!({"works":["machine"],"uses":0})),
+        ("machines", "class", json!("Wood!")),
+    ] {
+        let mut bad = pack();
+        let n = if path == "machines" { 2 } else { 3 };
+        bad[path][n][key] = value;
+        let err = reg(bad).err().unwrap();
+        assert!(err.ends_with("tool") || err.ends_with("class"), "{err}");
+    }
 }
 
 #[test]
@@ -108,12 +201,12 @@ fn hatches_cost_on_mount_and_swap() {
     let mut f = start(json!({"t:a":5,"t:b":3}));
     edit(&mut f, 0, json!([[0, 1, 0]])).unwrap();
     let patch = f.hatch(0, 2, Some("t:out")).unwrap();
-    assert_eq!(patch["stock"], json!({}));
+    assert_eq!(rest(&patch["stock"]), json!({}));
     // The built-in hatch is locked and never billed.
-    assert_eq!(f.hatch(1, 0, None).unwrap_err(), "socket");
-    f.hatch(0, 2, Some("t:in")).unwrap();
+    assert_eq!(f.hatch_with(1, 0, None, Some("t:k")).unwrap_err(), "socket");
+    f.hatch_with(0, 2, Some("t:in"), Some("t:k")).unwrap();
     assert_eq!(stock(&f), json!({"t:b":2}));
-    f.hatch(0, 2, None).unwrap();
+    f.hatch_with(0, 2, None, Some("t:k")).unwrap();
     assert_eq!(stock(&f), json!({"t:b":2}));
 }
 
@@ -153,7 +246,7 @@ fn sandbox_is_free_and_saves_keep_the_stock() {
     let mut f = start(json!({"t:a":9,"t:b":4}));
     edit(&mut f, 0, json!([[0, 1, 0]])).unwrap();
     let save = f.save();
-    assert_eq!(save["stock"], json!({"t:a":4,"t:b":3}));
+    assert_eq!(rest(&save["stock"]), json!({"t:a":4,"t:b":3}));
     let g = Live::new(
         reg(pack()).unwrap(),
         scenario(json!({})),
@@ -211,8 +304,11 @@ fn stock_is_held_in_slots() {
     let mut p = pack();
     p["resources"][0]["stack"] = json!(10);
     let world = |slots: u32, stock: Value| -> Scenario {
+        // One more slot than the test counts, for the wrench.
+        let mut stock = stock;
+        stock["t:k"] = json!(1);
         serde_json::from_value(json!({
-            "size":[8,8,2],"stock":stock,"slots":slots,"fixtures":[],"links":[],"cases":[],
+            "size":[8,8,2],"stock":stock,"slots":slots + 1,"fixtures":[],"links":[],"cases":[],
             "nodes":[{"key":"m","machine":"t:big","cell":0,"initial":{"t:a":20}}]
         }))
         .unwrap()
@@ -226,9 +322,8 @@ fn stock_is_held_in_slots() {
     // Taking stops when the last stack is full and no slot is free.
     assert_eq!(f.carry(0, "t:a", 99, true).unwrap()["moved"], 1);
     assert_eq!(stock(&f), json!({"t:a":10}));
-    // A refund that does not fit refuses the removal and the undo alike.
+    // A refund that does not fit refuses the removal.
     assert_eq!(edit(&mut f, 1, json!([[16, 0, 0]])).unwrap_err(), "full");
-    assert_eq!(undo(&mut f, 1).unwrap_err(), "full");
     assert_eq!(f.anchor(16), Some(16));
     assert_eq!(stock(&f), json!({"t:a":10}));
     // Putting one back makes room for the refund.
@@ -270,5 +365,132 @@ fn stock_is_held_in_slots() {
         bad["machines"][0]["cost"] = json!({});
         bad["machines"][1]["cost"] = json!({});
         assert!(reg(bad).is_err());
+    }
+}
+
+#[test]
+fn hand_crafting_queues_and_takes_time() {
+    let mut p = pack();
+    p["resources"][4]["tool"]["uses"] = json!(2);
+    let world = |slots: u32, stock: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"slots":slots,"nodes":[],"fixtures":[],"links":[],"cases":[]
+        }))
+        .unwrap()
+    };
+    let open =
+        |slots, stock| Live::new(reg(p.clone()).unwrap(), world(slots, stock), None).unwrap();
+    let mut f = open(24, json!({"t:a":12,"t:axe":1}));
+    let raw = |f: &Live| f.status(None)["stock"].clone();
+    let queue = |f: &Live| f.status(None)["queue"].clone();
+    // The inputs of the whole order leave the stock when it is queued.
+    assert_eq!(f.order("t:split", 3).unwrap()["stock"]["t:a"], 9);
+    assert_eq!(f.order("t:split", 10).unwrap_err(), "cost");
+    for (id, n) in [("t:none", 1), ("t:split", 0), ("t:split", 97)] {
+        assert!(matches!(
+            f.order(id, n).unwrap_err().as_str(),
+            "craft" | "queue"
+        ));
+    }
+    // A craft that needs a station is refused until one stands in the world.
+    assert_eq!(f.order("t:forge", 1).unwrap_err(), "station");
+    f.step();
+    assert_eq!(queue(&f), json!([{"craft":"t:split","count":3,"left":1}]));
+    assert!(raw(&f).get("t:b").is_none());
+    f.step();
+    assert_eq!(raw(&f)["t:b"], 2);
+    assert_eq!(queue(&f), json!([{"craft":"t:split","count":2,"left":2}]));
+    f.edit(place(0, json!([[0, 3, 0]]))).unwrap();
+    f.order("t:forge", 3).unwrap();
+    // The same craft as the last order joins it; anything else starts a new one.
+    assert_eq!(f.order("t:forge", 2).unwrap_err(), "cost");
+    f.order("t:split", 1).unwrap();
+    assert_eq!(raw(&f)["t:a"], 1);
+    assert_eq!(queue(&f).as_array().unwrap().len(), 3);
+    // Cancelling returns the inputs of everything not made yet.
+    f.cancel(2).unwrap();
+    assert_eq!(f.cancel(5).unwrap_err(), "queue");
+    assert_eq!(raw(&f)["t:a"], 2);
+    for _ in 0..4 {
+        f.step()
+    }
+    assert_eq!(raw(&f)["t:b"], 6);
+    assert_eq!(queue(&f)[0], json!({"craft":"t:forge","count":3,"left":4}));
+    // Without its station the front order waits, and nothing behind it moves.
+    f.edit_with(place(1, json!([[0, 0, 0]])), Some("t:axe"))
+        .unwrap();
+    for _ in 0..3 {
+        f.step()
+    }
+    assert_eq!(f.status(None)["wait"], "station");
+    assert_eq!(queue(&f)[0]["left"], 4);
+    f.edit(place(2, json!([[0, 3, 0]]))).unwrap();
+    let save = f.save();
+    assert_eq!(save["queue"], queue(&f));
+    for _ in 0..4 {
+        f.step()
+    }
+    // Each item made takes a use off the tools the craft names. The axe had two and
+    // one went on the removal, so it breaks here and the rest of the order waits.
+    assert_eq!(f.status(None)["tools"], json!({"t:k":[50]}));
+    f.step();
+    assert_eq!(f.status(None)["wait"], "tool");
+    assert_eq!(queue(&f)[0], json!({"craft":"t:forge","count":2,"left":4}));
+    f.cancel(0).unwrap();
+    assert_eq!(raw(&f), json!({"t:a":6,"t:b":6,"t:k":1}));
+    assert_eq!(f.status(None)["wait"], Value::Null);
+    // A saved queue carries on where it was, and a bad one is refused.
+    let load = |save: Value| Live::new(reg(p.clone()).unwrap(), world(24, json!({})), Some(save));
+    let mut g = load(save.clone()).unwrap();
+    for _ in 0..4 {
+        g.step()
+    }
+    assert_eq!(g.status(None)["stock"]["t:k"], 1);
+    for bad in [
+        json!([{"craft":"t:none","count":1,"left":1}]),
+        json!([{"craft":"t:split","count":0,"left":1}]),
+        json!([{"craft":"t:split","count":1,"left":3}]),
+    ] {
+        let mut s = save.clone();
+        s["queue"] = bad;
+        assert_eq!(load(s).err().unwrap(), "save");
+    }
+    // A finished item with nowhere to go holds the queue until a slot frees up.
+    let mut f = open(1, json!({"t:a":64}));
+    f.order("t:split", 1).unwrap();
+    for _ in 0..3 {
+        f.step()
+    }
+    assert_eq!(f.status(None)["wait"], "full");
+    assert_eq!(raw(&f), json!({"t:a":63}));
+    // Cancelling it puts the input back in the stack it came from.
+    f.cancel(0).unwrap();
+    assert_eq!(raw(&f), json!({"t:a":64}));
+    let mut f = open(2, json!({"t:a":64}));
+    f.order("t:split", 2).unwrap();
+    for _ in 0..4 {
+        f.step()
+    }
+    assert_eq!(raw(&f), json!({"t:a":62,"t:b":4}));
+    // The sandbox has no stock to craft from.
+    let s: Scenario = serde_json::from_value(
+        json!({"size":[8,8,2],"nodes":[],"fixtures":[],"links":[],"cases":[]}),
+    )
+    .unwrap();
+    let mut free = Live::new(reg(p.clone()).unwrap(), s, None).unwrap();
+    assert_eq!(free.order("t:split", 1).unwrap_err(), "craft");
+    // Crafts are made of whole items, name real stations and real tools.
+    for (key, value) in [
+        ("time", json!(0)),
+        ("inputs", json!({"t:w":1})),
+        ("outputs", json!({})),
+        ("outputs", json!({"t:a":1})),
+        ("station", json!("t:none")),
+        ("tools", json!(["t:a"])),
+        ("tools", json!(["t:axe", "t:axe"])),
+    ] {
+        let mut bad = pack();
+        bad["crafts"][1][key] = value;
+        assert!(reg(bad).err().unwrap().ends_with("craft"));
     }
 }

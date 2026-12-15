@@ -43,6 +43,17 @@
 
 场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。库存按格子算：场景可写 `"slots":24` 指定格数（缺省 24），以件计的资源可写 `"stack":16` 指定一格堆多少（缺省 64），初始库存不能超出格数。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
 
+工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`hammer`。`works` 可以是空数组，表示这把工具只在合成时用。
+
+数据包顶层的 `crafts` 是手工配方：
+
+```json
+{"id":"base:craft_wrench","time":100,"inputs":{"base:plate":4},"outputs":{"base:wrench":1},
+ "station":"base:bench","tools":["base:hammer"]}
+```
+
+`time` 是做一件要几个 tick（20 个是 1 秒）。`inputs` 和 `outputs` 只能是以件计的资源，同一种资源不能两边都有。`station` 可不写，写了就要求地图上有这种机器；`tools` 可不写，写了就要求库存里有这些工具，每做一件各掉一次耐久。工位就是普通的机器，不用另外声明。
+
 网址加 `?world=start` 读 `public/start.json`，不加时读 `workshop.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 
 默认包现在的造价只用铜板和建材，是让库存能跑起来的暂定数值，青铜期的内容做出来之后会整体换掉。

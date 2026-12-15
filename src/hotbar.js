@@ -13,6 +13,7 @@ export function hotbar(registry,reg,art,models,pick,economy){
   if(item.pipe)return (item.pipe.carries==='fluid'?'运流体 · '+item.pipe.rate/1000+' L':'运物品 · '+item.pipe.rate+' 件')+'/秒 · 拖拽铺设，不自动相连'
   const r=Object.values(reg.recipes).find(r=>r.machine===item.id)
   if(r)return (amounts(r.inputs)||'采集')+' → '+amounts(r.outputs)+' · '+r.duration_ticks/20+' 秒'
+  if(Object.values(reg.crafts??{}).some(c=>c.station===item.id))return '手工合成的工位 · 摆在地图上，要它的配方才能做'
   const slots=Object.keys(item.slots??{})
   return slots.length?'储存 '+slots.map(id=>reg.resources[id].name).join('、'):'展示设施 · 未接入电网'
  }

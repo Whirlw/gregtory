@@ -8,13 +8,13 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1c1f26">
 <link rel="preload" href="/fonts/fusion-pixel-12px.woff2" as="font" type="font/woff2" crossorigin>
-<header><strong>分层工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><button id="bag" aria-pressed="false" hidden>库存</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><small id="revision">载入核心…</small><small id="calls"></small></header>
+<header><strong>分层工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><small id="revision">载入核心…</small><small id="calls"></small></header>
 <main>
  <canvas id="map"></canvas>
  <div id="ui">
   <div id="top">
    <div id="left">
-    <aside id="modes"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><hr><button id="undo" disabled>撤销</button></aside>
+    <aside id="modes"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><div id="tools" hidden></div><hr><button id="undo" disabled>撤销</button></aside>
     <article id="device" hidden>
      <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
      <p id="state"></p><progress id="progress" max="1"></progress>
@@ -24,6 +24,11 @@
     <article id="stock" hidden>
      <div class="row"><strong>库存</strong><button id="closeStock" aria-label="收起库存">×</button></div>
      <div id="stockList"></div><small id="stockNote"></small>
+    </article>
+    <article id="craft" hidden>
+     <div class="row"><strong>手工合成</strong><button id="closeCraft" aria-label="收起合成">×</button></div>
+     <div id="queue"></div><small id="queueNote"></small>
+     <div id="craftList"></div>
     </article>
    </div>
    <aside id="levels"><button id="above" aria-pressed="false" aria-label="切换层级可见性"></button><button id="up" aria-label="上升一层"></button><b id="level" role="img"></b><button id="down" aria-label="下降一层"></button><hr><button id="rotate">转向</button><button id="home">复位</button><button id="motion" aria-pressed="true">动画</button><button id="flows" aria-pressed="false">物流</button></aside>

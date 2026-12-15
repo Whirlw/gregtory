@@ -7,7 +7,8 @@
   ],
   "stock": {
     "base:plate": 120,
-    "base:brick": 40
+    "base:brick": 40,
+    "base:wrench": 1
   },
   "fixtures": [],
   "nodes": [],

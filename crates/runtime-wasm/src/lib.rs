@@ -81,6 +81,11 @@ fn request(mut cmd: Value) -> Result<Value, String> {
         }
         let sim = state.as_mut().ok_or("uninitialized")?;
         let index = cmd["index"].as_u64().and_then(|i| usize::try_from(i).ok());
+        // The tool in hand, for the operations that take something apart.
+        let tool = cmd
+            .as_object_mut()
+            .and_then(|o| o.remove("tool"))
+            .and_then(|v| v.as_str().map(str::to_owned));
         match op.as_str() {
             "step" => {
                 for _ in 0..cmd["ticks"].as_u64().unwrap_or(0).min(1200) {
@@ -98,7 +103,7 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                 Ok(status)
             }
             "save" => Ok(json!({"save":sim.save()})),
-            "hatch" => sim.hatch(
+            "hatch" => sim.hatch_with(
                 index.ok_or("socket")?,
                 cmd["face"]
                     .as_u64()
@@ -109,6 +114,7 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     Some(Value::String(id)) => Some(id),
                     _ => return Err("socket".into()),
                 },
+                tool.as_deref(),
             ),
             "port" => sim.configure(
                 index.ok_or("port")?,
@@ -127,12 +133,24 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     .map_or(u32::MAX, |n| n.min(u32::MAX as u64) as u32),
                 op == "take",
             ),
+            "craft" => sim.order(
+                cmd["craft"].as_str().ok_or("craft")?,
+                cmd["count"]
+                    .as_u64()
+                    .map_or(1, |n| n.min(u32::MAX as u64) as u32),
+            ),
+            "cancel" => sim.cancel(
+                cmd["at"]
+                    .as_u64()
+                    .and_then(|i| usize::try_from(i).ok())
+                    .ok_or("queue")?,
+            ),
             "stop" => {
                 let i = index.ok_or("empty")?;
                 sim.stop(i)?;
                 Ok(json!({"stopped":true,"anchor":sim.anchor(i)}))
             }
-            _ => sim.edit(serde_json::from_value(cmd).map_err(parse)?),
+            _ => sim.edit_with(serde_json::from_value(cmd).map_err(parse)?, tool.as_deref()),
         }
     })
 }

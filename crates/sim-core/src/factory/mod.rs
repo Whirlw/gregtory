@@ -102,6 +102,8 @@ pub struct Pack {
     hatches: Vec<Hatch>,
     machines: Vec<Machine>,
     recipes: Vec<Recipe>,
+    #[serde(default)]
+    crafts: Vec<Craft>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -116,7 +118,20 @@ pub struct Resource {
     /// How many of this item one slot of the factory stock holds; 64 when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stack: Option<u32>,
+    /// Present on tools. A tool never stacks and every one held wears on its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tool: Option<Tool>,
 }
+/// What a tool takes apart, as the classes of the things built, and how many times
+/// it can be used before it breaks. A tool that takes nothing apart is for crafting only.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tool {
+    works: Vec<String>,
+    uses: u32,
+}
+/// The class of anything built whose pack does not name one.
+pub const CLASS: &str = "machine";
 pub const STACK: u32 = 64;
 pub const SLOTS: u32 = 24;
 /// Atlas names are short lowercase identifiers; the client decides whether one exists.
@@ -151,6 +166,15 @@ pub struct Machine {
     /// Items taken from the factory stock to build one, returned when it is removed.
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     cost: Amounts,
+    /// What it is made of, which decides the tool that takes it apart: "machine" when
+    /// absent. Hatches are always "machine".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    class: Option<String>,
+}
+impl Machine {
+    fn class(&self) -> &str {
+        self.class.as_deref().unwrap_or(CLASS)
+    }
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -194,6 +218,26 @@ pub struct Recipe {
     inputs: Amounts,
     outputs: Amounts,
 }
+/// Something the player makes by hand from the factory stock. It takes time and waits
+/// its turn in the crafting queue.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Craft {
+    pub id: String,
+    /// Ticks to make one.
+    time: u32,
+    inputs: Amounts,
+    outputs: Amounts,
+    /// A machine that has to stand somewhere in the world, such as a workbench.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    station: Option<String>,
+    /// Tools that have to be in the stock; each loses one use per item made.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tools: Vec<String>,
+}
+/// Most orders the crafting queue holds, and most items in one order.
+pub const ORDERS: usize = 12;
+pub const BATCH: u32 = 99;
 #[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Scenario {
@@ -244,6 +288,8 @@ pub struct Registry {
     pub recipes: Map<String, Recipe>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub hatches: Map<String, Hatch>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub crafts: Map<String, Craft>,
 }
 fn token(s: &str) -> bool {
     !s.is_empty()
@@ -297,6 +343,14 @@ impl Registry {
                 {
                     return Err(format!("{} unit/name", r.id));
                 }
+                if r.tool.as_ref().is_some_and(|t| {
+                    r.unit != "item"
+                        || r.stack.is_some()
+                        || t.uses == 0
+                        || !t.works.iter().all(|c| token(c))
+                }) {
+                    return Err(format!("{} tool", r.id));
+                }
                 reg.resources.insert(r.id.clone(), r);
             }
             // A build cost is paid in whole items, never in fluids.
@@ -326,6 +380,9 @@ impl Registry {
                 }
                 if !priced(&m.cost, &reg) {
                     return Err(format!("{} cost", m.id));
+                }
+                if m.class.as_ref().is_some_and(|c| !token(c)) {
+                    return Err(format!("{} class", m.id));
                 }
                 let visual = match (&m.model, &m.parts) {
                     (Some(t), None) => {
@@ -443,6 +500,28 @@ impl Registry {
                     }
                 }
                 reg.recipes.insert(r.id.clone(), r);
+            }
+            for c in p.crafts {
+                check(&c.id)?;
+                let tool = |id: &String| {
+                    allowed(id)
+                        && reg.resources.get(id).is_some_and(|r| r.tool.is_some())
+                        && !c.inputs.contains_key(id)
+                };
+                if c.time == 0
+                    || c.outputs.is_empty()
+                    || !priced(&c.inputs, &reg)
+                    || !priced(&c.outputs, &reg)
+                    || c.inputs.keys().any(|id| c.outputs.contains_key(id))
+                    || !c.tools.iter().all(tool)
+                    || c.tools.iter().collect::<Set<_>>().len() != c.tools.len()
+                    || c.station
+                        .as_ref()
+                        .is_some_and(|id| !allowed(id) || !reg.machines.contains_key(id))
+                {
+                    return Err(format!("{} craft", c.id));
+                }
+                reg.crafts.insert(c.id.clone(), c);
             }
         }
         if reg.machines.len() > u16::MAX as usize {

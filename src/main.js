@@ -85,13 +85,20 @@ $('flows').onclick=()=>{
  try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}
  routes(settings.flows)
 }
-// 三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
-const order=['modify','build','destroy'],names={modify:'修改',build:'建造',destroy:'破坏'}
+// 沙盒里三种模式：修改（看设备、改端口和管道连接）、建造（放物品栏里选中的东西）、破坏（拆除），Tab 按此顺序循环。
+// 有库存的场景里模式跟着手里的东西走：空手只能查看，物品栏里选中的东西是建造，工具各有各的模式，扳手能拆除也能改接。
+const economy=!!scenario.stock
+const order=['modify','build','destroy'],names=economy?{modify:'查看',build:'建造',destroy:'拆除',link:'改接'}:{modify:'修改',build:'建造',destroy:'破坏'}
 // rot 是待放置机器的朝向：俯视顺时针转过几个 90°，管道不转。
 // item 是物品栏里选中的东西：机器和管道是注册表编号，舱室是它的 ID（字符串），没选是 0。
-let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0
+// hand 是手里那种工具的资源 ID，空手是 null。同种有几把时先用最旧的。
+let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0,hand=null
 const hatch=()=>typeof item==='string'?reg.hatches[item]:null
-const hints={hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+const works=id=>reg.resources[id]?.tool?.works??[]
+const avail=()=>!economy?order:item?['build']:!hand?['modify']:works(hand).includes('machine')?['destroy','link']:['destroy']
+// 查看和改接都能点选设备；连接圆盘在沙盒里归修改模式，有库存时只归改接。
+const look=()=>mode==='modify'||mode==='link',dial=()=>economy?mode==='link':mode==='modify'
+const hints={look:'点设备看库存和端口，取放物品　拆除和改接要从工具栏拿工具',wreck:'左键拆除，每次耗一点耐久　Tab 换模式　右键放下工具',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下工具',hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
 function sync(){
  // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
  const {layer}=state,level=$('level')
@@ -103,39 +110,157 @@ function sync(){
  if(i>=0){
   const [x,y,z]=chunks.point(i)
   $('info').textContent=(z===state.layer?'':'已选 · ')+(registry[chunks.cells[i]]?.name??'空格')+' · L'+(z+1)+'  ('+x+', '+y+')'
- }else $('info').textContent=mode==='modify'?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':hatch()?'安装 '+hatch().name:item?'放置 '+registry[item].name:'从物品栏选要建的东西'
+ }else $('info').textContent=look()?'点选设备或管道':mode==='destroy'?'点选要拆除的设备或管道':hatch()?'安装 '+hatch().name:item?'放置 '+registry[item].name:'从物品栏选要建的东西'
  view.draw()
 }
 // 每个场景一份存档：沙盒车间用原来的键，其他场景在后面接场景名。
 const storage='factory.local.v1'+(world==='workshop'?'':'.'+world)
 // 工厂库存：资源 ID 到数量，建造从这里扣、拆除退回这里。沙盒里一直是 null，建造不要钱。
 // 库存按格子算：每种物品每满一堆占一格，零头再占一格，格数有上限。格子自动排，不能手摆。
-let stock=null,held,used=0
-const slots=scenario.slots??24,pile=id=>reg.resources[id].stack??64
+// 工具不成堆，一把占一格；wear 是每种工具各把还剩的耐久，最旧的在前。
+let stock=null,held,used=0,wear={}
+const slots=scenario.slots??24,pile=id=>reg.resources[id].tool?1:reg.resources[id].stack??64
 // 这种物品还放得下几件：补满它最后一堆，再加上所有空格。
 const room=id=>(slots-used)*pile(id)+(pile(id)-(stock[id]??0)%pile(id))%pile(id)
-function ledger(next){
+// 工具的图标是界面像素图标，按物品的主色上色；图集里没有工具的贴图。
+function sign(id){
+ const r=reg.resources[id],svg=icons.tools[r.icon]
+ if(!svg)return art.icon(id)
+ const s=document.createElement('span')
+ s.className='icon';s.innerHTML=svg;s.style.color='#'+(r.tint??0xc5c9d2).toString(16).padStart(6,'0')
+ return s
+}
+// 耐久条：满的时候 24 像素，按 4 像素一档缩短。
+function gauge(id,left){
+ const u=document.createElement('u'),part=left/reg.resources[id].tool.uses
+ u.style.width=Math.max(1,Math.ceil(part*6))*4+'px';u.toggleAttribute('data-low',part<=.25)
+ return u
+}
+// 工具栏：四格，记的是工具的种类，存在本机。在库存里点工具把它放进来或拿下去；点工具栏的格子把它拿在手里，再点一次放下。
+const beltKey=storage+'.belt'
+let belt=(()=>{try{return JSON.parse(localStorage.getItem(beltKey))??[]}catch{return []}})().filter(id=>reg.resources[id]?.tool)
+function stow(id){
+ if(!works(id).length)return notify(reg.resources[id].name+'只在合成时用，不用拿在手里')
+ if(belt.includes(id)){belt=belt.filter(b=>b!==id);if(hand===id)grab(id)}
+ else if(belt.length<4)belt.push(id)
+ else return notify('工具栏满了，先拿下一把')
+ try{localStorage.setItem(beltKey,JSON.stringify(belt))}catch{}
+ held='';ledger(stock)
+}
+function strap(){
+ if(!stock)return
+ // 用坏了、库存里已经没有的工具不留在工具栏里。
+ belt=belt.filter(id=>stock[id])
+ $('tools').hidden=false
+ $('tools').replaceChildren(...Array.from({length:4},(_,k)=>{
+  const b=document.createElement('button'),id=belt[k]
+  b.className='cell';b.disabled=!id
+  if(!id){b.setAttribute('aria-label','空的工具格');return b}
+  const r=reg.resources[id],i=document.createElement('i'),left=wear[id]?.[0]??r.tool.uses
+  i.textContent=stock[id]>1?stock[id]:''
+  b.append(sign(id),i,gauge(id,left))
+  b.setAttribute('aria-label',r.name);b.setAttribute('aria-pressed',hand===id)
+  b.title=r.name+' · 耐久 '+left+' / '+r.tool.uses
+  b.onclick=()=>grab(id)
+  return b
+ }))
+}
+function grab(id){
+ hand=hand===id?null:id;item=0
+ pick(avail()[0],0,true)
+}
+function ledger(next,worn){
  if(!next)return
- stock=next;bar.stock(stock)
- const text=JSON.stringify(stock)
+ stock=next;wear=worn??wear;bar.stock(stock)
+ const text=JSON.stringify([stock,wear])
  if(text===held)return
  held=text;$('bag').hidden=false
  const cells=[]
- for(const [id,n] of Object.entries(stock))for(let left=n;left>0;left-=pile(id))cells.push([id,Math.min(left,pile(id)),n])
+ for(const [id,n] of Object.entries(stock)){
+  if(reg.resources[id].tool)for(const left of wear[id]??[])cells.push([id,left,n])
+  else for(let left=n;left>0;left-=pile(id))cells.push([id,Math.min(left,pile(id)),n])
+ }
  used=cells.length
  const note=()=>$('stockNote').textContent='已用 '+used+' / '+slots+' 格'
  $('stockList').replaceChildren(...Array.from({length:Math.max(slots,used)},(_,k)=>{
   const b=document.createElement('button'),c=cells[k]
   b.className='cell';b.disabled=!c
   if(!c)return b
-  const [id,n,total]=c,i=document.createElement('i'),name=reg.resources[id].name
+  const [id,n,total]=c,i=document.createElement('i'),name=reg.resources[id].name,tool=reg.resources[id].tool
+  if(tool){
+   // 工具格：图标下面是耐久条，点一下放进工具栏或拿下来。
+   const on=belt.includes(id)
+   b.append(sign(id),gauge(id,n));b.setAttribute('aria-label',name+' 耐久 '+n+' / '+tool.uses);b.setAttribute('aria-pressed',on)
+   b.onclick=()=>stow(id)
+   b.onpointerenter=b.onfocus=()=>$('stockNote').textContent=name+' 耐久 '+n+' / '+tool.uses+'，点一下'+(on?'从工具栏拿下':'放进工具栏')
+   b.onpointerleave=b.onblur=note
+   return b
+  }
   i.textContent=n;b.append(art.icon(id),i);b.setAttribute('aria-label',name+' '+n+' 件')
   // 格子里只有图标和数量，指到或点到时在下面写出名字和总数。
   b.onpointerenter=b.onfocus=()=>$('stockNote').textContent=name+' 共 '+total+' 件'
   b.onpointerleave=b.onblur=note
   return b
  }))
- note();plan.refresh()
+ note();plan.refresh();recipes()
+ // 手里的工具用坏了又没有第二把：回到空手。
+ if(hand&&!stock[hand])pick('modify',0)
+ else strap()
+}
+// 手工合成：配方列表在合成面板里，点一下排一件进队列，材料当场扣掉，一件一件按时间做出来；点队列里的格子取消，没做的退料。
+const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等'}
+const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(c.outputs[first(c)]>1?' ×'+c.outputs[first(c)]:'')
+const kind=id=>registry.findIndex(m=>m?.id===id)
+// 这个配方现在为什么排不了：缺工位、缺工具或缺料，都不缺是空串。
+function blocked(c,n=1){
+ if(c.station&&!chunks.cells.includes(kind(c.station)))return '要先在地图上放一台'+reg.machines[c.station].name
+ const tool=(c.tools??[]).find(id=>!stock?.[id])
+ if(tool)return '库存里要有'+reg.resources[tool].name
+ const short=lack(c.inputs,n)
+ return short&&'材料不足：还缺 '+short
+}
+let queue=[],lined,listed
+function recipes(){
+ if(!stock||!crafts.length)return
+ const state=crafts.map(c=>!blocked(c))
+ if(String(state)===listed)return
+ listed=String(state);$('make').hidden=false
+ $('craftList').replaceChildren(...crafts.map((c,k)=>{
+  const row=document.createElement('div'),b=document.createElement('button'),more=document.createElement('button'),text=document.createElement('span'),name=document.createElement('b'),note=document.createElement('small')
+  const needs=Object.entries(c.inputs).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
+  name.textContent=title(c)
+  note.textContent=needs+' · '+c.time/20+' 秒'+(c.station?' · 在'+reg.machines[c.station].name+'上':'')+((c.tools??[]).length?' · 用'+c.tools.map(id=>reg.resources[id].name).join('、'):'')
+  text.append(name,note);b.className='craft';b.append(sign(first(c)),text);b.toggleAttribute('data-short',!state[k])
+  b.setAttribute('aria-label','合成 '+title(c))
+  more.textContent='×5';more.setAttribute('aria-label','合成 5 次 '+title(c))
+  const order=n=>()=>{
+   const why=blocked(c,n)
+   if(why)notify(why)
+   else if(!send({op:'craft',craft:c.id,count:n}))notify('等待上次操作完成')
+  }
+  b.onclick=order(1);more.onclick=order(5)
+  row.append(b,more)
+  return row
+ }))
+}
+function line(next,wait){
+ if(!next)return
+ queue=next
+ const text=JSON.stringify([queue,wait])
+ if(text===lined)return
+ lined=text
+ const total=queue.reduce((n,o)=>n+o.count,0)
+ $('make').textContent='合成'+(total?' '+total:'')
+ $('queue').replaceChildren(...queue.map((o,k)=>{
+  const c=reg.crafts[o.craft],b=document.createElement('button'),i=document.createElement('i'),u=document.createElement('u')
+  b.className='cell';i.textContent=o.count>1?o.count:''
+  // 只有第一格在做：条从空涨到满，等着的时候变成琥珀色。
+  u.style.width=(k?0:Math.round((1-o.left/c.time)*6)*4)+'px';u.className=!k&&wait?'held':'busy'
+  b.append(sign(first(c)),i,u);b.setAttribute('aria-label','取消 '+title(c)+' '+o.count+' 件');b.title='点一下取消，没做的退料'
+  b.onclick=()=>{if(!send({op:'cancel',at:k}))notify('等待上次操作完成')}
+  return b
+ }))
+ $('queueNote').textContent=!queue.length?'队列是空的，点下面的配方开始做':wait?waits[wait]:'正在做 '+title(reg.crafts[queue[0].craft])+'，点格子取消'
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
@@ -145,21 +270,26 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
-const send=lab?()=>false:connect(data=>{
+const errors={cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const post=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
   catch{notify('保存失败，请检查浏览器存储空间')}
   return
  }
  if(data.stopped)return
+ // 排队和取消合成的回执：库存、工具和队列。
+ if(data.crafting){
+  ledger(data.stock,data.tools);line(data.queue,data.wait)
+  return
+ }
  // 手动取放的回执：只带库存和搬了几件。
  if(data.moved!=null){
   ledger(data.stock)
   if(!data.moved)notify('一件也没搬动')
   return
  }
- ledger(data.stock)
+ ledger(data.stock,data.tools)
  if(data.base===null){
   plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
  }
@@ -169,10 +299,13 @@ const send=lab?()=>false:connect(data=>{
  $('revision').title='拓扑检查 '+data.visited+' 格'
  $('undo').disabled=!data.undo
  $('message').textContent=''
+ if(data.broke)notify(reg.resources[data.broke].name+'用坏了')
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
+ // 工位建了或拆了，配方能不能做跟着变。
+ listed='';recipes()
 },err=>notify(errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
- ledger(s.stock)
+ ledger(s.stock,s.tools);line(s.queue,s.wait)
  view.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
@@ -183,6 +316,8 @@ const send=lab?()=>false:connect(data=>{
  $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
  if(s.index===state.selected&&!plan.active())display(s,registry[chunks.cells[state.selected]])
 })
+// 拆东西的操作带上手里的工具，核心据此判断拆不拆得动、扣谁的耐久。
+const send=cmd=>post(hand&&(cmd.op==='edit'||cmd.op==='hatch')?{...cmd,tool:hand}:cmd)
 const display=inspector(reg,send,art,chunks,()=>stock,room)
 const plan=planner(view,registry,send,notify,lack)
 function select(i){
@@ -208,7 +343,7 @@ function marks(){
 // 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- if(hovered<0||mode==='modify'||mode==='build'&&(!item||hatch()))return view.preview([])
+ if(hovered<0||look()||mode==='build'&&(!item||hatch()))return view.preview([])
  if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
  const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),taken=(cover??[hovered]).filter(c=>chunks.cells[c])
  const single=cover?.length===1&&taken.length
@@ -219,25 +354,35 @@ function spin(){
  if(mode!=='build'||!item||hatch()||registry[item].pipe)return
  rot=(rot+1)%4;ghost()
 }
-function pick(next,id=item){
+// keep 为真时不放下手里的工具：只有换模式和拿工具本身这么调。
+function pick(next,id=item,keep){
  plan.cancel();disc.close()
+ if(!keep)hand=null
  mode=next;item=id
  // 选中物品后才显示模式按钮和分层遮板；Esc、右键或再点一次选中的格子取消选中。
  // 舱室装在机器的面上，不分层，不铺遮板。
- state.grid=!!item&&!hatch();$('tool').hidden=!item
+ state.grid=!!item&&!hatch();$('tool').hidden=!item&&!economy
+ $('tool').toggleAttribute('data-solo',avail().length<2)
  $('tool').dataset.mode=mode;$('toolIcon').innerHTML=icons.modes[mode];$('toolName').textContent=names[mode]
  $('spin').hidden=mode!=='build'||!item||!!hatch()||!!registry[item].pipe
  bar.select(mode==='build'?item:-1)
- $('hint').textContent=hints[mode==='build'&&hatch()?'hatch':mode]
- if(mode==='modify')sync()
+ $('hint').textContent=hints[mode==='build'&&hatch()?'hatch':economy&&mode==='modify'?'look':economy&&mode==='destroy'?'wreck':mode]
+ if(look())sync()
  else select(-1)
- ghost();marks()
+ ghost();marks();strap()
 }
 const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id),!!scenario.stock)
-function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open)}
+// 库存和合成两块面板：窄屏放不下两块，开一块就收起另一块。
+const narrow=()=>document.documentElement.classList.contains('narrow')
+function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open);if(open&&narrow())make(false)}
+function make(open){$('craft').hidden=!open;$('make').setAttribute('aria-pressed',open);if(open&&narrow())bag(false)}
 $('bag').onclick=()=>bag($('stock').hidden)
 $('closeStock').onclick=()=>bag(false)
-const cycle=()=>pick(order[(order.indexOf(mode)+1)%3])
+$('make').onclick=()=>make($('craft').hidden)
+$('closeCraft').onclick=()=>make(false)
+const cycle=()=>{const list=avail();pick(list[(list.indexOf(mode)+1)%list.length],item,true)}
+// 有库存的场景没有撤销：摆错了拆掉重摆，材料原价退回。
+if(economy){$('modes').classList.add('kit');pick('modify',0)}
 $('tool').onclick=cycle
 $('spin').onclick=spin
 $('toolIcon').innerHTML=icons.modes[mode]
@@ -288,9 +433,9 @@ window.onkeydown=e=>{
  if(document.querySelector('dialog[open]')||e.target.matches?.('input,select'))return
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
- else if(e.ctrlKey||e.metaKey){if(key==='z'){e.preventDefault();$('undo').click()}}
+ else if(e.ctrlKey||e.metaKey){if(key==='z'&&!economy){e.preventDefault();$('undo').click()}}
  else if(key==='escape')pick('modify',0)
- else if(key==='tab'){e.preventDefault();if(item)cycle()}
+ else if(key==='tab'){e.preventDefault();if(item||economy)cycle()}
  else if(key==='e'||key==='q')layer(state.layer+(key==='e'?1:-1))
  else if(key==='v')above()
  else if(key==='r')spin()
@@ -313,24 +458,27 @@ bind($('map'),view,{
   // 修改和破坏点到多格机器的任意一格都算点中整台机器；建造时点的格是占地的西北下角。
   const at=view.pick(x,y,mode!=='build'&&'any'),i=mode==='build'?at:chunks.root(at)
   $('message').textContent=''
-  if(mode==='modify'){
+  if(look()){
    const again=i===state.selected
    select(i)
    // 点到管道：鼠标直接弹出连接圆盘；触屏先选中，再点一次才弹出。
-   if(i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||again))disc.open(i)
+   if(dial()&&i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||again))disc.open(i)
    else disc.close()
    return
   }
   state.selected=i;sync()
   const edit=mode==='destroy'?[i,0,0]:registry[item]?.pipe||!rot?[i,item,0]:[i,item,0,rot]
   const short=mode==='build'&&item?lack(registry[item].cost):''
-  if(i>=0&&short)notify('材料不足：还缺 '+short)
+  // 拆之前先看手里的工具对不对它的类型，不对就说该用什么。
+  const kind=economy&&mode==='destroy'&&i>=0&&chunks.cells[i]?registry[chunks.cells[i]].class??'machine':null
+  if(kind&&!works(hand).includes(kind))notify('拆它要用'+(Object.values(reg.resources).filter(r=>r.tool?.works.includes(kind)).map(r=>r.name).join('或')||'别的工具'))
+  else if(i>=0&&short)notify('材料不足：还缺 '+short)
   else if(i>=0&&(mode==='destroy'||item)&&!send({op:'edit',edits:[edit]}))$('message').textContent='等待上次操作完成'
  },
  hover(x,y){
   if(mode==='build'&&hatch())return view.socketAt(ready?x:null,y,true)
   // 拿着管道时和按下起拖取同一格，叠红的就是会从它拉出的那格。
-  const i=x==null||!ready||mode==='modify'?-1:view.pick(x,y,mode==='destroy'?'any':registry[item]?.pipe&&'layer')
+  const i=x==null||!ready||look()?-1:view.pick(x,y,mode==='destroy'?'any':registry[item]?.pipe&&'layer')
   if(i===hovered)return
   hovered=i;ghost()
  },
@@ -343,7 +491,7 @@ bind($('map'),view,{
    return plan.begin(item,i)
   }
   // 触屏只有从已选中的管道拖出才拨圆盘，否则照常平移镜头。
-  if(mode==='modify'&&i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||i===state.selected)){
+  if(dial()&&i>=0&&registry[chunks.cells[i]]?.pipe&&(type==='mouse'||i===state.selected)){
    select(i);disc.open(i)
    return dialing=true
   }
