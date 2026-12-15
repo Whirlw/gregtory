@@ -296,10 +296,44 @@ impl Live {
                 add(n.cell, &n.machine, 0, n.rot)?
             }
         }
-        let spots = match &backup {
+        let mut spots = match &backup {
             Some(save) => save.spots.clone(),
             None => scenario.spots.clone(),
         };
+        // A new world gets its mountains from the relief; a save lists the rocks that
+        // are still there with its other spots.
+        if let (Some(r), None) = (&scenario.relief, &backup) {
+            let [w, h, n] = scenario.size;
+            let mut legend = Map::new();
+            for (c, column) in &r.legend {
+                let mut it = c.chars();
+                let rocks = column
+                    .iter()
+                    .all(|id| reg.spots.get(id).is_some_and(|s| s.rock));
+                match (it.next(), it.next()) {
+                    (Some(c), None) if rocks && column.len() <= n as usize => {
+                        legend.insert(c, column)
+                    }
+                    _ => return Err("relief".into()),
+                };
+            }
+            let mut cell = 0;
+            for row in &r.rows {
+                let before = cell;
+                for c in row.chars() {
+                    for (z, id) in legend.get(&c).ok_or("relief")?.iter().enumerate() {
+                        spots.push((cell + w * h * z as u32, id.clone()))
+                    }
+                    cell += 1
+                }
+                if cell - before != w {
+                    return Err("relief".into());
+                }
+            }
+            if cell != w * h {
+                return Err("relief".into());
+            }
+        }
         let seed = backup.as_ref().map_or(scenario.seed, |save| save.seed);
         let mut world = World::default();
         let update = world
@@ -333,6 +367,47 @@ impl Live {
                 world.block(c).map_err(|_| bad())?;
                 ground.insert(c as usize, *i as usize);
             }
+        }
+        // The ground comes with the scenario and never changes, so a save does not keep
+        // it: what a save built has to fit the ground it is loaded onto.
+        if let Some(g) = &scenario.floor {
+            let bad = || if backup.is_some() { "save" } else { "floor" };
+            let [w, h, _] = scenario.size;
+            let number = |id: &String| reg.floors.keys().position(|k| k == id).map(|n| n as u8 + 1);
+            let mut legend = Map::new();
+            for (c, id) in &g.legend {
+                let mut it = c.chars();
+                match (it.next(), it.next(), number(id)) {
+                    (Some(c), None, Some(n)) => legend.insert(c, n),
+                    _ => return Err(bad().into()),
+                };
+            }
+            let mut floors = Vec::with_capacity((w * h) as usize);
+            for row in &g.rows {
+                let before = floors.len();
+                for c in row.chars() {
+                    floors.push(*legend.get(&c).ok_or_else(bad)?)
+                }
+                if floors.len() - before != w as usize {
+                    return Err(bad().into());
+                }
+            }
+            let soft = reg
+                .floors
+                .values()
+                .enumerate()
+                .filter(|(_, f)| !f.solid)
+                .map(|(n, _)| n as u8 + 1)
+                .collect();
+            let needs = reg
+                .machines
+                .values()
+                .enumerate()
+                .filter_map(|(k, m)| Some(((k + 1) as u16, number(m.floor.as_ref()?)?)))
+                .collect();
+            world
+                .pave(floors, soft, needs)
+                .map_err(|e| if backup.is_some() { "save" } else { e })?
         }
         let cells = (0..world.cells.len()).map(|_| None).collect();
         let mut sim = Self {
@@ -773,6 +848,9 @@ impl Live {
             return Err("gather".into());
         }
         let s = &self.reg.spots[id];
+        if s.rock && !self.bare(i) {
+            return Err("buried".into());
+        }
         self.allowed(s, tool)?;
         self.afford(&Self::scaled(&s.yields, 1, -1))?;
         let speed = tool.map_or(1, |t| self.reg.resources[t].tool.as_ref().unwrap().speed);
@@ -791,6 +869,24 @@ impl Live {
             })
         }
         Ok(json!({"gathering":self.picking}))
+    }
+    // Whether a rock has a face open to the air: a neighbour that is not rock, or the
+    // sky above the top layer. The edge of the map and the ground are not air.
+    fn bare(&self, i: usize) -> bool {
+        let [w, h, n] = self.world.size.map(|d| d as usize);
+        let [x, y, z] = [i % w, i / w % h, i / (w * h)];
+        let rock = |j: usize| {
+            self.ground
+                .get(&j)
+                .is_some_and(|a| self.reg.spots[&self.spots[a]].rock)
+        };
+        z + 1 == n
+            || !rock(i + w * h)
+            || z > 0 && !rock(i - w * h)
+            || x > 0 && !rock(i - 1)
+            || x + 1 < w && !rock(i + 1)
+            || y > 0 && !rock(i - w)
+            || y + 1 < h && !rock(i + w)
     }
     fn allowed(&self, s: &Spot, tool: Option<&str>) -> Result<bool> {
         let worn = tool.is_some() || !s.hand;
@@ -819,9 +915,17 @@ impl Live {
         }) {
             Err(e) => event["error"] = json!(e),
             Ok(worn) => {
+                let rock = s.rock;
                 self.settle(bill);
                 if let Some(id) = if worn { self.wear(tool) } else { None } {
                     event["broke"] = json!(id)
+                }
+                // A rock is gone once it is taken, and its cell is free to build on.
+                if rock {
+                    self.spots.remove(&p.cell);
+                    self.ground.remove(&p.cell);
+                    self.world.unblock(p.cell as u32);
+                    event["gone"] = json!(true)
                 }
             }
         }

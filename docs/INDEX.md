@@ -61,6 +61,7 @@
 - [ADR-0013：配方分材料、零件、组件、机器四层；任务只引导，不锁流程](decisions/0013-four-layer-recipes-and-guide-only-quests.md)
 - [ADR-0014：一格等于一米](decisions/0014-one-cell-one-metre.md)
 - [ADR-0015：钢是进低压电的门槛，低压设备照四层重排](decisions/0015-steel-gate-and-lv-hull.md)
+- [ADR-0016：地基是平的，河是地板，山是一格一格的岩体](decisions/0016-flat-ground-floors-and-rock-cells.md)
 
 ## 游戏设计（design/）
 

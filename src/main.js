@@ -52,13 +52,15 @@ const probe=debug&&(()=>{
   foot.textContent='阴影图共重画 '+o.shadow.count+' 次\n画面共重画 '+o.paints+' 次，最近 1 秒 '+o.recent+' 次'
  },{pose})
 })()
+// 地面：场景里每格一种地板。kinds 是数据包里的地板（带上 id），cells 是每格的地板在 kinds 里的下标；没有地面的场景是 undefined。
+const land=scenario.floor&&{kinds:Object.entries(reg.floors).map(([id,f])=>({...f,id})),cells:Uint8Array.from(scenario.floor.rows.join(''),c=>Object.keys(reg.floors).indexOf(scenario.floor.legend[c]))}
 const view=createView($('map'),size,registry,art,models,calls=>{
  $('calls').textContent=calls+' 次绘制'
  if(!debug||!view)return
  const [a,t,z,x,y,w,h]=view.pose()
  debug.dataset.pose='pose='+[a,t,z,x,y].map(v=>+v.toFixed(5)).join()+' 画布='+w+'x'+h+' dpr='+devicePixelRatio
  probe.pose.textContent='转角 '+a.toFixed(4)+'  俯角 '+t.toFixed(4)+'\n缩放 '+(+z.toFixed(4))+'  中心 '+x.toFixed(2)+','+y.toFixed(2)+'\n画布 '+(+w.toFixed(1))+'×'+(+h.toFixed(1))+'  dpr '+devicePixelRatio
-},probe)
+},probe,land)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
 // 本机设置，和存档分开存：动画开关（流体流动、指示灯闪烁）和物流线路层的开关。动画没存过时默认开，系统要求减少动态效果时默认关。
@@ -97,6 +99,7 @@ let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0,hand=null
 const hatch=()=>typeof item==='string'?reg.hatches[item]:null
 const works=id=>reg.resources[id]?.tool?.works??[]
 // 资源点：spot(i) 是这格上的资源点定义，没有是 undefined。classes 是地图上出现的资源点类型，能对付其中之一的工具才有采集模式。
+const buried=i=>chunks.rock(i)&&!chunks.bare(i)
 const spot=i=>chunks.spot(i),classes=new Set(Object.values(reg.spots??{}).map(s=>s.class))
 const avail=()=>!economy?order:item?['build']:!hand?['modify']:[...works(hand).some(c=>classes.has(c))?['gather']:[],'destroy',...works(hand).includes('machine')?['link']:[]]
 // 对付这种类型要用哪几种工具，写进提示里。
@@ -360,6 +363,8 @@ function reap(p){
 // 采完一份：进了库存就报采到什么；库存满了或工具没了，这一份作废。
 function reaped(h){
  if(!h)return
+ // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
+ if(h.gone){chunks.dig(h.cell);ghost()}
  const s=reg.spots[h.spot],got='+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
  notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got)
 }
@@ -371,7 +376,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点上不能建造',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const post=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -410,7 +415,7 @@ const post=lab?()=>false:connect(data=>{
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
  // 工位建了或拆了，配方能不能做跟着变。
  listed='';recipes()
-},err=>notify(errors[err]??err),(s,pace)=>{
+},err=>notify(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
  ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
  view.run(pace>0)
@@ -450,12 +455,13 @@ function marks(){
 // 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- if(mode==='gather')return view.preview(spot(hovered)?[[chunks.ground.get(hovered),'frame',null,0]]:[])
+ if(mode==='gather')return view.preview(spot(hovered)&&!buried(hovered)?[[chunks.ground.get(hovered),'frame',null,0]]:[])
  if(hovered<0||look()||mode==='build'&&(!item||hatch()))return view.preview([])
  if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
- const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),taken=(cover??[hovered]).filter(c=>chunks.cells[c]||spot(c))
+ const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),soil=chunks.grounded(cover??[],registry[item]),taken=(cover??[hovered]).filter(c=>chunks.cells[c]||spot(c)||soil.bad.includes(c))
  const single=cover?.length===1&&taken.length
- view.preview([[hovered,false,single?null:registry[item],0,turn],...taken.map(c=>[c,true,null,0])],!cover||taken.length>0)
+ // 落在水面上的格和被占的格一样叠红；机器要的地板一格没踩到（补水泵没挨着水）时虚影整个变红。
+ view.preview([[hovered,false,single?null:registry[item],0,turn],...taken.map(c=>[c,true,null,0])],!cover||taken.length>0||soil.miss)
 }
 // 建造模式下把待放置的机器顺时针转 90°。
 function spin(){
@@ -575,6 +581,7 @@ bind($('map'),view,{
   if(s||mode==='gather'){
    if(!s)notify('点树、石头或矿点来采集')
    else if(mode==='destroy'||mode==='link')notify('资源点拆不掉，换到采集模式')
+   else if(buried(i))notify(errors.buried)
    else if(hand?!works(hand).includes(s.class):!s.hand)notify('采'+s.name+'要用'+toolFor(s.class))
    else if(!send({op:'gather',index:i}))notify('等待上次操作完成')
    return

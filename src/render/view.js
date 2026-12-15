@@ -4,11 +4,13 @@ import {grid} from '../pixel.js'
 import {LEVEL,BAYER} from './models.js'
 import {createTraffic} from './traffic.js'
 import {createFrost} from './frost.js'
+import {createGround} from './ground.js'
 
 // stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
 // 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
 const CELL=32
-export function createView(canvas,size,registry,art,models,stats,probe){
+// land 是场景的地面（每格一种地板，见 ground.js），没有地面的场景不给。
+export function createView(canvas,size,registry,art,models,stats,probe,land){
  const [w,h,n]=size,scene=new T.Scene(),camera=new T.OrthographicCamera()
  const renderer=new T.WebGLRenderer({canvas,antialias:false})
  renderer.setClearColor(0x0b0e17)
@@ -23,14 +25,15 @@ export function createView(canvas,size,registry,art,models,stats,probe){
  // 绘制次数按整帧累计，paint 开头清零。Three 默认每次 render 都清零，只剩最后一遍。
  renderer.info.autoReset=false
  scene.add(light,light.target,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
- const chunks=new Chunks(scene,size,registry,models)
+ const chunks=new Chunks(scene,size,registry,models,land)
  const flat=(material,y)=>{
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
   mesh.rotation.x=-Math.PI/2
   mesh.position.set((w-1)/2,y,(h-1)/2)
   return mesh
  }
- // 地面：最初版的深蓝灰方砖，每格一块，左上两条暗缝，角上一个亮点。
+ // 地面：场景带地面时按它的地板画（草、土、水……）；不带的是试验场，铺最初版的深蓝灰方砖，每格一块，左上两条暗缝，角上一个亮点。
+ const soil=land&&createGround(size,land,models.tick)
  const tile=document.createElement('canvas')
  tile.width=tile.height=64
  const ctx=tile.getContext('2d')
@@ -39,7 +42,7 @@ export function createView(canvas,size,registry,art,models,stats,probe){
  ctx.fillStyle='#455766';ctx.fillRect(5,5,3,3)
  const ground=new T.CanvasTexture(tile)
  ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
- const floor=flat(new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
+ const floor=flat(soil?.material??new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
  // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。
  const shade=flat(new T.ShadowMaterial({opacity:.42}),-.015)
  shade.receiveShadow=true
@@ -320,7 +323,7 @@ void main(){
  function schedule(list){
   if(timer||!state.motion||document.hidden)return
   frustum.setFromProjectionMatrix(view4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(list.some(m=>m.geometry.userData.moving&&frustum.intersectsObject(m)))timer=setTimeout(wake,(now()+1)*1e3/RATE-performance.now()+1)
+  if(list.some(m=>m.geometry.userData.moving&&frustum.intersectsObject(m))||soil?.wet.some(b=>frustum.intersectsBox(b)))timer=setTimeout(wake,(now()+1)*1e3/RATE-performance.now()+1)
  }
  function paint(){
   queued=false

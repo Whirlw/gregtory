@@ -356,7 +356,9 @@ vPhase=0.;
   function solid(a,b,tint,o={}){
    const c={x:(a[0]+b[0])/2*U-.5,y:(a[2]+b[2])/2*U,z:(a[1]+b[1])/2*U-.5}
    const w=(b[0]-a[0])/2*U,d=(b[1]-a[1])/2*U,h=(b[2]-a[2])/2*U,k=Math.min(o.bevel??1,(b[0]-a[0])/2,(b[1]-a[1])/2,b[2]-a[2])*U
-   const ring=(x,z,y)=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]],lo=ring(w,d,-h),mid=ring(w,d,h-k),top=ring(w-k,d-k,h)
+   // inset（北、东、南、西各收进几个单位）和 rise（斜面占的高度）代替 bevel：顶面只在给了数的那几边往里收，那几边成了斜坡，别的边仍是直壁。山岩的外沿用。
+   const [gn,ge,gs,gw]=(o.inset??[0,0,0,0]).map(v=>v*U),rise=o.inset?o.rise*U:k
+   const ring=(x,z,y)=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]],lo=ring(w,d,-h),mid=ring(w,d,h-rise),top=o.inset?[[-w+gw,h,-d+gn],[w-ge,h,-d+gn],[w-ge,h,d-gs],[-w+gw,h,d-gs]]:ring(w-k,d-k,h)
    // hide 列出不画的面（b、t、n、e、s、w），给被别的零件完全挡住的面用。
    const quads=[],hid=o.hide??''
    if(!hid.includes('b'))quads.push(lo)
@@ -365,7 +367,7 @@ vPhase=0.;
     const j=(i+1)%4
     if(hid.includes('nesw'[i]))continue
     quads.push([lo[j],lo[i],mid[i],mid[j]])
-    if(k)quads.push([mid[j],mid[i],top[i],top[j]])
+    if(rise)quads.push([mid[j],mid[i],top[i],top[j]])
    }
    const pos=[],nor=[],uv=[],fc=[],r=art.uv('flat'),e=new T.Vector3(),g2=new T.Vector3(),ax={x:'x',y:'z',z:'y'}[o.along]
    for(const q of quads){
@@ -828,7 +830,27 @@ vPhase=0.;
    else if(!sockets)sockets_(fixed,mask)
   },rot,size)
  }
+ // 岩体：山的一格，四壁贴齐格边，一格挨一格连成整座山，所以不由数据包给零件，在这里统一画。
+ // 身子往下多伸一个层间距，叠在别的岩体上面时把两层之间的缝填上。
+ // top 为 0 是上面还压着岩体的：一块直上直下的石头。露天的是 1 到 4 四种，高矮、深浅各差一点，连起来的山顶不是一块平板；
+ // side 是四位掩码（北、东、南、西），同一层的那一侧没有岩体时，顶面朝那边收成斜坡，山的外沿是坡，不是台阶。
+ // open 为假是埋在里面的岩体：一块压暗的石头，只在切层时看得到，分不出里面是什么。
+ const SHADE=[1,.88,1.07,.94],TALL=[16,15,16,14],LEAN=[6,8,5,7]
+ const stone=(tint=0x6f7270,k=1)=>mt(8,new T.Color(tint).multiplyScalar(k).getHex(),.5,1)
+ function rock(item,open,top,side){
+  const key='rock|'+item.id+'|'+(open?top+'|'+side:'x'),m=model(key,b=>{
+   const lo=-GAP*2
+   if(!open)return b.solid([0,0,lo],[16,16,16],stone(0x2c2e32),{bevel:0,hide:'b'})
+   if(!top)return b.solid([0,0,lo],[16,16,16],stone(item.tint,.78),{bevel:0,hide:'b'})
+   // 石壁和坡面用压暗的石色，顶上另盖一片浅色的顶：朝南的坡和顶面受光同一档，不分色的话连成一片，看不出哪是坡哪是顶。
+   const v=top-1,g=LEAN[v],[n,e,s,w]=[1,2,4,8].map(bit=>side&bit?g:0),h=TALL[v]
+   b.solid([0,0,lo],[16,16,h],stone(item.tint,SHADE[v]*.78),{hide:'b',rise:side?10:0,inset:[n,e,s,w]})
+   b.solid([w,n,h-.5],[16-e,16-s,h+.5],stone(item.tint,SHADE[v]*1.12),{bevel:0,hide:'b'})
+  })
+  m.rock=true
+  return m
+ }
  // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。
  // depth 是投影网格的深度材质，tick 是时间 uniform，view.js 每次重画前设。
- return {material,depth,tick:clock.uTick,tile,unit,hatch,model,knobs}
+ return {material,depth,tick:clock.uTick,tile,rock,unit,hatch,model,knobs}
 }

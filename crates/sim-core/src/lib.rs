@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub type Size = [u32; 3];
 // Flat index, registry id, link mask. Zero id means empty.
@@ -97,6 +97,12 @@ pub struct World {
     rotations: Vec<u8>,
     // Cells nothing can be built on, such as the resource spots of a factory world.
     blocked: BTreeSet<u32>,
+    // The ground: the floor under every cell of the bottom layer as a number from 1,
+    // which of those floors are not solid, and the floor a kind asks for. Empty in a
+    // world without ground, where none of this is checked.
+    floors: Vec<u8>,
+    soft: BTreeSet<u8>,
+    needs: BTreeMap<u16, u8>,
 }
 impl World {
     pub fn anchor(&self, i: usize) -> Option<usize> {
@@ -121,6 +127,57 @@ impl World {
             return Err("spot");
         }
         Ok(())
+    }
+    // Lay the ground under a world. Whatever already stands has to be allowed where it
+    // is, and the ground stays until the next Init.
+    pub fn pave(
+        &mut self,
+        floors: Vec<u8>,
+        soft: BTreeSet<u8>,
+        needs: BTreeMap<u16, u8>,
+    ) -> Result<(), &'static str> {
+        let [w, h, _] = self.size;
+        if floors.len() != (w * h) as usize || floors.contains(&0) {
+            return Err("floor");
+        }
+        (self.floors, self.soft, self.needs) = (floors, soft, needs);
+        for i in 0..self.cells.len() {
+            if self.cells[i] != 0 && self.owners[i] as usize == i {
+                let extent = self.extent(self.cells[i], self.rotations[i] as i64);
+                self.grounded(i as u32, self.cells[i], extent)?;
+            }
+        }
+        Ok(())
+    }
+    // Whether a kind may stand with this footprint: none of its bottom cells over a
+    // floor that is not solid, unless it is the floor the kind asks for, and a kind
+    // that asks for a floor has at least one cell on it.
+    fn grounded(&self, i: u32, k: u16, extent: Size) -> Result<(), &'static str> {
+        if self.floors.is_empty() {
+            return Ok(());
+        }
+        let need = self.needs.get(&k).copied();
+        let mut met = need.is_none();
+        for o in offsets(extent) {
+            // Cells above the bottom layer have no floor.
+            let Some(&f) = self.floors.get((i + flat(self.size, o)) as usize) else {
+                continue;
+            };
+            if Some(f) == need {
+                met = true
+            } else if self.soft.contains(&f) {
+                return Err("floor");
+            }
+        }
+        if met {
+            Ok(())
+        } else {
+            Err("ground")
+        }
+    }
+    // Free a cell that was kept clear, once what stood there is gone.
+    pub fn unblock(&mut self, i: u32) {
+        self.blocked.remove(&i);
     }
     fn validate(&self, edits: &[Placement]) -> Result<(), &'static str> {
         let mut seen = BTreeSet::new();
@@ -169,6 +226,9 @@ impl World {
                 if id != 0 && self.blocked.contains(&j) {
                     return Err("spot");
                 }
+            }
+            if id != 0 {
+                self.grounded(i, id, extent)?
             }
         }
         Ok(())

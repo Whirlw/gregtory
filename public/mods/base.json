@@ -922,7 +922,8 @@
       },
       "unlock": [
         "base:lv_hull"
-      ]
+      ],
+      "floor": "base:floor_water"
     },
     {
       "id": "base:tank",
@@ -6279,6 +6280,44 @@
           "color": "#e3d34b"
         }
       ]
+    },
+    {
+      "id": "base:cliff",
+      "name": "山岩",
+      "class": "stone",
+      "time": 80,
+      "yields": {
+        "base:stone": 2
+      },
+      "rock": true
+    }
+  ],
+  "floors": [
+    {
+      "id": "base:floor_grass",
+      "name": "草地",
+      "look": "grass"
+    },
+    {
+      "id": "base:floor_dirt",
+      "name": "泥地",
+      "look": "dirt"
+    },
+    {
+      "id": "base:floor_sand",
+      "name": "沙地",
+      "look": "sand"
+    },
+    {
+      "id": "base:floor_rock",
+      "name": "岩地",
+      "look": "rock"
+    },
+    {
+      "id": "base:floor_water",
+      "name": "水面",
+      "look": "water",
+      "solid": false
     }
   ],
   "quests": [

@@ -113,7 +113,30 @@ pub struct Pack {
     #[serde(default)]
     spots: Vec<Spot>,
     #[serde(default)]
+    floors: Vec<Floor>,
+    #[serde(default)]
     quests: Vec<Quest>,
+}
+/// A kind of ground. The ground is flat and never changes: every cell of the bottom
+/// layer stands on one floor. Nothing is built on the bottom layer over a floor that
+/// is not solid, except a machine that asks for that floor.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Floor {
+    pub id: String,
+    name: String,
+    /// How the client paints it, by the name of one of its ground looks.
+    look: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tint: Option<u32>,
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub solid: bool,
+}
+fn yes() -> bool {
+    true
+}
+fn is_yes(b: &bool) -> bool {
+    *b
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -198,6 +221,10 @@ pub struct Machine {
     /// of having had any one of its materials.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unlock: Vec<String>,
+    /// A floor it has to stand on with at least one cell of its bottom layer, which
+    /// also lets it stand there when the floor is not solid. A pump asks for water.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor: Option<String>,
 }
 impl Machine {
     fn class(&self) -> &str {
@@ -317,7 +344,7 @@ pub struct Quest {
     pub deliver: bool,
 }
 /// Something on the map the player takes from by clicking: a tree, a rock, an open ore.
-/// It never runs out and nothing can be built on the cells it covers.
+/// Nothing can be built on the cells it covers, and unless it is a rock it never runs out.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spot {
@@ -336,7 +363,16 @@ pub struct Spot {
     /// It may stand taller than the world; a tree does.
     #[serde(default = "single", skip_serializing_if = "is_single")]
     pub size: Size,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parts: Vec<Part>,
+    /// A rock: one cell of a mountain, filled to its edges and drawn by the client.
+    /// It is gathered once and then gone, leaving the cell free, and only while one of
+    /// its faces is open to the air; a rock shut in by other rocks is out of sight and
+    /// out of reach.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rock: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tint: Option<u32>,
 }
 /// Most orders the crafting queue holds, and most items in one order.
 pub const ORDERS: usize = 12;
@@ -357,12 +393,35 @@ pub struct Scenario {
     /// Cell and spot id of every resource spot in a new world.
     #[serde(default)]
     pub spots: Vec<(u32, String)>,
+    /// The floor of every cell of the bottom layer. Without it the world is a bare
+    /// yard where no floor rule holds.
+    #[serde(default)]
+    pub floor: Option<Ground>,
+    /// The mountains of a new world, as rocks stacked on the ground.
+    #[serde(default)]
+    pub relief: Option<Relief>,
     /// Kept for a generated world; nothing reads it yet.
     #[serde(default)]
     pub seed: u64,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
     pub cases: Vec<Case>,
+}
+/// The ground as a map drawn in text: one string per row from north to south, one
+/// character per cell from west to east, and the floor each character stands for.
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Ground {
+    pub legend: Map<String, String>,
+    pub rows: Vec<String>,
+}
+/// Rocks as a map drawn in text, laid out like the ground: each character stands for
+/// a column of rock spots from the bottom layer up, and may stand for none.
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Relief {
+    pub legend: Map<String, Vec<String>>,
+    pub rows: Vec<String>,
 }
 #[derive(Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
@@ -401,6 +460,8 @@ pub struct Registry {
     pub crafts: Map<String, Craft>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub spots: Map<String, Spot>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub floors: Map<String, Floor>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub quests: Map<String, Quest>,
 }
@@ -472,6 +533,17 @@ impl Registry {
                 }
                 reg.resources.insert(r.id.clone(), r);
             }
+            for f in p.floors {
+                check(&f.id)?;
+                if f.name.trim().is_empty()
+                    || f.name.chars().count() > 40
+                    || !art(&Some(f.look.clone()))
+                    || !rgb(f.tint)
+                {
+                    return Err(format!("{} floor", f.id));
+                }
+                reg.floors.insert(f.id.clone(), f);
+            }
             // A build cost is paid in whole items, never in fluids.
             let priced = |cost: &Amounts, reg: &Self| {
                 cost.iter().all(|(id, &n)| {
@@ -522,6 +594,12 @@ impl Registry {
                 }
                 if m.class.as_ref().is_some_and(|c| !token(c)) {
                     return Err(format!("{} class", m.id));
+                }
+                if m.floor
+                    .as_ref()
+                    .is_some_and(|id| !allowed(id) || !reg.floors.contains_key(id))
+                {
+                    return Err(format!("{} floor", m.id));
                 }
                 let visual = match (&m.model, &m.parts) {
                     (Some(t), None) => {
@@ -683,7 +761,13 @@ impl Registry {
                     || !token(&s.class)
                     || s.yields.is_empty()
                     || !priced(&s.yields, &reg)
-                    || !(1..=32).contains(&s.parts.len())
+                    || !rgb(s.tint)
+                    || if s.rock {
+                        !s.parts.is_empty() || s.size != [1; 3]
+                    } else {
+                        s.parts.is_empty() || s.tint.is_some()
+                    }
+                    || s.parts.len() > 32
                     || s.size[..2].iter().any(|d| !(1..=4).contains(d))
                     || !(1..=8).contains(&s.size[2])
                     || !s.parts.iter().all(|part| part.valid(s.size))
@@ -714,6 +798,9 @@ impl Registry {
         }
         if reg.machines.len() > u16::MAX as usize {
             return Err("too many machines".into());
+        }
+        if reg.floors.len() > u8::MAX as usize {
+            return Err("too many floors".into());
         }
         Ok(reg)
     }

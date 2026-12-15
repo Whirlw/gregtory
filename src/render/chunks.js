@@ -13,11 +13,13 @@ export function turn(item,rot,[dx,dy,dz]=[0,0,0],face){
  return [[...[[dx,dy],[d-1-dy,dx],[w-1-dx,d-1-dy],[dy,w-1-dx]][rot],dz],f<4?(f+rot)%4:f]
 }
 export class Chunks{
- constructor(scene,[w,h,n],registry,models){
+ constructor(scene,[w,h,n],registry,models,land){
   this.layers=Array.from({length:n},()=>new T.Group())
   scene.add(...this.layers)
   this.registry=registry
   this.models=models
+  // 地面：每格一种地板（见 ground.js），没有地面的场景是 undefined。
+  this.land=land
   this.w=w;this.h=h
   this.n=n
   // cells 记下每格的机器编号，多格机器的每个占地格都填；owner 是该格所属机器的锚点格，空格为 -1。
@@ -39,6 +41,40 @@ export class Chunks{
  // 这格上的资源点定义，没有是 undefined。
  spot(i){
   return this.spots.get(this.ground.get(i))
+ }
+ // 岩体：山的一格，采一次就没了。和核心同一条规则：有一面挨着空气才看得见、采得到，
+ // 空气是不是岩体的邻格和顶层上面的天，地图边和地面不算。
+ rock(i){
+  return !!this.spots.get(i)?.rock
+ }
+ bare(i){
+  const [x,y,z]=this.point(i),layer=this.w*this.h
+  return z+1===this.n||!this.rock(i+layer)||z>0&&!this.rock(i-layer)||x>0&&!this.rock(i-1)||x+1<this.w&&!this.rock(i+1)||y>0&&!this.rock(i-this.w)||y+1<this.h&&!this.rock(i+this.w)
+ }
+ // 采掉一块岩体：它自己和六个邻格的区块重画，原先埋着的邻格露出来。
+ dig(i){
+  if(!this.spots.delete(i))return
+  this.ground.delete(i)
+  const dirty=new Map(),layer=this.w*this.h,[x,y]=this.point(i)
+  for(const j of [i,i+layer,i-layer,x>0?i-1:-1,x+1<this.w?i+1:-1,i-this.w,i+this.w]){
+   if(j<0||j>=this.cells.length)continue
+   const [a,b,z]=this.point(j),left=a-a%span,top=b-b%span
+   dirty.set(this.index(left,top,z),{left,top,z})
+  }
+  for(const [k,area] of dirty)this.rebuild(k,area)
+ }
+ // 机器放在 cover 这些格上，地面答不答应（同核心的 grounded）：bad 是落在立不住东西的地板上的格，
+ // miss 是机器要的那种地板一格也没踩到。只管第一层。
+ grounded(cover,item){
+  const {land}=this,layer=this.w*this.h,bad=[]
+  if(!land)return {bad,miss:false}
+  let met=!item.floor
+  for(const c of cover)if(c<layer){
+   const k=land.kinds[land.cells[c]]
+   if(k.id===item.floor)met=true
+   else if(k.solid===false)bad.push(c)
+  }
+  return {bad,miss:!met}
  }
  index(x,y,z){
   return x>=0&&x<this.w&&y>=0&&y<this.h?x+this.w*(y+z*this.h):-1
@@ -141,6 +177,12 @@ export class Chunks{
   }
   for(let y=top;y<Math.min(top+span,this.h);y++)for(let x=left;x<Math.min(left+span,this.w);x++){
    const i=this.index(x,y,z),id=this.cells[i],spot=this.spots.get(i)
+   // 岩体：露着的画成岩石，顶上没有岩体的按位置挑一种顶面；埋着的是一块黑，切层时看到的山体内部。
+   if(spot?.rock){
+    const top=z+1===this.n||!this.rock(i+layer),side=top?(y>0&&!this.rock(i-this.w)?1:0)|(x+1<this.w&&!this.rock(i+1)?2:0)|(y+1<this.h&&!this.rock(i+this.w)?4:0)|(x>0&&!this.rock(i-1)?8:0):0
+    // 外沿的坡只用两种样子，山顶里面的用四种：少几种模型，少几次绘制。
+    add(models.rock(spot,this.bare(i),top?1+((x*7+y*13+(x^y)*5)&(side?1:3)):0,side),i);continue
+   }
    if(spot){add(models.tile(spot),i);continue}
    if(!id||this.owner[i]!==i)continue
    const item=this.registry[id],port=this.ports.get(i)
@@ -164,7 +206,8 @@ export class Chunks{
    // 投影用自己的深度材质：玻璃不挡光（见 models.js 的 depth）。
    mesh.customDepthMaterial=models.depth
    // 描边按此区分管道和机器：相连的管段之间不画线。
-   mesh.userData.pipe=this.registry[this.cells[indices[0]]]?.type==='pipe'
+   // 岩体同理：一座山是连着的一整块，格与格之间只在高低错开时才画线。
+   mesh.userData.pipe=!!model.rock||this.registry[this.cells[indices[0]]]?.type==='pipe'
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
     mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch,y))
