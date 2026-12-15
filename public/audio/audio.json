@@ -28,5 +28,9 @@
   "news":{"file":"ui/notification.mp3","volume":0.6},
   "quest":{"file":"ui/achievement.mp3","volume":0.7}
  },
- "music":[{"file":"music/first-light.mp3","name":"晨雾"}]
+ "music":[
+  {"file":"music/first-light.mp3","name":"晨雾"},
+  {"file":"music/stone-and-fire.mp3","name":"石与火"},
+  {"file":"music/first-steam.mp3","name":"汽笛"}
+ ]
 }

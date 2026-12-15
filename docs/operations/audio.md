@@ -12,7 +12,7 @@
 | 用在哪 | 来源 | 现状 |
 | --- | --- | --- |
 | 界面和操作的提示音 | [uisfx](https://github.com/romainsimon/uisfx) 的 `mechanical` 音色包 | 已接上 |
-| 背景音乐 | Suno 付费会员期内生成并下载 | 已有「晨雾」，另外五首待做 |
+| 背景音乐 | Suno 付费会员期内生成并下载 | 已有「晨雾」「石与火」「汽笛」，另外三首待做 |
 | 采集、机器运转、环境声 | [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/) | 还没接，等素材 |
 
 ## 文件和登记
@@ -60,9 +60,10 @@ Exclude styles 也都填这一段：
 vocals, choir, rap, EDM drop, trap hi-hats, epic trailer drums, distorted guitar, chiptune lead, tape hiss, vinyl crackle, lo-fi, noise, distortion, heavy reverb, thick synth pads, ambient pads, strings, orchestra, reverb wash, drones, layered textures, bright piano, high register, staccato, virtuosic playing, catchy melody, sudden dynamics, crescendo
 ```
 
-「晨雾」的写法是试出来的，其余五首照它改，还没试过。改词时守住这几条：
+「晨雾」的写法是试出来的，其余五首照它改。改词时守住这几条：
 
 - **只用两件乐器，各占一个音区**，多了就糊。不写 `ambient`，它会带出铺底长音和大混响。
+- **每首的主乐器换一类**。速度、力度和氛围词六首几乎一样，能区分它们的只有乐器和节奏型；两首都用木头敲击乐器，听起来就是同一首。
 - **没有主旋律**，只有缓慢的和弦或重复的音型。一局要玩几小时，抓耳的旋律最先惹人烦。
 - **音色偏暗、触键轻**。高音区加贴近的干录音会发尖。
 - 不写蒸汽、电流这类声响，那是机器音效的事。
@@ -96,7 +97,13 @@ instrumental minimal background music, soft pump organ playing slow gentle chord
 研磨、熔炉、合金、锻锤连成线。文件名 `bronze-line`。
 
 ```text
-instrumental minimal background music, soft-mallet marimba playing a slow interlocking pattern in the middle register, occasional low plucked double bass notes, no lead melody, repetitive and unobtrusive, slowly evolving, 82 bpm, very soft touch, quiet even dynamics, mellow woody tone, rolled-off highs, small warm room, clean recording, focused, gentle fade out
+instrumental minimal background music, warm clean hollow-body jazz guitar fingerpicking a steady repeating arpeggio pattern in the middle register, soft upright bass playing a simple walking line underneath, no lead melody, repetitive and unobtrusive, constant gentle forward motion, 92 bpm, very soft touch, quiet even dynamics, mellow round tone, tone knob rolled off, small warm room, clean recording, focused and industrious, gentle fade out
+```
+
+这一首的 Exclude styles 在共用那段后面再加：
+
+```text
+marimba, kalimba, xylophone, vibraphone, mallet percussion, music box, piano
 ```
 
 ### 炉火通明
@@ -131,6 +138,7 @@ instrumental minimal background music, soft Rhodes electric piano playing slow g
 - 分轨、工程文件和 WAV 放在仓库外面，一首一个文件夹。进仓库的只有成品 mp3：48 kHz 立体声、192 kbps。
 - Suno 的曲子可能左右不平：「晨雾」的吉他起音偏左、余音不偏，结尾右声道还晚约 0.2 毫秒。调平衡旋钮修不好，要把每件乐器的本体放到正中，两边只留和本体无关的空间感。
 - 听一下结尾：声音没收完就断的，补三秒淡出。
+- 几首之间响度要一样，统一到 -17.1 LUFS（「晨雾」的值），峰值不超过 0.87。分轨加起来会超过满刻度，先用浮点相加，再调低响度、限幅。
 
 ## 从 Sonniss 挑音效
 
