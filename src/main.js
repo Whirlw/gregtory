@@ -572,14 +572,14 @@ bind($('map'),view,{
  hover(x,y){
   if(mode==='build'&&hatch())return view.socketAt(ready?x:null,y,true)
   // 拿着管道时和按下起拖取同一格，叠红的就是会从它拉出的那格。
-  const i=x==null||!ready||look()?-1:view.pick(x,y,mode==='destroy'||mode==='gather'?'any':registry[item]?.pipe&&'layer')
+  const i=x==null||!ready||look()?-1:registry[item]?.pipe&&mode==='build'?view.cell(x,y):view.pick(x,y,mode==='destroy'||mode==='gather'?'any':'')
   if(i===hovered)return
   hovered=i;ghost()
  },
  // 建造模式选中管道时左键拖拽铺管；修改模式从管道上拖出去是拨圆盘；其余情况拖拽平移镜头。
  begin(x,y,type){
   if(!ready)return false
-  const i=view.pick(x,y,mode==='build'?'layer':'any')
+  const i=mode==='build'&&registry[item]?.pipe?view.cell(x,y):view.pick(x,y,mode==='build'?'layer':'any')
   if(mode==='build'&&registry[item]?.pipe){
    hovered=-1;state.selected=-1;sync()
    return plan.begin(item,i)
@@ -591,7 +591,7 @@ bind($('map'),view,{
   }
   return false
  },
- drag:(x,y)=>dialing?disc.aim(x,y):plan.to(view.pick(x,y,'layer')),
+ drag:(x,y)=>dialing?disc.aim(x,y):plan.to(view.cell(x,y)),
  end(){
   if(dialing){dialing=false;disc.fire()}
   else plan.commit()

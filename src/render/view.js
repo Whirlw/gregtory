@@ -442,6 +442,22 @@ void main(){
   const at=project(x,y)
   return chunks.index(Math.round(at.x),Math.round(at.z),state.layer)
  }
+ // 铺管的起止格：编号缓冲里一台多格机器只记锚点格，从它右半边拉管会被当成从锚点拉，路径穿过机器自己。
+ // 这里让指针的射线和这台机器的包围盒（占地 × 零件最高 1 格）求交，命中点所在的格就是玩家看到的那一格。
+ function cell(x,y){
+  const i=pick(x,y,'layer'),o=i>=0?chunks.root(i):-1
+  const item=o>=0&&chunks.registry[chunks.cells[o]],list=item&&!item.pipe?chunks.cover(o,item,chunks.rots[o]):null
+  if(!list||list.length<2)return i
+  const box=new T.Box3()
+  for(const j of list){const [a,b,c]=chunks.point(j);box.expandByPoint(new T.Vector3(a-.5,c*pitch,b-.5)).expandByPoint(new T.Vector3(a+.5,c*pitch+1,b+.5))}
+  const rect=canvas.getBoundingClientRect()
+  ray.setFromCamera({x:(x-rect.left)*2/width-1,y:1-(y-rect.top)*2/height},camera)
+  const hit=ray.ray.intersectBox(box,new T.Vector3())
+  if(!hit)return i
+  hit.addScaledVector(ray.ray.direction,.01)
+  const j=chunks.index(Math.round(hit.x),Math.round(hit.z),state.layer)
+  return list.includes(j)?j:i
+ }
  // 指针扫过：不带坐标表示指针离开。
  function glow(x,y){
   // 不在这里同步重画再读像素：指针事件一帧能来好几次（双指时每指一次），每次都整帧重画会卡。
@@ -474,7 +490,7 @@ void main(){
   cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
   update()
  }
- return {state,chunks,preview,sockets,socketAt,draw,pick,glow,home,move,pan,screen,heading,
+ return {state,chunks,preview,sockets,socketAt,draw,pick,cell,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
   // 开关动画。关掉时撤掉挂着的定时器，再画一帧把时间归零。
   animate(on){state.motion=!!on;if(!on){clearTimeout(timer);timer=0}traffic.play(state.motion,running);draw()},
