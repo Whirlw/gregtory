@@ -501,6 +501,122 @@ fn hand_crafting_queues_and_takes_time() {
     }
 }
 
+// An order whose inputs are short queues the hand crafts that make them ahead of
+// itself, pays what the stock holds now and takes the rest when its turn comes.
+#[test]
+fn short_inputs_are_queued_ahead_as_orders_of_their_own() {
+    let mut p = pack();
+    p["resources"].as_array_mut().unwrap().extend(
+        ["c", "d", "e", "f"].map(|x| json!({"id":format!("t:{x}"),"name":x,"unit":"item"})),
+    );
+    p["crafts"] = json!([
+        {"id":"t:split","time":2,"inputs":{"t:a":1},"outputs":{"t:b":2}},
+        {"id":"t:join","time":3,"inputs":{"t:b":3,"t:a":1},"outputs":{"t:c":1}},
+        {"id":"t:top","time":1,"inputs":{"t:c":2,"t:b":1},"outputs":{"t:d":1}},
+        {"id":"t:there","time":1,"inputs":{"t:e":1},"outputs":{"t:f":1}},
+        {"id":"t:back","time":1,"inputs":{"t:f":1},"outputs":{"t:e":1}}
+    ]);
+    let open = |stock: Value| {
+        let mut stock = stock;
+        stock["t:k"] = json!(1);
+        Live::new(reg(p.clone()).unwrap(), scenario(stock), None).unwrap()
+    };
+    let queue = |f: &Live| f.status(None)["queue"].clone();
+    let held = |f: &Live, id: &str| f.status(None)["stock"][id].as_u64().unwrap_or(0);
+    // The top order takes the one B that is held. Its 2 C take 6 B and 2 A; no B is
+    // left, so 3 splits make the 6 from 3 A, and nothing is left over.
+    let mut f = open(json!({"t:a":6,"t:b":1}));
+    f.order("t:top", 1).unwrap();
+    assert_eq!(
+        queue(&f),
+        json!([
+            {"craft":"t:split","count":3,"left":2},
+            {"craft":"t:join","count":2,"left":3,"owed":{"t:b":6}},
+            {"craft":"t:top","count":1,"left":1,"owed":{"t:c":2}}
+        ])
+    );
+    // What the stock held was paid at once: 3 A for the splits, 2 A for the joins and
+    // the B for the top order.
+    assert_eq!((held(&f, "t:a"), held(&f, "t:b")), (1, 0));
+    for _ in 0..40 {
+        f.step();
+    }
+    assert_eq!(queue(&f), json!([]));
+    assert_eq!(
+        (
+            held(&f, "t:a"),
+            held(&f, "t:b"),
+            held(&f, "t:c"),
+            held(&f, "t:d")
+        ),
+        (1, 0, 0, 1)
+    );
+
+    // Cancelling an order gives back only what it has paid; the order that was waiting
+    // for its product then waits for it without being lost.
+    let mut f = open(json!({"t:a":6,"t:b":1}));
+    f.order("t:top", 1).unwrap();
+    f.cancel(1).unwrap();
+    assert_eq!((held(&f, "t:a"), held(&f, "t:b")), (3, 0));
+    for _ in 0..20 {
+        f.step();
+    }
+    assert_eq!(f.status(None)["wait"], "lack");
+    assert_eq!(queue(&f)[0]["owed"], json!({"t:c":2}));
+    assert_eq!(held(&f, "t:b"), 6);
+    // It goes on once the stock holds what it owes.
+    f.cancel(0).unwrap();
+    assert_eq!(held(&f, "t:b"), 7);
+    f.order("t:top", 1).unwrap();
+    assert_eq!(queue(&f)[0], json!({"craft":"t:join","count":2,"left":3}));
+    for _ in 0..20 {
+        f.step();
+    }
+    assert_eq!(
+        (queue(&f), held(&f, "t:d"), held(&f, "t:b")),
+        (json!([]), 1, 0)
+    );
+
+    // Nothing is queued or paid when a raw material is short, when the plan does not
+    // fit the queue, or when a craft would need its own product.
+    let mut f = open(json!({"t:a":1,"t:b":1}));
+    assert_eq!(f.order("t:top", 1).unwrap_err(), "cost");
+    assert_eq!(f.order("t:there", 1).unwrap_err(), "locked");
+    let mut g = open(json!({"t:e":1}));
+    g.order("t:there", 1).unwrap();
+    g.step();
+    g.step();
+    assert_eq!(g.order("t:there", 2).unwrap_err(), "cost");
+    assert_eq!(
+        (queue(&f), held(&f, "t:a"), held(&f, "t:b")),
+        (json!([]), 1, 1)
+    );
+    let mut f = open(json!({"t:a":64,"t:b":0}));
+    for _ in 0..5 {
+        f.order("t:split", 1).unwrap();
+        f.order("t:join", 1).unwrap_or_default();
+    }
+    let before = (queue(&f), held(&f, "t:a"));
+    assert_eq!(before.0.as_array().unwrap().len(), 10);
+    assert_eq!(f.order("t:top", 1).unwrap_err(), "queue");
+    assert_eq!((queue(&f), held(&f, "t:a")), before);
+
+    // A saved queue keeps what is owed, and a save that owes more than the order
+    // takes is refused.
+    let mut f = open(json!({"t:a":6,"t:b":1}));
+    f.order("t:top", 1).unwrap();
+    let mut save = f.save();
+    let again = |save: &Value| {
+        Live::new(
+            reg(p.clone()).unwrap(),
+            scenario(json!({"t:a":6,"t:b":1,"t:k":1})),
+            Some(save.clone()),
+        )
+    };
+    assert_eq!(queue(&again(&save).unwrap()), queue(&f));
+    save["queue"][1]["owed"]["t:b"] = json!(7);
+    assert!(again(&save).is_err());
+}
 #[test]
 fn gathering_from_spots() {
     let world = |stock: Value, slots: u32, spots: Value, fixtures: Value| -> Scenario {

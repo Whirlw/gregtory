@@ -266,16 +266,38 @@ function tasks(){
  const later=quests.length-done.size-now.length
  $('questNote').textContent=!now.length&&!later?'任务全部完成':[done.size&&'已完成 '+done.size+' 个',later&&'后面还有 '+later+' 个'].filter(Boolean).join('，')
 }
-// 手工合成：配方列表在合成面板里，点一下排一件进队列，材料当场扣掉，一件一件按时间做出来；点队列里的格子取消，没做的退料。
-const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等'}
+// 手工合成：配方列表在合成面板里，点一下排一件进队列，库存里有的材料当场扣掉，缺的中间产物自动排在前面，一件一件按时间做出来；点队列里的格子取消，没做的退料。
+const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等',lack:'前面该做出来的材料不在库存里，在等'}
 const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(c.outputs[first(c)]>1?' ×'+c.outputs[first(c)]:'')
 const kind=id=>registry.findIndex(m=>m?.id===id)
-// 这个配方现在为什么排不了：缺工位、缺工具或缺料，都不缺是空串。
-function blocked(c,n=1){
+// 这个配方缺工位或缺工具时做不了，说明缺哪样；都不缺是 undefined。
+function idle(c){
  if(c.station&&!chunks.cells.includes(kind(c.station)))return '要先在地图上放一台'+reg.machines[c.station].name
  const tool=(c.tools??[]).find(id=>!stock?.[id])
  if(tool)return '库存里要有'+reg.resources[tool].name
- const short=lack(c.inputs,n)
+}
+// 和核心排订单用同一套算法，只为了提前告诉玩家排不排得了：每样材料先用库存，再用前面的订单多做出来的，
+// 还缺就找第一条能手工做它的配方排在前面。按 id 的顺序找配方、按 id 的顺序过材料，和核心一致。
+const makers=[...crafts].sort((a,b)=>a.id<b.id?-1:1)
+function budget(c,n,p){
+ p.path.push(c)
+ for(const id of Object.keys(c.inputs).sort()){
+  let need=c.inputs[id]*n
+  for(const from of [p.real,p.made]){const k=Math.min(need,from[id]??0);from[id]=(from[id]??0)-k;need-=k}
+  if(!need)continue
+  const m=makers.find(m=>m.outputs[id]&&craftable(m)&&!idle(m))
+  if(!m||p.path.includes(m)){p.short[id]=(p.short[id]??0)+need;continue}
+  budget(m,Math.ceil(need/m.outputs[id]),p);p.made[id]-=need
+ }
+ for(const id in c.outputs)p.made[id]=(p.made[id]??0)+c.outputs[id]*n
+ p.path.pop()
+ return p
+}
+// 这个配方现在为什么排不了：缺工位、缺工具，或者有手工做不出来的材料不够，都不缺是空串。
+function blocked(c,n=1){
+ const why=idle(c)
+ if(why)return why
+ const short=Object.entries(budget(c,n,{real:{...stock},made:{},path:[],short:{}}).short).map(([id,k])=>reg.resources[id].name+' '+k+' 件').join('、')
  return short&&'材料不足：还缺 '+short
 }
 let queue=[],lined,listed

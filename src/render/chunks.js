@@ -137,7 +137,7 @@ export class Chunks{
    const item=this.registry[id],port=this.ports.get(i)
    if(item.type==='pipe'){add(models.tile(item,{links:this.links[i],above:machine(i+layer),below:machine(i-layer)}),i);continue}
    // 机器接口的外观跟随该面端口的资源单位。
-   const face=port&&[0,1,2,3].map(j=>this.masks[i]&1<<j&&port[j]?models.unit(port[j].resource):'').join()
+   const face=port&&[0,1,2,3].map(j=>this.masks[i]&1<<j&&port[j]?port[j].resource?models.unit(port[j].resource):'item':'').join()
    // 有舱位的机器：按舱位顺序列出各自装着的舱室，空舱位为空串。
    const rot=this.rots[i],hatch=item.sockets?.map(s=>{
     const [[a,b,c],f]=turn(item,rot,s.cell,s.face)

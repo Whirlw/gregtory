@@ -10,8 +10,9 @@ export function inspector(reg,send,art,chunks,held,room){
  // spots 是面板里能配置的位置：没有舱位的机器是锚点格的六个面，有舱位的机器是它的各个舱位。
  let latest,spots=[],socketed=false,shown
  const hatches=reg.hatches??{}
- const name=r=>reg.resources[r].name
- const amount=(id,n)=>reg.resources[id].unit==='ml'?n/1000+' L':n+' 件'
+ // 端口不写资源就是通用物品口：这台机器有槽位的物品都走它。
+ const name=r=>r?reg.resources[r].name:'任意物品'
+ const amount=(id,n)=>id&&reg.resources[id].unit==='ml'?n/1000+' L':n+' 件'
  const carries=id=>reg.resources[id].unit==='ml'?'fluid':'item'
  // 多格机器的状态里 ports 是 [格, 六面] 的列表，单格是六面数组。
  const port=(cell,face)=>(Array.isArray(latest.ports[0])?latest.ports.find(p=>p[0]===cell)?.[1]:latest.ports)?.[face]
@@ -34,9 +35,10 @@ export function inspector(reg,send,art,chunks,held,room){
   const fixed=def&&(def.mode==='in'?1:2)
   for(const o of $('mode').options)o.disabled=socketed&&+o.value!==0&&+o.value!==fixed
   const fit=def?slots.filter(r=>carries(r)===def.carries):slots
-  $('resource').replaceChildren(...fit.map(r=>new Option(name(r),r)))
+  const loose=(!def||def.carries==='item')&&slots.some(r=>carries(r)==='item')
+  $('resource').replaceChildren(...loose?[new Option(name(),'')]:[],...fit.map(r=>new Option(name(r),r)))
   $('mode').value=p?.mode??0
-  $('resource').value=p?.resource??fit[0]
+  $('resource').value=p?p.resource??'':fit[0]
   $('rate').value=p?.rate??def?.rate??16
   $('rate').max=def?.rate??4294967295
  }
@@ -44,7 +46,7 @@ export function inspector(reg,send,art,chunks,held,room){
   $('portList').replaceChildren()
   for(const s of spots){
    const p=port(s.cell,s.face),text=p?name(p.resource)+' · '+modes[p.mode]+' · '+amount(p.resource,p.rate)+'/秒':'关闭'
-   row($('portList'),label(s),socketed?(s.hatch?hatches[s.hatch].name+(s.builtin?'（自带）':'')+' · '+text:'空舱位'):text,p&&art.icon(p.resource))
+   row($('portList'),label(s),socketed?(s.hatch?hatches[s.hatch].name+(s.builtin?'（自带）':'')+' · '+text:'空舱位'):text,p?.resource&&art.icon(p.resource))
   }
   $('face').replaceChildren(...spots.map(s=>new Option(label(s),s.face+(s.cell===latest.anchor?'':'@'+s.cell))))
   $('configTitle').textContent=socketed?'舱室':'六面端口'
@@ -65,7 +67,7 @@ export function inspector(reg,send,art,chunks,held,room){
   }
   const rate=+$('rate').value,mode=+$('mode').value
   if(mode&&(!rate||!$('rate').reportValidity()))return
-  const config=mode?{mode,rate,resource:$('resource').value}:null
+  const config=mode?{mode,rate,...$('resource').value&&{resource:$('resource').value}}:null
   if(send({op:'port',index:s.cell,face:s.face,config}))$('config').close()
  }
  $('stop').onclick=()=>send({op:'stop',index:latest.index})

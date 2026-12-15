@@ -76,7 +76,9 @@ pub struct Port {
     #[serde(default, skip_serializing_if = "origin")]
     cell: Size,
     face: String,
-    resource: String,
+    /// Left out, the port moves any item the machine holds a slot for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resource: Option<String>,
     mode: String,
     rate: u32,
 }
@@ -554,7 +556,10 @@ impl Registry {
                 for port in m.ports.iter().flatten() {
                     if !exterior(m.size, port.cell, direction(&port.face))
                         || !faces.insert((port.cell, &port.face))
-                        || !m.slots.contains_key(&port.resource)
+                        || !port.resource.as_ref().map_or_else(
+                            || m.slots.keys().any(|id| reg.resources[id].unit != "ml"),
+                            |id| m.slots.contains_key(id),
+                        )
                         || port.rate == 0
                         || !matches!(port.mode.as_str(), "in" | "out" | "both")
                     {

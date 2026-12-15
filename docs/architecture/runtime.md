@@ -42,7 +42,7 @@
 ### 查询与配置
 
 - `{"op":"step","ticks":0,"index":21,"monitor":16}` 返回状态。任选占地格，`index` 回显选中格，`anchor` 指向整机，`rot` 为朝向。监控目标独立解析，`monitorAnchor` 是其锚点，`inventory` 仍为资源 ID 到数量的映射。每过一个汇总窗口（20 Tick），状态里多一项 `flows`：最近 4 秒有物流的管道，`[格, 编码, …]` 的扁平数组，格式见[模拟核心](sim-core.md#物流状态)；其余的 `step` 响应不带这一项，客户端沿用上一份。`stop` 也接受任意占地格，返回 `{"stopped":true,"anchor":0}` 表示切换成功，实际停机状态看下一次状态响应。
-- `{"op":"port","index":1,"face":0,"config":{"resource":"demo:plate","mode":2,"rate":5}}` 指定转向后的世界格和面。`mode` 为 1 输入、2 输出、3 双向。`config:null` 清空端口，保留舱室。改配置会清零端口额度。
+- `{"op":"port","index":1,"face":0,"config":{"resource":"demo:plate","mode":2,"rate":5}}` 指定转向后的世界格和面。`mode` 为 1 输入、2 输出、3 双向。`config` 里不写 `resource` 就是通用物品口，状态里这个端口也没有 `resource`。`config:null` 清空端口，保留舱室。改配置会清零端口额度。
 - `{"op":"hatch","index":1,"face":0,"hatch":"demo:bus"}` 安装或更换舱室，`"hatch":null` 拆下。与 `port` 一样，成功返回带 `anchor` 和 `configured:true` 的局部更新，`edits:[]`，`base` 与 `version` 相同，撤销历史不变。
 - 状态的 `sockets` 按格和面排序。每项含 `cell`、`face`、`accepts`（ID 数组或 null，null 表示不限定 ID）、`hatch`（当前 ID 或 null）和 `builtin`（是否自带）。无舱位时为空数组。
 
@@ -53,7 +53,7 @@
 - 状态响应、`snapshot`/`edit` 的结果、`port` 和 `hatch` 的局部更新都多一项 `stock`：资源 ID 到数量的映射，数量为 0 的不列。同时多一项 `tools`：工具的资源 ID 到各把剩余耐久的数组，最旧的在前。沙盒里没有这两项。
 - `edit` 和 `hatch` 可带 `"tool":"base:wrench"`，表示手里拿着哪种工具；有库存时拆除和拆、换舱室必须带。这次操作用坏了工具时，结果多一项 `"broke":"base:wrench"`。
 - 有库存时 `undo` 返回 `history`。
-- `{"op":"craft","craft":"base:craft_axe","count":5}` 把手工合成排进队列，不写 `count` 是 1；`{"op":"cancel","at":0}` 取消队列里的第几个订单。两者都返回 `{"crafting":true,"stock":{…},"tools":{…},"queue":[…],"wait":null}`，不推进版本。状态响应也带 `queue` 和 `wait`：`queue` 的每项是 `{"craft":"…","count":3,"left":40}`，`left` 是当前这件还剩几个 tick。
+- `{"op":"craft","craft":"base:craft_axe","count":5}` 把手工合成排进队列，不写 `count` 是 1；`{"op":"cancel","at":0}` 取消队列里的第几个订单。两者都返回 `{"crafting":true,"stock":{…},"tools":{…},"queue":[…],"wait":null}`，不推进版本。状态响应也带 `queue` 和 `wait`：`queue` 的每项是 `{"craft":"…","count":3,"left":40}`，`left` 是当前这件还剩几个 tick；还有料要等前面的订单做出来时多一项 `owed`，是每种原料还欠几件。一次 `craft` 可能排进好几个订单：缺的中间产物排在前面。
 - `{"op":"gather","index":1860,"tool":"base:axe"}` 开始采一个资源点，空手时不写 `tool`。返回 `{"gathering":{"cell":1860,"tool":"base:axe","time":20,"left":20}}`，不推进版本。状态响应也带 `gathering`，没在采时为 null。采完的那次 `step` 响应多一项 `harvest`：`{"spot":"base:tree","cell":1860}`，用坏了工具时加 `broke`，这一份作废时加 `error`（`full` 或 `tool`）。
 - 状态响应和 `snapshot` 多一项 `seen`：进过工厂库存的物品 ID 列表，客户端据此决定物品栏和合成面板显示什么。还多一项 `quests`：完成了的任务 ID 列表。
 - `{"op":"deliver","quest":"base:lv"}` 交付一个任务，返回和 `craft` 一样的回执，多一项 `quests`。不推进版本。

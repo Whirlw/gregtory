@@ -4,6 +4,8 @@ use serde_json::{json, Value};
 use std::collections::VecDeque;
 
 const OPP: [usize; 6] = [2, 3, 0, 1, 5, 4];
+// The resource of a face that moves any item its machine has a slot for.
+const ANY: usize = usize::MAX;
 #[derive(Clone, Copy, Default)]
 struct End {
     resource: usize,
@@ -11,13 +13,6 @@ struct End {
     mode: u8,
     rate: u32,
     credit: u64,
-}
-impl End {
-    fn compatible(self, other: Self) -> bool {
-        self.resource == other.resource
-            && (self.mode & 1 != 0 && other.mode & 2 != 0
-                || self.mode & 2 != 0 && other.mode & 1 != 0)
-    }
 }
 fn rotate([w, h, _]: Size, [x, y, z]: Size, face: &str, r: i64) -> (Size, usize) {
     let c = match r {
@@ -66,6 +61,9 @@ struct Path {
     to: usize,
     face: usize,
     tail: usize,
+    // The source slot and the destination slot of everything this path can move: one
+    // pair between two faces of one resource, more when a face takes any item.
+    pairs: Vec<(usize, usize)>,
 }
 // Store common prefixes once per source tree, even with many destinations.
 #[derive(Default)]
@@ -135,6 +133,10 @@ pub struct Live {
     // Recipes of machines that have more than one, by machine id. Such a machine picks
     // whichever its loaded materials allow whenever it is between batches.
     choices: Map<String, Vec<String>>,
+    // What the recipes of each machine take in and give out, by machine id. A face open
+    // to any item goes by these.
+    takes: Map<String, Set<String>>,
+    gives: Map<String, Set<String>>,
     // Quests of the quest tree that are done. They can be gates too.
     done: Set<String>,
 }
@@ -151,6 +153,19 @@ struct Order {
     count: u32,
     // Ticks left on the item being made.
     left: u32,
+    // Inputs not paid yet, because orders ahead in the queue are still to make them.
+    // They leave the stock when this order reaches the front.
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    owed: Bill,
+}
+// A hand craft being planned: what is left of the stock, what the orders planned so far
+// will have made, the orders themselves with what each pays now and what it owes, and
+// the crafts being expanded, to stop at a loop.
+struct Plan {
+    real: Map<String, u64>,
+    made: Map<String, u64>,
+    steps: Vec<(String, u32, Bill, Bill)>,
+    path: Vec<String>,
 }
 // Whether a job could start its next batch: room for every output, every input there.
 fn startable(j: &Job, slots: &[Slot]) -> bool {
@@ -188,7 +203,17 @@ impl Live {
         let fluid = reg.resources.values().map(|r| r.unit == "ml").collect();
         let mut recipes = Map::new();
         let mut choices: Map<String, Vec<String>> = Map::new();
+        let (mut takes, mut gives): (Map<String, Set<String>>, Map<String, Set<String>>) =
+            Default::default();
         for r in reg.recipes.values() {
+            takes
+                .entry(r.machine.clone())
+                .or_default()
+                .extend(r.inputs.keys().cloned());
+            gives
+                .entry(r.machine.clone())
+                .or_default()
+                .extend(r.outputs.keys().cloned());
             recipes
                 .entry(r.machine.clone())
                 .or_insert_with(|| r.id.clone());
@@ -327,6 +352,8 @@ impl Live {
                 .map(|save| save.seen.clone())
                 .unwrap_or_default(),
             choices,
+            takes,
+            gives,
             done: backup
                 .as_ref()
                 .map(|save| save.quests.clone())
@@ -352,11 +379,15 @@ impl Live {
             let fine = |o: &Order| {
                 o.count >= 1
                     && o.count <= BATCH
-                    && sim
-                        .reg
-                        .crafts
-                        .get(&o.craft)
-                        .is_some_and(|c| o.left <= c.time)
+                    && sim.reg.crafts.get(&o.craft).is_some_and(|c| {
+                        o.left <= c.time
+                            && o.owed.iter().all(|(id, &n)| {
+                                n > 0
+                                    && c.inputs
+                                        .get(id)
+                                        .is_some_and(|&a| n <= a as i64 * o.count as i64)
+                            })
+                    })
             };
             if save.queue.len() > ORDERS
                 || !save.queue.iter().all(fine)
@@ -490,8 +521,11 @@ impl Live {
                 faces.insert(
                     (i + flat(self.world.size, c) as usize, d),
                     End {
-                        resource: self.resources.binary_search(&p.resource).unwrap(),
-                        slot: slot(&p.resource),
+                        resource: p
+                            .resource
+                            .as_ref()
+                            .map_or(ANY, |r| self.resources.binary_search(r).unwrap()),
+                        slot: p.resource.as_deref().map_or(0, &slot),
                         mode: mode(&p.mode),
                         rate: p.rate,
                         credit: 0,
@@ -988,49 +1022,120 @@ impl Live {
     fn crafting(&self) -> Value {
         json!({"stock":self.stock,"tools":self.tools,"queue":self.queue,"wait":self.wait,"crafting":true})
     }
-    // Queue `count` of a craft. The inputs for all of them leave the stock now; the
-    // same craft as the last order joins it.
-    pub fn order(&mut self, craft: &str, count: u32) -> Result<Value> {
-        if self.stock.is_none() {
-            return Err("craft".into());
+    // The first hand craft that makes `id` and could be made right now.
+    fn maker(&self, id: &str) -> Option<(&str, u64)> {
+        self.reg.crafts.iter().find_map(|(key, c)| {
+            let n = *c.outputs.get(id)? as u64;
+            (self.known(c.inputs.keys().chain(&c.tools), &c.unlock) && self.missing(c).is_none())
+                .then_some((key.as_str(), n))
+        })
+    }
+    // Plan `count` of a craft. Each input comes from the stock first, then from what the
+    // orders planned so far leave over, and what is still short is planned as an order of
+    // its own ahead of this one.
+    fn plan(&self, craft: &str, count: u32, p: &mut Plan) -> Result<()> {
+        let c = &self.reg.crafts[craft];
+        if let Some(why) = self.missing(c) {
+            return Err(why.into());
         }
+        if count > BATCH {
+            return Err("queue".into());
+        }
+        if p.path.iter().any(|x| x == craft) {
+            return Err("cost".into());
+        }
+        p.path.push(craft.to_owned());
+        let (mut paid, mut owed) = (Bill::new(), Bill::new());
+        for (id, &a) in &c.inputs {
+            let mut need = a as u64 * count as u64;
+            let real = p.real.entry(id.clone()).or_default();
+            let now = need.min(*real);
+            *real -= now;
+            need -= now;
+            if now != 0 {
+                paid.insert(id.clone(), now as i64);
+            }
+            if need == 0 {
+                continue;
+            }
+            owed.insert(id.clone(), need as i64);
+            let made = p.made.entry(id.clone()).or_default();
+            let spare = need.min(*made);
+            *made -= spare;
+            need -= spare;
+            if need != 0 {
+                let (sub, per) = self.maker(id).ok_or("cost")?;
+                let n = need.div_ceil(per);
+                if n > BATCH as u64 {
+                    return Err("queue".into());
+                }
+                let sub = sub.to_owned();
+                self.plan(&sub, n as u32, p)?;
+                *p.made.get_mut(id).unwrap() -= need;
+            }
+        }
+        for (id, &a) in &c.outputs {
+            *p.made.entry(id.clone()).or_default() += a as u64 * count as u64
+        }
+        p.path.pop();
+        p.steps.push((craft.to_owned(), count, paid, owed));
+        Ok(())
+    }
+    // Queue `count` of a craft. What the stock holds of the inputs leaves it now. Inputs
+    // that are short and can be made by hand are queued ahead as orders of their own, and
+    // this order takes them when its turn comes. An order that owes nothing joins the
+    // last order when that is the same craft.
+    pub fn order(&mut self, craft: &str, count: u32) -> Result<Value> {
+        let Some(stock) = &self.stock else {
+            return Err("craft".into());
+        };
         let c = self.reg.crafts.get(craft).ok_or("craft")?;
         if !self.known(c.inputs.keys().chain(&c.tools), &c.unlock) {
             return Err("locked".into());
         }
-        let joins = self.queue.back().is_some_and(|o| o.craft == craft);
-        let total = count as u64
-            + if joins {
-                self.queue.back().unwrap().count as u64
-            } else {
-                0
-            };
-        if count == 0 || total > BATCH as u64 || !joins && self.queue.len() >= ORDERS {
+        let last = self.queue.back().filter(|o| o.craft == craft);
+        if count == 0 || count as u64 + last.map_or(0, |o| o.count as u64) > BATCH as u64 {
             return Err("queue".into());
         }
-        if let Some(why) = self.missing(c) {
-            return Err(why.into());
+        let mut p = Plan {
+            real: stock.clone(),
+            made: Map::new(),
+            steps: vec![],
+            path: vec![],
+        };
+        self.plan(craft, count, &mut p)?;
+        let mut queue = self.queue.clone();
+        let mut bill = Bill::new();
+        for (craft, count, paid, owed) in p.steps {
+            for (id, n) in paid {
+                *bill.entry(id).or_default() += n
+            }
+            match queue.back_mut() {
+                Some(o) if o.craft == craft && owed.is_empty() => o.count += count,
+                _ => queue.push_back(Order {
+                    left: self.reg.crafts[&craft].time,
+                    craft,
+                    count,
+                    owed,
+                }),
+            }
         }
-        let bill = Self::scaled(&c.inputs, count, 1);
-        let time = c.time;
+        if queue.len() > ORDERS || queue.iter().any(|o| o.count > BATCH) {
+            return Err("queue".into());
+        }
         self.afford(&bill)?;
         self.settle(bill);
-        if joins {
-            self.queue.back_mut().unwrap().count += count
-        } else {
-            self.queue.push_back(Order {
-                craft: craft.to_owned(),
-                count,
-                left: time,
-            })
-        }
+        self.queue = queue;
         Ok(self.crafting())
     }
-    // Drop an order and take back the inputs of everything not made yet, the item in
-    // progress included.
+    // Drop an order and take back the inputs it has paid for everything not made yet, the
+    // item in progress included.
     pub fn cancel(&mut self, at: usize) -> Result<Value> {
         let o = self.queue.get(at).ok_or("queue")?;
-        let bill = Self::scaled(&self.reg.crafts[&o.craft].inputs, o.count, -1);
+        let mut bill = Self::scaled(&self.reg.crafts[&o.craft].inputs, o.count, -1);
+        for (id, &n) in &o.owed {
+            *bill.get_mut(id).unwrap() += n
+        }
         self.afford(&bill)?;
         self.settle(bill);
         self.queue.remove(at);
@@ -1046,6 +1151,17 @@ impl Live {
         let c = &self.reg.crafts[&o.craft];
         self.wait = self.missing(c);
         if self.wait.is_some() {
+            return;
+        }
+        // Take what this order still owes; it waits while the stock does not hold it.
+        if !o.owed.is_empty() {
+            let owed = o.owed.clone();
+            if self.afford(&owed).is_err() {
+                self.wait = Some("lack");
+                return;
+            }
+            self.settle(owed);
+            self.queue[0].owed.clear();
             return;
         }
         if o.left > 1 {
@@ -1112,6 +1228,47 @@ impl Live {
         self.note();
         Ok(v)
     }
+    // The slots a face moves, with the resource of each. A face of one resource moves
+    // that slot. A face open to any item moves, coming in, what the machine's recipes
+    // take, and going out, what they give and never take; a machine without recipes
+    // only stores, and moves every item it holds both ways.
+    fn moved(&self, i: usize, d: usize, out: bool) -> Vec<(usize, &str)> {
+        let (e, u) = (self.face(i, d), self.unit(i));
+        if e.mode & if out { 2 } else { 1 } == 0 {
+            return vec![];
+        }
+        if e.resource != ANY {
+            return vec![(e.slot, u.slots[e.slot].resource.as_str())];
+        }
+        let id = &self.machine(i).id;
+        let (takes, gives) = (self.takes.get(id), self.gives.get(id));
+        u.slots
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| {
+                let r = &s.resource;
+                !self.fluid[self.resources.binary_search(r).unwrap()]
+                    && match (takes, gives) {
+                        (None, None) => true,
+                        _ if out => {
+                            gives.is_some_and(|g| g.contains(r))
+                                && !takes.is_some_and(|t| t.contains(r))
+                        }
+                        _ => takes.is_some_and(|t| t.contains(r)),
+                    }
+            })
+            .map(|(k, s)| (k, s.resource.as_str()))
+            .collect()
+    }
+    // What can go out of face `d` of cell `i` into face `e` of cell `j`: for every
+    // resource both sides move, the slot it leaves and the slot it enters.
+    fn pairs(&self, i: usize, d: usize, j: usize, e: usize) -> Vec<(usize, usize)> {
+        let into = self.moved(j, e, false);
+        self.moved(i, d, true)
+            .into_iter()
+            .filter_map(|(a, r)| Some((a, into.iter().find(|(_, q)| *q == r)?.0)))
+            .collect()
+    }
     // Pipes never connect by adjacency alone. Two pipes join when both carry the same
     // kind and each has its link towards the other; a pipe reaches a machine face when
     // its link points there and the port moves a resource the pipe can carry.
@@ -1121,7 +1278,7 @@ impl Live {
         let has = |c: usize, d: usize| self.world.links[c] & (1 << d) != 0;
         let class = |e: End| match e.mode {
             0 => 0,
-            _ if self.fluid[e.resource] => 2,
+            _ if e.resource != ANY && self.fluid[e.resource] => 2,
             _ => 1,
         };
         match (u.pipe, v.pipe) {
@@ -1130,7 +1287,8 @@ impl Live {
             (false, true) => has(j, OPP[d]) && class(self.face(i, d)) == v.carrier,
             (false, false) => {
                 self.world.owners[i] != self.world.owners[j]
-                    && self.face(i, d).compatible(self.face(j, OPP[d]))
+                    && (!self.pairs(i, d, j, OPP[d]).is_empty()
+                        || !self.pairs(j, OPP[d], i, d).is_empty())
             }
         }
     }
@@ -1218,7 +1376,6 @@ impl Live {
         routes
     }
     fn walk(&self, start: usize, face: usize, routes: &mut Routes, skip: &Set<usize>) -> bool {
-        let resource = self.face(start, face).resource;
         let mut queue = VecDeque::from([(start, face, usize::MAX)]);
         let mut seen = Set::new();
         let mut cycle = false;
@@ -1240,14 +1397,16 @@ impl Live {
                         queue.push_back((n, j, next))
                     }
                 }
-            } else if self.face(n, OPP[d]).mode & 1 != 0
-                && self.face(n, OPP[d]).resource == resource
-            {
-                routes.paths.push(Path {
-                    to: n,
-                    face: OPP[d],
-                    tail,
-                });
+            } else {
+                let pairs = self.pairs(start, face, n, OPP[d]);
+                if !pairs.is_empty() {
+                    routes.paths.push(Path {
+                        to: n,
+                        face: OPP[d],
+                        tail,
+                        pairs,
+                    });
+                }
             }
         }
         cycle
@@ -1287,63 +1446,71 @@ impl Live {
         // across all sources, directions and destinations.
         for (&(i, d), routes) in self.paths.iter().cycle().skip(round % len).take(len) {
             let paths = &routes.paths;
-            for j in 0..paths.len() {
+            'paths: for j in 0..paths.len() {
                 let path = &paths[(j + round) % paths.len()];
-                let a = self.face(i, d);
-                let b = self.face(path.to, path.face);
-                let mut qty = self.unit(i).slots[a.slot]
-                    .available
-                    .min((a.credit / 5) as u32);
-                if qty == 0 {
-                    break;
-                }
-                qty = qty
-                    .min(self.unit(path.to).slots[b.slot].space)
-                    .min((b.credit / 5) as u32);
-                if qty == 0 {
-                    continue;
-                }
-                for p in routes.segments(path.tail) {
-                    qty = qty.min((self.unit(p).credit / 5) as u32);
+                for &(from, to) in &path.pairs {
+                    let a = self.face(i, d);
+                    let b = self.face(path.to, path.face);
+                    let mut qty = self.unit(i).slots[from]
+                        .available
+                        .min((a.credit / 5) as u32);
                     if qty == 0 {
-                        break;
+                        // A face of one resource has nothing more to send on any path, and
+                        // neither has any face that has spent its rate. A face open to any
+                        // item goes on to the next thing it holds.
+                        if a.resource != ANY || a.credit < 5 {
+                            break 'paths;
+                        }
+                        continue;
                     }
-                }
-                if qty == 0 {
-                    continue;
-                }
-                let cost = qty as u64 * 5;
-                // Segments run from the destination back to the source.
-                let size = self.world.size;
-                let mut ahead = path.to;
-                for p in routes.segments(path.tail) {
-                    let exit = (0..6)
-                        .find(|&e| neighbor(size, p, e) == Some(ahead))
-                        .unwrap();
+                    qty = qty
+                        .min(self.unit(path.to).slots[to].space)
+                        .min((b.credit / 5) as u32);
+                    if qty == 0 {
+                        continue;
+                    }
+                    for p in routes.segments(path.tail) {
+                        qty = qty.min((self.unit(p).credit / 5) as u32);
+                        if qty == 0 {
+                            break;
+                        }
+                    }
+                    if qty == 0 {
+                        continue;
+                    }
+                    let cost = qty as u64 * 5;
+                    // Segments run from the destination back to the source.
+                    let size = self.world.size;
+                    let mut ahead = path.to;
+                    for p in routes.segments(path.tail) {
+                        let exit = (0..6)
+                            .find(|&e| neighbor(size, p, e) == Some(ahead))
+                            .unwrap();
+                        if ahead != path.to {
+                            self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[exit];
+                        }
+                        let pipe = self.cells[p].as_mut().unwrap();
+                        pipe.credit -= cost;
+                        pipe.flow += qty;
+                        let w = &mut pipe.windows[slot];
+                        w.qty += qty;
+                        w.outs |= 1 << exit;
+                        ahead = p;
+                    }
                     if ahead != path.to {
-                        self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[exit];
+                        self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[d];
                     }
-                    let pipe = self.cells[p].as_mut().unwrap();
-                    pipe.credit -= cost;
-                    pipe.flow += qty;
-                    let w = &mut pipe.windows[slot];
-                    w.qty += qty;
-                    w.outs |= 1 << exit;
-                    ahead = p;
+                    let src = self.cells[self.world.owners[i] as usize].as_mut().unwrap();
+                    src.faces.get_mut(&(i, d)).unwrap().credit -= cost;
+                    src.slots[from].stock -= qty;
+                    src.slots[from].available -= qty;
+                    let dest = self.cells[self.world.owners[path.to] as usize]
+                        .as_mut()
+                        .unwrap();
+                    dest.faces.get_mut(&(path.to, path.face)).unwrap().credit -= cost;
+                    dest.slots[to].stock += qty;
+                    dest.slots[to].space -= qty;
                 }
-                if ahead != path.to {
-                    self.cells[ahead].as_mut().unwrap().windows[slot].ins |= 1 << OPP[d];
-                }
-                let src = self.cells[self.world.owners[i] as usize].as_mut().unwrap();
-                src.faces.get_mut(&(i, d)).unwrap().credit -= cost;
-                src.slots[a.slot].stock -= qty;
-                src.slots[a.slot].available -= qty;
-                let dest = self.cells[self.world.owners[path.to] as usize]
-                    .as_mut()
-                    .unwrap();
-                dest.faces.get_mut(&(path.to, path.face)).unwrap().credit -= cost;
-                dest.slots[b.slot].stock += qty;
-                dest.slots[b.slot].space -= qty;
             }
         }
     }
@@ -1530,7 +1697,7 @@ impl Live {
                     None
                 } else {
                     Some(Config {
-                        resource: self.resources[e.resource].clone(),
+                        resource: self.resources.get(e.resource).cloned(),
                         mode: e.mode,
                         rate: e.rate,
                         credit: e.credit,
@@ -1543,16 +1710,25 @@ impl Live {
         if c.mode == 0 || c.mode > 3 || c.rate == 0 || c.credit > c.rate as u64 * 5 {
             return Err("port".into());
         }
-        let slot = u
-            .slots
-            .iter()
-            .position(|s| s.resource == c.resource)
-            .ok_or("port")?;
+        // Without a resource the face moves any item, so the machine has to hold one.
+        let (resource, slot) = match &c.resource {
+            Some(r) => (
+                self.resources.binary_search(r).map_err(|_| "port")?,
+                u.slots
+                    .iter()
+                    .position(|s| &s.resource == r)
+                    .ok_or("port")?,
+            ),
+            None => (
+                ANY,
+                u.slots
+                    .iter()
+                    .position(|s| !self.fluid[self.resources.binary_search(&s.resource).unwrap()])
+                    .ok_or("port")?,
+            ),
+        };
         Ok(End {
-            resource: self
-                .resources
-                .binary_search(&c.resource)
-                .map_err(|_| "port")?,
+            resource,
             mode: c.mode,
             rate: c.rate,
             credit: c.credit,
@@ -1576,7 +1752,12 @@ impl Live {
                 .ok_or("port")?;
             let h = &self.reg.hatches[id];
             if c.is_some_and(|c| {
-                c.mode != mode(&h.mode) || c.rate > h.rate || !self.accepts_resource(h, &c.resource)
+                c.mode != mode(&h.mode)
+                    || c.rate > h.rate
+                    || !c
+                        .resource
+                        .as_ref()
+                        .map_or(h.carries == "item", |r| self.accepts_resource(h, r))
             }) {
                 return Err("port".into());
             }
@@ -1682,7 +1863,8 @@ impl Live {
 }
 #[derive(Deserialize, Serialize)]
 pub struct Config {
-    resource: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    resource: Option<String>,
     mode: u8,
     rate: u32,
     #[serde(default)]
