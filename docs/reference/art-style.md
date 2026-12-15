@@ -53,6 +53,8 @@
 
 ## 来源与许可
 
+自己写的部分是 MIT（根目录 `LICENSE`），下面这些遵循原协议。许可证全文汇总在 `public/licenses.txt`，跟着成品分发；换了依赖或素材后用 `npm run licenses` 重新生成。
+
 - 图集里的贴花、舱室接口图和物品图标来自 [GregTechRefreshed](https://github.com/ULSTICK/GregTechRefreshed)（MIT，Copyright (c) 2023 ULSTICK，提交 370725c）。用到的源文件原样放在 `art/gtr`，许可证在 `art/gtr/LICENSE`。机器和管道的表面是自己写的程序化材质，不用它的贴图。合成步骤见[美术流水线](../operations/art-pipeline.md)。
 - 界面音效来自 [uisfx](https://github.com/romainsimon/uisfx)（音频 CC0）。背景音乐由 Suno 生成，只限随本项目分发，不适用其他协议，全文在 `public/audio/music/LICENSE-AUDIO.txt`。其他音效的来源与限制见 [ADR-0018](../decisions/0018-sound-sources-and-mix.md)。
 - 界面字体是[缝合像素字体](https://github.com/TakWolf/fusion-pixel-font) 12px 比例版（SIL OFL 1.1），文件和许可证在 `public/fonts`。

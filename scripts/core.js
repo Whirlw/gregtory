@@ -17,6 +17,8 @@ if(mode==='desktop'){
  cargo('build','--locked',...(debug?[]:['--release']),'-p','desktop','--target-dir','target/desktop')
  mkdirSync('release',{recursive:true})
  copyFileSync('target/desktop/'+(debug?'debug':'release')+'/desktop.exe',out)
+ // 第三方的许可证要随程序一起给出去
+ copyFileSync('public/licenses.txt','release/licenses.txt')
  console.log('已生成 '+out)
 }
 else if(mode) cargo(...process.argv.slice(2))

@@ -36,7 +36,7 @@ node scripts/core.js test -p sim-core --test production
 | `check.js` 覆盖的 JS：元素 id、文案、镜头、输入流程、铺管 | `npm run build` + `node scripts/check.js` |
 | `public/` 的默认数值 | 依赖它的 Rust 测试、`parity.js` 和 `check.js`，见下文 |
 | 纯画面：颜色、着色器、样式 | 在开着的开发服务（5180 端口）里看效果，不跑测试，提交说明里写明没跑 |
-| 发布版本 | 全量 `npm test`，再 `npm run desktop` |
+| 发布版本 | 换过依赖或素材就先 `npm run licenses`，再跑全量 `npm test`，再 `npm run desktop` |
 
 JS 改动的 `npm run build` 只花一两秒，WASM 没变时 cargo 不重编；慢的是 `check.js` 本身。`check.js` 改写的 `previews/` 截图随提交一起进仓库。
 

@@ -28,6 +28,8 @@ npm run dev
 
 ## 许可与素材
 
+我们自己写的代码、数据包、模型和文档采用 [MIT 许可证](LICENSE)。第三方内容遵循各自的协议，不适用本项目的 MIT，全文见[许可证说明](public/licenses.txt)：
+
 贴图取自 [GregTechRefreshed](https://github.com/ULSTICK/GregTechRefreshed)（MIT），界面字体是[缝合像素字体](https://github.com/TakWolf/fusion-pixel-font)（SIL OFL 1.1），界面音效来自 [uisfx](https://github.com/romainsimon/uisfx)（CC0），背景音乐由 Suno 生成，[只限随本项目分发](public/audio/music/LICENSE-AUDIO.txt)，采集、机器和野外的音效来自 [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/)，授权不许单独分发，不在仓库里，构建前要用脚本从素材包剪出来并[配置音效文件夹](docs/operations/audio.md#配置音效文件夹)。详情见[美术与界面约定](docs/reference/art-style.md#来源与许可)。
 
 默认整合包早期内容的流程和零件体系参考自 [GregTech CEu Modern](https://github.com/GregTechCEu/GregTech-Modern)，感谢它的开发者和原版 GregTech 的作者 GregoriusT。配方的数值是我们自己设计的，不使用它的代码、文本和贴图。来源、命名和 Logo 的界线见 [ADR-0012](docs/decisions/0012-greg-source-naming-and-licenses.md)。

@@ -17,6 +17,7 @@
 - `npm run build`：重建 WASM，再 `vite build` 到 `dist/`。世界音效不在仓库里，要先用环境变量 `FACTORY_SOUNDS`（可写在 `.env.local`）指明文件夹，没有就设 `none`；文件用 `npm run cut` 从素材包剪，配方在 `scripts/cut.js`，见 `docs/operations/audio.md`。不要把这些 mp3 提交进来。
 - `npm test`：文档检查、`cargo test`、构建、`scripts/parity.js`、`scripts/check.js`（Playwright，需要本机 Chrome，会覆盖 `previews/` 截图）。`parity.js` 读现有的 `public/core.wasm`，`check.js` 读现有的 `dist/`，单独跑前先构建。
 - 单个 Rust 测试：`node scripts/core.js test -p sim-core --test live bypass_across_three_layers`。
+- `npm run licenses` 重新生成 `public/licenses.txt`（第三方许可证汇总，随成品分发），换依赖或素材后跑。自己写的部分是 MIT。
 - `npm run docs` 重新生成 `docs/INDEX.md`；`npm run docs -- --check` 检查索引、相对链接和锚点。
 - 手机（`npm run phone`）、桌面版（`npm run desktop`）、性能测量（`bench*`）、图集（`npm run art`）见 `docs/operations/`。设备地址是个人环境，不要写进仓库。
 
