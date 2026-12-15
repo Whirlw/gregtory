@@ -247,3 +247,33 @@ fn bad_rocks_and_relief_are_refused() {
     assert_eq!(relief(json!({".":[]}), json!(vec!["...."; 5])), "relief");
     assert_eq!(relief(json!({"x":[]}), flat), "relief");
 }
+
+#[test]
+fn a_pack_raises_the_world_and_saves_follow_it() {
+    let open = |layers: u32, save: Option<Value>| {
+        let mut p = pack();
+        p["layers"] = json!(layers);
+        Live::new(reg(p).unwrap(), world(json!([])), save)
+    };
+    // The scenario is three layers high: its fourth layer is out of the world.
+    let mut low = open(0, None).unwrap();
+    assert_eq!(
+        edit(&mut low, 0, json!([[72, 1, 0]])).unwrap_err(),
+        "bounds"
+    );
+    edit(&mut low, 0, json!([[48, 1, 0]])).unwrap();
+    // A pack that asks for fewer layers than the scenario has changes nothing.
+    assert_eq!(open(2, None).unwrap().save()["size"], json!([6, 4, 3]));
+    // One that asks for eight gets them, and the save from the low world loads as it is.
+    let mut high = open(8, Some(low.save())).unwrap();
+    assert_eq!(high.save()["size"], json!([6, 4, 8]));
+    assert_eq!(high.save()["entries"], low.save()["entries"]);
+    edit(&mut high, 0, json!([[72, 1, 0]])).unwrap();
+    // Back in the low world the save still loads once nothing stands above its top.
+    assert_eq!(open(0, Some(high.save())).err().unwrap(), "save");
+    edit(&mut high, 1, json!([[72, 0, 0]])).unwrap();
+    assert_eq!(
+        open(0, Some(high.save())).unwrap().save()["entries"],
+        low.save()["entries"]
+    );
+}

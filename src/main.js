@@ -107,14 +107,25 @@ const toolFor=kind=>Object.values(reg.resources).filter(r=>r.tool?.works.include
 // 查看和改接都能点选设备；连接圆盘在沙盒里归修改模式，有库存时只归改接。
 const look=()=>mode==='modify'||mode==='link',dial=()=>economy?mode==='link':mode==='modify'
 const hints={look:'点设备看库存和端口，取放物品　空手能慢慢摘树　采集、拆除和改接要从工具栏拿工具',gather:'左键点树、石头或矿点开始采，工具越好越快，采完耗一点耐久　Tab 换模式　右键放下工具',wreck:'左键拆除，每次耗一点耐久　Tab 换模式　右键放下工具',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下工具',hatch:'点泛绿光的面装上舱室　拆换在机器的舱室面板里　右键退出',build:'左键放置　R 旋转　拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　右键退出',modify:'点设备看库存和端口　点管道后朝六个方向拖动，改那一面的连接'}
+// 哪些层建了东西，给层级条用。只在世界变了之后重数一遍。
+let storeys=null
 function sync(){
- // 层级图标不标层号：当前层琥珀色，下层亮，上层显示时暗、隐藏时更暗。
- const {layer}=state,level=$('level')
- level.innerHTML=icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#60cdff':z<layer?'#8a909d':state.above?'#555c6b':'#353a45'))
+ // 八层以内的世界，层级图标一层一块板，不标层号：当前层亮蓝，下层亮，上层显示时暗、隐藏时更暗。
+ // 更高的世界换成层号加一根层级条，条上点哪儿跳到哪层。
+ const {layer}=state,level=$('level'),tall=size[2]>8
+ if(tall&&!storeys){
+  storeys=Array(size[2]).fill(false)
+  const area=size[0]*size[1]
+  chunks.cells.forEach((c,i)=>{if(c)storeys[Math.floor(i/area)]=true})
+ }
+ level.classList.toggle('tall',tall)
+ level.innerHTML=tall?'<span>'+(layer+1)+'</span>'+icons.gauge(storeys,layer):icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#60cdff':z<layer?'#8a909d':state.above?'#555c6b':'#353a45'))
  level.dataset.layer=layer+1;level.setAttribute('aria-label','当前层 L'+(layer+1))
  $('up').disabled=layer>=size[2]-1;$('down').disabled=layer<=0
  $('above').setAttribute('aria-pressed',!!state.above)
- const i=state.selected
+ const i=state.selected,far=i>=0&&chunks.point(i)[2]!==layer
+ // 选中的东西在别的层：状态栏那行字可以点，点了跳到它那层（F 也行）。
+ $('info').classList.toggle('far',far);$('info').title=far?'F 或点这里，跳到这一层':''
  if(i>=0){
   const [x,y,z]=chunks.point(i)
   $('info').textContent=(z===state.layer?'':'已选 · ')+(registry[chunks.cells[i]]?.name??'空格')+' · L'+(z+1)+'  ('+x+', '+y+')'
@@ -406,6 +417,7 @@ const post=lab?()=>false:connect(data=>{
   if(data.seen){seen=null;learned=null;done=new Set;learn(data.seen,data.quests)}
  }
  const count=chunks.patch({...data,spots:data.spots?.map(([i,id])=>[i,reg.spots[id]])})
+ storeys=null
  view.calm(data.edits.map(e=>e[0]))
  $('revision').textContent='v'+data.version+' · 更新 '+count+' 块'
  $('revision').title='拓扑检查 '+data.visited+' 格'
@@ -524,6 +536,17 @@ function layer(z){
  state.layer=Math.min(size[2]-1,Math.max(0,z))
  hovered=-1;disc.close();plan.level(state.layer);sync();ghost();marks()
 }
+// 层级条：按下或拖动，跳到指针所在高度的那一层。
+$('level').onpointerdown=$('level').onpointermove=e=>{
+ const bar=e.currentTarget.querySelector('.tall>svg')
+ if(!bar||!e.buttons)return
+ e.currentTarget.setPointerCapture(e.pointerId)
+ const r=bar.getBoundingClientRect()
+ layer(Math.floor((r.bottom-e.clientY)/r.height*size[2]))
+}
+// 跳到选中的那一格所在的层：高的机器接口在半空，一层一层按上去太慢。
+function reach(){if(state.selected>=0)layer(chunks.point(state.selected)[2])}
+$('info').onclick=reach
 // 层级可见性：切换当前层上方各层的显示。
 function above(){state.above=!state.above;sync();marks()}
 // 层级栏的按钮：悬停或聚焦时在层级栏左边显示说明，与按钮顶边对齐。
@@ -556,6 +579,7 @@ window.onkeydown=e=>{
  else if(key==='tab'){e.preventDefault();if(item||economy)cycle()}
  else if(key==='e'||key==='q')layer(state.layer+(key==='e'?1:-1))
  else if(key==='v')above()
+ else if(key==='f')reach()
  else if(key==='r')spin()
  else if(key===' '){e.preventDefault();plan.anchor()}
  else if(pans[key]){e.preventDefault();view.pan(...pans[key])}
@@ -642,8 +666,8 @@ bind($('map'),view,{
   if(kind)g.innerHTML=icons.camera[kind]
  },
 })
-// 空场景从地面层建起。
-if(!scenario.nodes.length&&!scenario.fixtures.length)state.layer=0
+// 开局停在场景里摆了东西的最高一层，空场景从地面层建起：世界可以很高，不能一开局就停在空无一物的顶层。
+state.layer=Math.min(size[2]-1,Math.max(0,...[...scenario.fixtures,...scenario.nodes.map(n=>[n.cell,n.machine])].map(([i,id])=>Math.floor(i/(size[0]*size[1]))+(reg.machines[id]?.size?.[2]??1)-1)))
 sync()
 // 测试场景的代码按需加载，平时不请求。
 if(lab)import('./swatch.js').then(m=>m.open(view,models,registry,query)).catch(fail)

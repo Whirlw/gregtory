@@ -90,6 +90,11 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 #levels #above{padding:7px 0 0 13px}
 #levels :is(#up,#down){padding:8px 0 0 14px}
 #level{padding:2px 0 2px 12px}
+/* 高的世界：层号在上，层级条在下，条上可点可拖。 */
+#level.tall{padding:0 0 4px;cursor:pointer;touch-action:none}
+#level.tall span{display:block;line-height:16px;text-align:center;color:#60cdff}
+#level.tall svg{margin:0 12px}
+#info.far{cursor:pointer;text-decoration:underline;pointer-events:auto}
 /* 层级按钮的说明框：贴在层级栏左边，与所指按钮顶边对齐。 */
 #levelTip{position:absolute;z-index:6;padding:3px 7px;width:max-content;max-width:216px;pointer-events:none}
 #levelTip .row b{line-height:16px}

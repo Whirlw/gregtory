@@ -249,6 +249,8 @@ vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
   // 顺着岩面铺连续石纹，暗纹偏冷，浅色矿物细纹略暖。
   float vein=texelFetch(uRockGrain,ivec2(floor(f.xy))&ivec2(255),0).r-.5;
   base*=vec3(.83+vein*.14,.95,1.09-vein*.12);
+  // 山脚暗、偏暖，越往上越浅越冷，只有峰顶是最亮的灰白：一座山从下到上有明度的走向，不是一整块同色的石板。
+  base*=mix(vec3(.72,.66,.62),vec3(1.04,1.05,1.08),clamp(floor(f.z+.5)/6.,0.,1.));
   b=(.44+.65*lit)*(1.+vein*1.23);
  }else if(m.z>2.5){
   // 砂岩层理沿相邻岩柱连续，浅色风化顶过渡到赭色岩壁和深褐基底。
@@ -292,6 +294,8 @@ if(mat.z>3.5){
  // 以世界坐标拼接岩面，立壁按朝向展开，高度跨层连续。
  vec3 p=(position+instanceMatrix[3].xyz+.5)*16.;
  vFace.xy=normal.y>.9?p.xz:vec2(abs(normal.x)>.5?p.z:p.x,p.y);
+ // 这一格在第几层，片元里按它分色。
+ vFace.z=instanceMatrix[3].y/1.16;
 }else if(mat.z>2.5){
  vec2 p=position.xz+instanceMatrix[3].xz+.5;
  float cover=normal.y>.99?sin(dot(p,vec2(.94,.58)))+.73*cos(dot(p,vec2(.43,-1.26))):-2.;

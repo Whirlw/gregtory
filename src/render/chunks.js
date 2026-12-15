@@ -215,6 +215,7 @@ export class Chunks{
    mesh.customDepthMaterial=models.depth
    // 描边按此区分管道和机器：相连的管段之间不画线。
    // 岩体同理：一座山是连着的一整块，格与格之间只在高低错开时才画线。
+   mesh.userData.rock=!!model.rock
    mesh.userData.pipe=!!model.rock||this.registry[this.cells[indices[0]]]?.type==='pipe'
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
@@ -234,5 +235,27 @@ export class Chunks{
   }
   this.groups.set(key,group)
   this.layers[z].add(group)
+  this.stamp=(this.stamp??0)+1
+ }
+ // 当前层上方怎么画。above 为真全画。否则机器和管道不画，岩体看 flat：
+ // flat 为真（铺着网格板，正要建东西）同机器一样按当前层切平，看得清这一层哪里是石头、哪里能建；
+ // 平时山画全，只有当前层那一格不是岩体的那几柱不画上面的：挖进山里的洞掀掉顶，看得见里面。
+ // 岩体是一格一个实例，不画的缩成零。返回画法变了没有，阴影图据此重画。
+ show(layer,above,flat){
+  const key=[layer,above,flat,this.stamp].join()
+  if(key===this.shown)return false
+  this.shown=key
+  const area=this.w*this.h,m=new T.Matrix4(),none=new T.Matrix4().makeScale(0,0,0)
+  this.layers.forEach((g,z)=>{
+   const all=z<=layer||above
+   g.visible=all||!flat
+   if(g.visible)for(const chunk of g.children)for(const mesh of chunk.children){
+    mesh.visible=all||mesh.userData.rock
+    if(!mesh.userData.rock)continue
+    mesh.userData.indices.forEach((i,j)=>mesh.setMatrixAt(j,all||this.rock(i%area+area*layer)?m.makeTranslation(i%this.w,z*pitch,Math.floor(i/this.w)%this.h):none))
+    mesh.instanceMatrix.needsUpdate=true
+   }
+  })
+  return true
  }
 }

@@ -198,7 +198,8 @@ fn mode(s: &str) -> u8 {
     }
 }
 impl Live {
-    pub fn new(reg: Registry, scenario: Scenario, saved: Option<Value>) -> Result<Self> {
+    pub fn new(mut reg: Registry, scenario: Scenario, saved: Option<Value>) -> Result<Self> {
+        let size = reg.world(scenario.size);
         let mut keys = vec![String::new()];
         keys.extend(reg.machines.keys().cloned());
         let resources = reg.resources.keys().cloned().collect();
@@ -237,12 +238,16 @@ impl Live {
             }
         }
         // Stable registry fingerprint guards in-progress batches against incompatible recipes.
+        // The height the packs ask for stays out of it: a pack may raise the world at any
+        // time and a save from the lower world still loads.
+        let layers = std::mem::take(&mut reg.layers);
         let hash = serde_json::to_vec(&reg)
             .unwrap()
             .iter()
             .fold(0xcbf29ce484222325u64, |h, b| {
                 (h ^ (*b as u64)).wrapping_mul(0x100000001b3)
             });
+        reg.layers = layers;
         let content = format!("{hash:016x}");
         let backup: Option<Save> = saved
             .map(serde_json::from_value)
@@ -278,7 +283,10 @@ impl Live {
         if let Some(save) = &backup {
             if save.content != content
                 || save.format != 1
-                || save.size != scenario.size
+                // Cells are numbered layer by layer from the bottom, so a save keeps its
+                // meaning in a world of another height. What it built above a lower
+                // world's top is refused below as out of bounds.
+                || save.size[..2] != size[..2]
                 || save.tick >= (1u64 << 52)
                 || save.stock.is_some() != scenario.stock.is_some()
                 || !save.stock.iter().flatten().all(|(id, _)| item(id))
@@ -303,7 +311,7 @@ impl Live {
         // A new world gets its mountains from the relief; a save lists the rocks that
         // are still there with its other spots.
         if let (Some(r), None) = (&scenario.relief, &backup) {
-            let [w, h, n] = scenario.size;
+            let [w, h, n] = size;
             let mut legend = Map::new();
             for (c, column) in &r.legend {
                 let mut it = c.chars();
@@ -338,7 +346,7 @@ impl Live {
         let mut world = World::default();
         let update = world
             .execute(Command::Init {
-                size: scenario.size,
+                size,
                 kinds: (keys.len() - 1) as u16,
                 sizes: reg.machines.values().map(|m| m.size).collect(),
                 pipes: reg
@@ -356,14 +364,14 @@ impl Live {
         let mut ground = Map::new();
         for (i, id) in &spots {
             let bad = || if backup.is_some() { "save" } else { "spot" };
-            let [w, h, n] = scenario.size;
+            let [w, h, n] = size;
             let [x, y, z] = [i % w, i / w % h, i / (w * h)];
             let [sw, sd, sh] = reg.spots.get(id).ok_or_else(bad)?.size;
             if x + sw > w || y + sd > h || z >= n {
                 return Err(bad().into());
             }
             for o in crate::offsets([sw, sd, sh.min(n - z)]) {
-                let c = i + crate::flat(scenario.size, o);
+                let c = i + crate::flat(size, o);
                 world.block(c).map_err(|_| bad())?;
                 ground.insert(c as usize, *i as usize);
             }
@@ -372,7 +380,7 @@ impl Live {
         // it: what a save built has to fit the ground it is loaded onto.
         if let Some(g) = &scenario.floor {
             let bad = || if backup.is_some() { "save" } else { "floor" };
-            let [w, h, _] = scenario.size;
+            let [w, h, _] = size;
             let number = |id: &String| reg.floors.keys().position(|k| k == id).map(|n| n as u8 + 1);
             let mut legend = Map::new();
             for (c, id) in &g.legend {

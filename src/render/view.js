@@ -19,8 +19,10 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  const light=new T.DirectionalLight(0xfff4e0,2.3),sun=new T.Vector3(-5,7,4).normalize(),MAP=2048
  const aim0=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(sun,new T.Vector3(),new T.Vector3(0,1,0))),aim1=aim0.clone().invert()
  light.castShadow=true
- light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.0004;light.shadow.normalBias=.02
- light.shadow.camera.near=1;light.shadow.camera.far=160
+ // 光源退到世界顶上面再远一点，高的世界里顶上的东西也投得出影子；偏移量按深度范围折算，矮的世界里和原来一样。
+ const FAR=Math.max(160,2*(n*pitch+8)/sun.y)
+ light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.064/FAR;light.shadow.normalBias=.02
+ light.shadow.camera.near=1;light.shadow.camera.far=FAR
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.BasicShadowMap;renderer.shadowMap.autoUpdate=false
  // 绘制次数按整帧累计，paint 开头清零。Three 默认每次 render 都清零，只剩最后一遍。
  renderer.info.autoReset=false
@@ -87,8 +89,8 @@ void main(){
   return outlines.get(key)
  }
  const frame=new T.LineBasicMaterial({color:0xff5a3c,depthTest:false,transparent:true})
- // 叠红的格：每格一个字节，按线性索引排成 w × (h·n) 的贴图。
- const mask=new T.DataTexture(new Uint8Array(w*h*n),w,h*n,T.RedFormat,T.UnsignedByteType)
+ // 叠红的格：每格一个字节，按线性索引一行 1024 格排成贴图，世界再高贴图也不会超出尺寸上限。
+ const MASK=1024,mask=new T.DataTexture(new Uint8Array(MASK*Math.ceil(w*h*n/MASK)),MASK,Math.ceil(w*h*n/MASK),T.RedFormat,T.UnsignedByteType)
  let marked=[]
  // cells: [格, 冲突, 机器定义, 管道的连接状态, 朝向]；冲突为 'frame' 时画红框，其余为真时叠红。
  // 叠红按物体算：冲突格属于多格机器时，整台机器变红。
@@ -224,7 +226,7 @@ void main(){
  // 冲突格叠红：编号缓冲里属于冲突格的像素盖一层半透明红色。
  const reds=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,transparent:true,
-  uniforms:{ids:{value:ids.texture},mask:{value:mask},w:{value:w}},
+  uniforms:{ids:{value:ids.texture},mask:{value:mask},w:{value:MASK}},
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`uniform sampler2D ids,mask;uniform float w;
 void main(){
@@ -290,7 +292,7 @@ void main(){
  quad.frustumCulled=shine.frustumCulled=red.frustumCulled=soot.frustumCulled=false
  soot.renderOrder=-1;red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
  const rim=new T.Scene().add(soot,red,shine,quad,bloom)
- const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children):[])
+ const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children.filter(m=>m.visible)):[])
  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）；motion：是否播放流体和发光的动画（用 animate 改）。
  const state={layer:n-1,selected:-1,above:false,grid:false,motion:false}
@@ -334,7 +336,11 @@ void main(){
   models.tick.value=state.motion?now()%2400:0
   renderer.info.reset();meter?.frame()
   const {layer,selected}=state
-  chunks.layers.forEach((g,i)=>g.visible=i<=layer||state.above)
+  if(chunks.show(layer,state.above,state.grid))stale=true
+  // 镜头看着的高度：当前层离开它上下一层的范围时才跟着走。三层以内的世界里它不动，换层时画面是稳的；
+  // 高的世界里换层像坐电梯，当前层始终在画面中间。
+  const f=Math.max(layer-1,Math.min(layer+1,focus))
+  if(f!==focus){focus=f;place();state.moved?.()}
   // 只在选中物品时铺网格板；与实体地面重叠（L1 正好贴着地面）时只画网格线，不画底色。
   sheet.position.y=layer*pitch-.006;sheet.visible=state.grid;sheet.material.uniforms.fill.value=layer>0
   const kind=registry[chunks.cells[selected]]
@@ -388,11 +394,17 @@ void main(){
   traffic.layout(z=>z<=layer||state.above,unit)
   frost.take()
  }
+ let focus=Math.min(1,(n-1)/2)
  function update(){
+  place()
+  state.moved?.()
+  draw()
+ }
+ function place(){
   const scale=CELL*grid.u*zoom
   camera.right=width/(2*scale);camera.left=-camera.right
   camera.top=height/(2*scale);camera.bottom=-camera.top
-  const target=new T.Vector3(cx,(n-1)*pitch/2,cy)
+  const target=new T.Vector3(cx,focus*pitch,cy)
   const dist=Math.max(w,h,n*pitch)*3
   camera.far=dist*2
   const r=Math.cos(tilt)
@@ -400,14 +412,13 @@ void main(){
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   // 阴影图盖住看得见的地面：半径取成 2 的半次幂的档位，缩放时不会每帧都变。
   const reach=Math.hypot(camera.right,camera.top/Math.sin(tilt))+4,sr=Math.min(96,2**(Math.ceil(Math.log2(reach)*2)/2)),t=2*sr/MAP,box=light.shadow.camera
-  const p=new T.Vector3(cx,0,cy).applyQuaternion(aim1)
+  // 阴影图跟着镜头看的高度走：在高处干活时，盖住的是那一带，不是正下方的地面。
+  const p=new T.Vector3(cx,Math.max(0,focus-1)*pitch,cy).applyQuaternion(aim1)
   p.x=Math.round(p.x/t)*t;p.y=Math.round(p.y/t)*t;p.applyQuaternion(aim0)
   // 原地转镜头不动 cx、cy，p 算出来分毫不差；平移、跨档的缩放或俯角才让阴影相机变。
   if(box.right!==sr||!p.equals(light.target.position))stale=true
   box.left=box.bottom=-sr;box.right=box.top=sr;box.updateProjectionMatrix()
-  light.target.position.copy(p);light.position.copy(p).addScaledVector(sun,80);light.target.updateMatrixWorld()
-  state.moved?.()
-  draw()
+  light.target.position.copy(p);light.position.copy(p).addScaledVector(sun,FAR/2);light.target.updateMatrixWorld()
  }
  // 低分辨率渲染后按整数倍放大：一个画布像素就是一个界面像素。
  function resize(){

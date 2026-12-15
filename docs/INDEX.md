@@ -62,6 +62,7 @@
 - [ADR-0014：一格等于一米](decisions/0014-one-cell-one-metre.md)
 - [ADR-0015：钢是进低压电的门槛，低压设备照四层重排](decisions/0015-steel-gate-and-lv-hull.md)
 - [ADR-0016：地基是平的，河是地板，山是一格一格的岩体](decisions/0016-flat-ground-floors-and-rock-cells.md)
+- [ADR-0017：世界的高度由场景和数据包一起定，开局地图 64 层](decisions/0017-world-height-from-scenario-and-packs.md)
 
 ## 游戏设计（design/）
 

@@ -116,6 +116,10 @@ pub struct Pack {
     floors: Vec<Floor>,
     #[serde(default)]
     quests: Vec<Quest>,
+    /// The fewest layers a world must have for what this pack adds, such as a machine
+    /// that stands taller than the scenario was drawn for.
+    #[serde(default)]
+    layers: u32,
 }
 /// A kind of ground. The ground is flat and never changes: every cell of the bottom
 /// layer stands on one floor. Nothing is built on the bottom layer over a floor that
@@ -464,6 +468,12 @@ pub struct Registry {
     pub floors: Map<String, Floor>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub quests: Map<String, Quest>,
+    /// The fewest layers the packs ask of a world; zero when none asks.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub layers: u32,
+}
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 fn token(s: &str) -> bool {
     !s.is_empty()
@@ -471,6 +481,11 @@ fn token(s: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_-".contains(&c))
 }
 impl Registry {
+    /// How large the world of a scenario is under these packs. The height is never
+    /// fixed by one file: it is the scenario's or what the packs ask, whichever is more.
+    pub fn world(&self, [w, h, n]: Size) -> Size {
+        [w, h, n.max(self.layers)]
+    }
     pub fn load(packs: Vec<Pack>) -> Result<Self> {
         let mut pending = Map::new();
         for p in packs {
@@ -495,6 +510,7 @@ impl Registry {
                 .map(|(k, _)| k.clone())
                 .ok_or_else(|| format!("dependency cycle {:?}", pending.keys()))?;
             let p = pending.remove(&key).unwrap();
+            reg.layers = reg.layers.max(p.layers);
             let allowed = |id: &str| {
                 id.split_once(':')
                     .is_some_and(|(ns, _)| ns == key || p.requires.contains_key(ns))

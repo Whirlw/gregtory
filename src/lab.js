@@ -39,7 +39,9 @@ export async function loadLab(){
  const registry=[null,...Object.values(reg.machines)]
  for(const m of registry)if(m?.parts)validateModel(m,M)
  showReports(reg,scenario,reports)
- return {registry,reg,packs,scenario,size:scenario.size,world:showcase?'showcase':world}
+ // 世界的高度不由一个文件说死：取场景自己的层数和各数据包要的层数（layers）里大的那个，核心里是同一条规矩。
+ const [w,h,n]=scenario.size
+ return {registry,reg,packs,scenario,size:[w,h,Math.max(n,reg.layers??0)],world:showcase?'showcase':world}
 }
 function showReports(reg,scenario,reports){
  function amount(id,n){
