@@ -22,13 +22,13 @@ function field(w,h,n,seed){
 // 底色、视觉高度、纹理。高度只给边沿画明暗，建造面仍是平的。
 const LOOKS={
  grass:[0x69963e,2,(x,y,f)=>{
-  const a=hash(x>>2,y>>2,1),t=hash(x,y,3)
-  return f*.46+(a<.26?-.06:a>.8?.06:0)+(t>.973?.18:0)
+  const a=soilGrain(x,y),blade=hash(x,y,3)
+  return f*.34+a*.14+(blade>.976?.11:hash(x-1,y+1,3)>.976?-.055:0)
  }],
  dirt:[0x895737,1,(x,y,f)=>{
-  const a=hash(x>>2,y>>2,5)
-  if(hash(x>>1,y>>1,6)>.989)return 0xac8863
-  return f*.42+(a<.3?-.08:a>.75?.06:0)+(hash(x>>1,y,7)>.93?-.1:0)
+  const a=soilGrain(x,y),t=hash(x,y,6)
+  if(t>.993)return 0xa67b55
+  return f*.31+a*.17+(t<.04?-.075:hash(x-1,y,6)>.993?.1:0)
  }],
  sand:[0xdcb773,0,(x,y,f)=>{
   const line=(y+Math.floor(f*12)+32)%9
@@ -125,6 +125,9 @@ function grainField(nx,ny,seed){
   return (grid[c+a]*(1-t)+grid[c+b]*t)*(1-r)+(grid[d+a]*(1-t)+grid[d+b]*t)*r
  }
 }
+// 草皮和泥土用错开的细纹打散色斑边缘，避免按方格切分底色。
+const fine=grainField(32,64,23),warp=grainField(16,16,24)
+const soilGrain=(x,y)=>fine(x+y*.5,y+warp(x,y)*9)
 const grainData=new Uint8Array(256*256)
 function bakeGrain(){
  const warp=grainField(4,4,51),body=grainField(8,16,52),streak=grainField(16,64,53),grit=grainField(64,128,54)
@@ -189,6 +192,7 @@ export function createGround([w,h],land,tick){
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const i=x+W*y,id=kind[i],k=land.kinds[id],look=looks[id],z=level[id],s=water[id]
   const f=broad(x,y)+patch(x,y)*.48,d=far[i],grain=hash(x>>2,y>>1,25)
+  const steps=look===LOOKS.grass||look===LOOKS.dirt?32:16
   let c=k.tint??look[0],m=look[2](x,y,f,d),warm=0
   if(m>1){c=m;m=0}
   if(s){
@@ -201,9 +205,9 @@ export function createGround([w,h],land,tick){
   }else{
    m+=relief(i,x,y,z)
    if(d<=4)m-=d<=2?.14:.07
-   warm=Math.round(m*8)/8
+   warm=Math.round(m*steps/2)*2/steps
   }
-  m=Math.round((1+m)*16)/16
+  m=Math.round((1+m)*steps)/steps
   data[i*4]=Math.min(255,(c>>16&255)*(m+warm*.32))
   data[i*4+1]=Math.min(255,(c>>8&255)*m)
   data[i*4+2]=Math.min(255,(c&255)*(m-warm*.42))
