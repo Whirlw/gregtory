@@ -131,6 +131,11 @@ pub struct Resource {
     /// Present on tools. A tool never stacks and every one held wears on its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tool: Option<Tool>,
+    /// Where an item stands between ore and machine: "material", "part", "component"
+    /// or "machine". A part is never made bare-handed: a hand craft that makes one
+    /// names the tool it takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layer: Option<String>,
 }
 /// What a tool takes apart, as the classes of the things built, and how many times
 /// it can be used before it breaks. A tool that takes nothing apart is for crafting only.
@@ -417,6 +422,11 @@ impl Registry {
                 {
                     return Err(format!("{} unit/name", r.id));
                 }
+                if r.layer.as_deref().is_some_and(|l| {
+                    r.unit != "item" || !matches!(l, "material" | "part" | "component" | "machine")
+                }) {
+                    return Err(format!("{} layer", r.id));
+                }
                 if r.tool.as_ref().is_some_and(|t| {
                     r.unit != "item"
                         || r.stack.is_some()
@@ -621,6 +631,13 @@ impl Registry {
                         .is_some_and(|id| !allowed(id) || !reg.machines.contains_key(id))
                 {
                     return Err(format!("{} craft", c.id));
+                }
+                if c.tools.is_empty()
+                    && c.outputs
+                        .keys()
+                        .any(|id| reg.resources[id].layer.as_deref() == Some("part"))
+                {
+                    return Err(format!("{} tools", c.id));
                 }
                 reg.crafts.insert(c.id.clone(), c);
             }

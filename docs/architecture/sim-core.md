@@ -151,7 +151,7 @@
 
 ## 测试
 
-`crates/sim-core/tests/` 下的 `live.rs`、`multi_cell.rs`、`production.rs` 是原生测试，断言依赖 `public/` 的默认数值。`economy.rs` 测工厂库存和造价，用自带的小数据包，不依赖默认数值。`route.rs` 在 `public/start.json` 上用默认包和示例包从空库存一路玩到交付低压电，每次操作、每个 tick 都按数据包的数字记一本账，和核心的库存逐笔核对；默认包的任务、造价、配方或开局地图改了，它要跟着改。跑法见[测试](../operations/testing.md)。
+`crates/sim-core/tests/` 下的 `live.rs`、`multi_cell.rs`、`production.rs` 是原生测试，断言依赖 `public/` 的默认数值。`economy.rs` 测工厂库存和造价，用自带的小数据包，不依赖默认数值。`economy.rs` 也测零件的手工配方必须写工具。`route.rs` 在 `public/start.json` 上用默认包和示例包从空库存一路玩到第一块基础电路，每次操作、每个 tick 都按数据包的数字记一本账，和核心的库存逐笔核对。每样东西怎么做是它从数据包里倒推的：资源点、石炉、蒸汽熔炉（铁）或手工配方，工具快用完时先做一把备用。所以改造价和配方的数字一般不用改它；改了物品 ID、任务、开局地图或产线的摆法才要改。跑法见[测试](../operations/testing.md)。
 
 ## 相关文档
 

@@ -7,7 +7,7 @@
 
 ## 状态
 
-已生效。数据包按这份决定改写的工作还在进行，改完之前默认包仍是 [ADR-0010](0010-quest-tree-and-lv-gate.md) 时的内容。
+已生效。青铜期已按这份决定和 [ADR-0013](0013-four-layer-recipes-and-guide-only-quests.md) 重排，炼钢和低压电的内容还没有。
 
 ## 背景
 

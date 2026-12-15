@@ -129,6 +129,8 @@ progress::-moz-progress-bar{background:var(--acc)}
 #queue{display:flex;flex-wrap:wrap;gap:2px;min-height:28px}
 #craftList{display:grid;gap:2px}
 #craftList>div{display:flex;gap:2px}
+#craftList>p{margin:4px 0 0;color:var(--dim);line-height:12px}
+#craftList>p:first-child{margin-top:0}
 .craft{flex:1;min-width:0;height:auto;min-height:28px;display:flex;gap:4px;align-items:center;padding:2px 4px;background:var(--card);border-color:var(--line);white-space:normal}
 .craft b{display:block;font-weight:inherit}
 .craft small{display:block;color:var(--dim);line-height:12px}

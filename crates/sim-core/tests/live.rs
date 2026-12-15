@@ -265,23 +265,24 @@ fn well_pipe_and_boiler_make_steam_and_the_furnace_takes_either_ore() {
 
 #[test]
 fn bronze_line_turns_ores_into_plates_in_a_chest() {
+    // Every item port in the line is an any-item port: each machine's east face feeds
+    // the next one's north face, and the hammer's east face is against the chest.
     let pipe = "base:item_pipe";
     let world: Scenario = serde_json::from_value(json!({
-        "size":[16,4,1],"links":[],"cases":[],
-        "fixtures":[[2,pipe,W | E | S],[3,pipe,W | S | E],[4,pipe,W | S],[18,pipe,W | N],
-            [21,pipe,W | N],[5,pipe,S | E],[6,pipe,W | S],[24,pipe,W | E]],
+        "size":[16,8,1],"links":[],"cases":[],
+        "fixtures":[[34,pipe,W | S],[52,pipe,W | S]],
         "nodes":[
-            {"key":"f","machine":"base:steam_furnace","cell":0,"initial":{"base:steam":8000,"base:ore":3,"base:tin_ore":1}},
-            {"key":"a","machine":"base:alloy_smelter","cell":19,"initial":{"base:steam":4000}},
-            {"key":"h","machine":"base:forge_hammer","cell":22,"initial":{"base:steam":4000}},
-            {"key":"c","machine":"base:chest","cell":25,"initial":{}}
+            {"key":"f","machine":"base:steam_furnace","cell":16,"initial":{"base:steam":8000,"base:ore":3,"base:tin_ore":1}},
+            {"key":"a","machine":"base:alloy_smelter","cell":50,"initial":{"base:steam":8000}},
+            {"key":"h","machine":"base:forge_hammer","cell":68,"initial":{"base:steam":4000}},
+            {"key":"c","machine":"base:chest","cell":70,"initial":{}}
         ]
     }))
     .unwrap();
     let mut f = Live::new(reg(), world, None).unwrap();
     run(&mut f, 1000);
     // 3 copper and 1 tin make 4 bronze ingots; the hammer turns 3 of them into 2 plates.
-    let chest = f.status(Some(25));
+    let chest = f.status(Some(70));
     assert_eq!(chest["slots"]["base:bronze_plate"]["stock"], 2);
-    assert_eq!(f.status(Some(22))["slots"]["base:bronze_ingot"]["stock"], 1);
+    assert_eq!(f.status(Some(68))["slots"]["base:bronze_ingot"]["stock"], 1);
 }

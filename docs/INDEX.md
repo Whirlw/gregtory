@@ -58,6 +58,7 @@
 - [ADR-0010：任务树写在数据包里，交付任务打开低压电](decisions/0010-quest-tree-and-lv-gate.md)
 - [ADR-0011：端口不写资源时收发任何物品](decisions/0011-any-item-ports.md)
 - [ADR-0012：早期内容的骨架参考 GregTech CEu Modern，数值自己定；命名和 Logo 的界线](decisions/0012-greg-source-naming-and-licenses.md)
+- [ADR-0013：配方分材料、零件、组件、机器四层；任务只引导，不锁流程](decisions/0013-four-layer-recipes-and-guide-only-quests.md)
 
 ## 游戏设计（design/）
 

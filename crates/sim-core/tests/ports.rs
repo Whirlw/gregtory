@@ -61,7 +61,10 @@ fn run(f: &mut Live, n: u32) {
 fn a_port_without_a_resource_moves_any_item() {
     let mut f = Live::new(reg(pack()).unwrap(), world("t:pipe"), None).unwrap();
     // The ports report no resource.
-    assert_eq!(f.status(Some(10))["ports"][0], json!({"mode":2,"rate":20,"credit":0}));
+    assert_eq!(
+        f.status(Some(10))["ports"][0],
+        json!({"mode":2,"rate":20,"credit":0})
+    );
     run(&mut f, 400);
     // The mill takes what its recipes take, A and B, and leaves the C in the first box.
     // It gives out only what no recipe of its own takes, so the B it makes stays until
@@ -105,7 +108,8 @@ fn any_item_ports_are_item_ports() {
     assert!(reg(p).is_err_and(|e| e.contains("t:tank")));
     let mut f = Live::new(reg(pack()).unwrap(), world("t:pipe"), None).unwrap();
     assert_eq!(
-        f.configure(40, 0, cfg(json!({"mode":1,"rate":20}))).unwrap_err(),
+        f.configure(40, 0, cfg(json!({"mode":1,"rate":20})))
+            .unwrap_err(),
         "port"
     );
 }

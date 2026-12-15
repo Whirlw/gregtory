@@ -24,9 +24,10 @@
 | [0007](0007-procedural-materials.md) | 机器和管道用程序化材质，不用方块贴图 | 已生效 |
 | [0008](0008-economy-slice-first.md) | 先做原始期开场和有成本的青铜期，再做回水车间 | 已生效 |
 | [0009](0009-unlock-by-materials.md) | 拿到材料才显示配方，进程靠任务树引导 | 已生效 |
-| [0010](0010-quest-tree-and-lv-gate.md) | 任务树写在数据包里，交付任务打开低压电 | 已生效 |
+| [0010](0010-quest-tree-and-lv-gate.md) | 任务树写在数据包里，交付任务打开低压电 | 已生效，门槛部分被 0013 取代 |
 | [0011](0011-any-item-ports.md) | 端口不写资源时收发任何物品 | 已生效 |
 | [0012](0012-greg-source-naming-and-licenses.md) | 早期内容的骨架参考 GregTech CEu Modern，数值自己定；命名和 Logo 的界线 | 已生效 |
+| [0013](0013-four-layer-recipes-and-guide-only-quests.md) | 配方分材料、零件、组件、机器四层；任务只引导，不锁流程 | 已生效 |
 
 ## 相关文档
 

@@ -44,7 +44,11 @@
 
 场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。库存按格子算：场景可写 `"slots":24` 指定格数（缺省 24），以件计的资源可写 `"stack":16` 指定一格堆多少（缺省 64），初始库存不能超出格数。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
 
-工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`。`works` 可以是空数组，表示这把工具只在合成时用。
+工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`、`mortar`、`file`、`saw`。`works` 可以是空数组，表示这把工具只在合成时用。
+
+以件计的资源可写 `"layer"`，说明它在配方体系里是哪一层：`material`（材料）、`part`（零件）、`component`（组件）或 `machine`（做成物品的机器）。合成面板按它分组。产出里有零件的手工配方必须写 `tools`，否则加载失败（[ADR-0013](../decisions/0013-four-layer-recipes-and-guide-only-quests.md)）。
+
+机器的造价可以只写一件物品，比如 `"cost":{"base:boiler_item":1}`，再用一条手工配方把这件物品装出来。这件物品不写 `icon` 时，界面用机器的缩略图当它的图标。
 
 数据包顶层的 `crafts` 是手工配方：
 
@@ -55,7 +59,7 @@
 
 `time` 是做一件要几个 tick（20 个是 1 秒）。`inputs` 和 `outputs` 只能是以件计的资源，同一种资源不能两边都有。`station` 可不写，写了就要求地图上有这种机器；`tools` 可不写，写了就要求库存里有这些工具，每做一件各掉一次耐久。工位就是普通的机器，不用另外声明。
 
-带库存的世界里，机器、舱室和手工配方要等它的材料里有一样进过库存才出现。机器、舱室和手工配方都可以写 `"unlock":["base:lv"]`，列出几道门槛，都过了才出现，用来做时期之间的门槛。一项可以是以件计的资源（要进过库存）或任务（要完成）。默认包的电气设备和舱室都挂在任务 `base:lv` 上。规则见 [ADR-0009](../decisions/0009-unlock-by-materials.md) 和 [ADR-0010](../decisions/0010-quest-tree-and-lv-gate.md)。
+带库存的世界里，机器、舱室和手工配方要等它的材料里有一样进过库存才出现。机器、舱室和手工配方都可以写 `"unlock":["base:lv"]`，列出几道门槛，都过了才出现，用来做时期之间的门槛。一项可以是以件计的资源（要进过库存）或任务（要完成）。默认包的电气设备和舱室都挂在物品 `base:circuit` 上，任务不当门槛。规则见 [ADR-0009](../decisions/0009-unlock-by-materials.md)、[ADR-0010](../decisions/0010-quest-tree-and-lv-gate.md) 和 [ADR-0013](../decisions/0013-four-layer-recipes-and-guide-only-quests.md)。
 
 ## 任务树
 
@@ -79,7 +83,7 @@
 
 网址加 `?world=start` 读 `public/start.json`，不加时读 `workshop.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 
-默认包的原始期和青铜期内容（原木、石料、铜矿、锡矿、铁矿，石炉、水井、工作台、青铜锅炉、蒸汽熔炉、合金炉、蒸汽锻锤、青铜箱，青铜、板材、管件和基础电路的手工配方，13 个任务）和所有造价都是暂定数值，试玩后再调。两种管道都用管件造，低压电设备用铁板、石料和基础电路造。改这些数值要同时改原生测试 `route.rs`。
+默认包的原始期和青铜期内容按材料、零件、组件、机器四层排，清单和数值见[游戏设计草案](../design/game-design.md)第 2 节「配方体系」，都是暂定的，试玩后再调。低压电设备仍用铁板、石料和基础电路造，还没有重排。原生测试 `route.rs` 从数据包里读造价和配方，自己倒推每样东西怎么做，改数值一般不用改它；改了物品 ID、资源点的位置或产线的摆法才要改。
 
 ## 固定舱位
 

@@ -24,6 +24,14 @@ const tiles={
  i_gear:[D+'gear'],i_gear_secondary:[D+'gear_secondary'],i_gear_overlay:[D+'gear_overlay'],
  i_brick:[I+'firebrick'],i_pump:[I+'lv_electric_pump'],i_motor:[I+'lv_electric_motor'],i_arm:[I+'lv_robot_arm'],
  i_cell:[I+'fluid_cell/base'],i_cell_fluid:[I+'fluid_cell/overlay'],
+ // 零件：杆、螺栓、小齿轮按材料上色；燧石借宝石碎片的图。
+ i_rod:[D+'rod'],i_rod_secondary:[D+'rod_secondary'],
+ i_bolt:[D+'bolt'],i_bolt_secondary:[D+'bolt_secondary'],i_bolt_overlay:[D+'bolt_overlay'],
+ i_gear_small:[D+'gear_small'],i_gear_small_secondary:[D+'gear_small_secondary'],i_gear_small_overlay:[D+'gear_small_overlay'],
+ i_flint:[D+'gem_chipped'],i_flint_secondary:[D+'gem_chipped_secondary'],i_flint_overlay:[D+'gem_chipped_overlay'],
+ i_clay:[I+'compressed_clay'],i_red_brick:[I+'coke_oven_brick'],i_piston:[I+'lv_electric_piston'],
+ // 组件借机壳方块的一面当图标：管口、炉栅、青铜壳。
+ i_pipe:[C+'pipe/machine_casing_pipe_bronze'],i_firebox:[C+'firebox/machine_casing_firebox_bronze'],i_hull:[C+'steam/bronze/side'],
 }
 // 物品图标：图层 [贴图, 模式]，0 原色，1 主色，2 主色压暗。
 const icons={
@@ -36,6 +44,12 @@ const icons={
  gear:[['i_gear',1],['i_gear_secondary',2],['i_gear_overlay',0]],
  brick:[['i_brick',0]],pump:[['i_pump',0]],motor:[['i_motor',0]],arm:[['i_arm',0]],
  cell:[['i_cell',0],['i_cell_fluid',1]],
+ rod:[['i_rod',1],['i_rod_secondary',2]],
+ bolt:[['i_bolt',1],['i_bolt_secondary',2],['i_bolt_overlay',0]],
+ small_gear:[['i_gear_small',1],['i_gear_small_secondary',2],['i_gear_small_overlay',0]],
+ flint:[['i_flint',1],['i_flint_secondary',2],['i_flint_overlay',0]],
+ clay:[['i_clay',0]],red_brick:[['i_red_brick',0]],piston:[['i_piston',0]],
+ pipe:[['i_pipe',0]],firebox:[['i_firebox',0]],hull:[['i_hull',0]],
 }
 const root='art/gtr/',from=process.argv[2]
 const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>l[0]!=='#')

@@ -61,5 +61,7 @@ export async function loadArt(resources){
   img.className='icon';img.alt='';img.src=url(id)
   return img
  }
- return {texture,uv,canvas,layers,icon,url}
+ // 图集里没有图的物品（做成物品的机器）由调用方给一张画好的图。
+ const put=(id,image)=>urls.set(id,image.toDataURL())
+ return {texture,uv,canvas,layers,icon,url,put}
 }

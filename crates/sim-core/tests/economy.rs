@@ -306,6 +306,22 @@ fn costs_are_whole_items_from_known_packs() {
 }
 
 #[test]
+fn a_part_is_never_made_bare_handed() {
+    // B is a part now: the hand craft that makes it has to name a tool.
+    let mut p = pack();
+    p["resources"][1]["layer"] = json!("part");
+    assert!(reg(p.clone()).err().unwrap().ends_with("t:split tools"));
+    p["crafts"][0]["tools"] = json!(["t:axe"]);
+    assert!(reg(p.clone()).is_ok());
+    // Only items stand in a layer, and only in one of the four.
+    p["resources"][1]["layer"] = json!("gadget");
+    assert!(reg(p.clone()).err().unwrap().ends_with("t:b layer"));
+    p["resources"][1]["layer"] = json!("material");
+    p["resources"][2]["layer"] = json!("material");
+    assert!(reg(p).err().unwrap().ends_with("t:w layer"));
+}
+
+#[test]
 fn stock_is_held_in_slots() {
     let mut p = pack();
     p["resources"][0]["stack"] = json!(10);

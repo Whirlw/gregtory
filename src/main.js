@@ -268,6 +268,7 @@ function tasks(){
 }
 // 手工合成：配方列表在合成面板里，点一下排一件进队列，库存里有的材料当场扣掉，缺的中间产物自动排在前面，一件一件按时间做出来；点队列里的格子取消，没做的退料。
 const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等',lack:'前面该做出来的材料不在库存里，在等'}
+const tiers=['工具','材料','零件','组件','机器','其他'],tier=c=>{const r=reg.resources[first(c)],k=['material','part','component','machine'].indexOf(r.layer);return r.tool?0:k<0?5:k+1}
 const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(c.outputs[first(c)]>1?' ×'+c.outputs[first(c)]:'')
 const kind=id=>registry.findIndex(m=>m?.id===id)
 // 这个配方缺工位或缺工具时做不了，说明缺哪样；都不缺是 undefined。
@@ -303,10 +304,11 @@ function blocked(c,n=1){
 let queue=[],lined,listed
 function recipes(){
  if(!stock||!crafts.length)return
- const shown=crafts.filter(craftable),state=shown.map(c=>c.id+!blocked(c))
+ // 配方按产物的层分组：工具、材料、零件、组件、机器，没写层的排在最后。
+ const shown=crafts.filter(craftable).sort((a,b)=>tier(a)-tier(b)),state=shown.map(c=>c.id+!blocked(c))
  if(String(state)===listed)return
  listed=String(state);$('make').hidden=false
- $('craftList').replaceChildren(...shown.map((c,k)=>{
+ $('craftList').replaceChildren(...shown.flatMap((c,k)=>{
   const row=document.createElement('div'),b=document.createElement('button'),more=document.createElement('button'),text=document.createElement('span'),name=document.createElement('b'),note=document.createElement('small')
   const needs=Object.entries(c.inputs).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
   name.textContent=title(c)
@@ -321,7 +323,10 @@ function recipes(){
   }
   b.onclick=order(1);more.onclick=order(5)
   row.append(b,more)
-  return row
+  if(k&&tier(shown[k-1])===tier(c))return row
+  const head=document.createElement('p')
+  head.textContent=tiers[tier(c)]
+  return [head,row]
  }))
 }
 function line(next,wait){

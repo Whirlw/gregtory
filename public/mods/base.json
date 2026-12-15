@@ -9,47 +9,54 @@
       "name": "铜矿",
       "unit": "item",
       "icon": "raw_ore",
-      "tint": 14711356
+      "tint": 14711356,
+      "layer": "material"
     },
     {
       "id": "base:crushed",
       "name": "碎矿",
       "unit": "item",
       "icon": "crushed",
-      "tint": 14711356
+      "tint": 14711356,
+      "layer": "material"
     },
     {
       "id": "base:concentrate",
       "name": "精矿",
       "unit": "item",
       "icon": "purified",
-      "tint": 15769680
+      "tint": 15769680,
+      "layer": "material"
     },
     {
       "id": "base:plate",
       "name": "铜板",
       "unit": "item",
       "icon": "plate",
-      "tint": 14711356
+      "tint": 14711356,
+      "layer": "part"
     },
     {
       "id": "base:waste",
       "name": "尾砂",
       "unit": "item",
       "icon": "dust",
-      "tint": 10194812
+      "tint": 10194812,
+      "layer": "material"
     },
     {
       "id": "base:brick",
       "name": "建材",
       "unit": "item",
-      "icon": "brick"
+      "icon": "brick",
+      "layer": "material"
     },
     {
       "id": "base:pump_part",
       "name": "泵组件",
       "unit": "item",
-      "icon": "pump"
+      "icon": "pump",
+      "layer": "component"
     },
     {
       "id": "base:water",
@@ -70,84 +77,88 @@
       "name": "原木",
       "unit": "item",
       "icon": "ingot",
-      "tint": 9332802
+      "tint": 9332802,
+      "layer": "material"
     },
     {
       "id": "base:stone",
       "name": "石料",
       "unit": "item",
       "icon": "raw_ore",
-      "tint": 9145996
+      "tint": 9145996,
+      "layer": "material"
     },
     {
       "id": "base:tin_ore",
       "name": "锡矿",
       "unit": "item",
       "icon": "raw_ore",
-      "tint": 13225428
+      "tint": 13225428,
+      "layer": "material"
     },
     {
       "id": "base:copper_ingot",
       "name": "铜锭",
       "unit": "item",
       "icon": "ingot",
-      "tint": 14711356
+      "tint": 14711356,
+      "layer": "material"
     },
     {
       "id": "base:tin_ingot",
       "name": "锡锭",
       "unit": "item",
       "icon": "ingot",
-      "tint": 13225428
+      "tint": 13225428,
+      "layer": "material"
     },
     {
       "id": "base:bronze_ingot",
       "name": "青铜锭",
       "unit": "item",
       "icon": "ingot",
-      "tint": 14262363
+      "tint": 14262363,
+      "layer": "material"
     },
     {
       "id": "base:bronze_plate",
       "name": "青铜板",
       "unit": "item",
       "icon": "plate",
-      "tint": 14262363
-    },
-    {
-      "id": "base:pipe_fitting",
-      "name": "管件",
-      "unit": "item",
-      "icon": "ingot",
-      "tint": 9344670
+      "tint": 14262363,
+      "layer": "part"
     },
     {
       "id": "base:iron_ore",
       "name": "铁矿",
       "unit": "item",
       "icon": "raw_ore",
-      "tint": 10511434
+      "tint": 10511434,
+      "layer": "material"
     },
     {
       "id": "base:iron_ingot",
       "name": "铁锭",
       "unit": "item",
       "icon": "ingot",
-      "tint": 11054515
+      "tint": 11054515,
+      "layer": "material"
     },
     {
       "id": "base:iron_plate",
       "name": "铁板",
       "unit": "item",
       "icon": "plate",
-      "tint": 11054515
+      "tint": 11054515,
+      "layer": "part"
     },
     {
       "id": "base:circuit",
       "name": "基础电路",
       "unit": "item",
       "icon": "gear",
-      "tint": 5216858
+      "tint": 5216858,
+      "layer": "component"
     },
     {
       "id": "base:steam",
@@ -157,16 +168,200 @@
       "tint": 14672872
     },
     {
-      "id": "base:wrench",
-      "name": "扳手",
+      "id": "base:flint",
+      "name": "燧石",
       "unit": "item",
-      "icon": "wrench",
+      "icon": "flint",
+      "tint": 5922667,
+      "layer": "material"
+    },
+    {
+      "id": "base:clay",
+      "name": "黏土",
+      "unit": "item",
+      "icon": "clay",
+      "layer": "material"
+    },
+    {
+      "id": "base:fired_brick",
+      "name": "砖",
+      "unit": "item",
+      "icon": "red_brick",
+      "layer": "material"
+    },
+    {
+      "id": "base:plank",
+      "name": "木板",
+      "unit": "item",
+      "icon": "plate",
+      "tint": 11569746,
+      "layer": "part"
+    },
+    {
+      "id": "base:bronze_dust",
+      "name": "青铜粉",
+      "unit": "item",
+      "icon": "dust",
+      "tint": 14262363,
+      "layer": "material"
+    },
+    {
+      "id": "base:tin_crushed",
+      "name": "碎锡矿",
+      "unit": "item",
+      "icon": "crushed",
+      "tint": 13225428,
+      "layer": "material"
+    },
+    {
+      "id": "base:iron_crushed",
+      "name": "碎铁矿",
+      "unit": "item",
+      "icon": "crushed",
+      "tint": 10511434,
+      "layer": "material"
+    },
+    {
+      "id": "base:tin_plate",
+      "name": "锡板",
+      "unit": "item",
+      "icon": "plate",
+      "tint": 13225428,
+      "layer": "part"
+    },
+    {
+      "id": "base:bronze_rod",
+      "name": "青铜杆",
+      "unit": "item",
+      "icon": "rod",
+      "tint": 14262363,
+      "layer": "part"
+    },
+    {
+      "id": "base:bronze_bolt",
+      "name": "青铜螺栓",
+      "unit": "item",
+      "icon": "bolt",
+      "tint": 14262363,
+      "layer": "part"
+    },
+    {
+      "id": "base:bronze_gear",
+      "name": "青铜齿轮",
+      "unit": "item",
+      "icon": "gear",
+      "tint": 14262363,
+      "layer": "part"
+    },
+    {
+      "id": "base:bronze_pipe",
+      "name": "青铜管",
+      "unit": "item",
+      "icon": "pipe",
+      "layer": "part"
+    },
+    {
+      "id": "base:firebox",
+      "name": "砖砌炉膛",
+      "unit": "item",
+      "icon": "firebox",
+      "layer": "component"
+    },
+    {
+      "id": "base:bronze_hull",
+      "name": "青铜机壳",
+      "unit": "item",
+      "icon": "hull",
+      "layer": "component"
+    },
+    {
+      "id": "base:piston",
+      "name": "蒸汽活塞",
+      "unit": "item",
+      "icon": "piston",
+      "layer": "component"
+    },
+    {
+      "id": "base:grinder",
+      "name": "碾轮",
+      "unit": "item",
+      "icon": "small_gear",
+      "tint": 7040888,
+      "layer": "component"
+    },
+    {
+      "id": "base:boiler_item",
+      "name": "青铜锅炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:steam_furnace_item",
+      "name": "蒸汽熔炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:alloy_smelter_item",
+      "name": "合金炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:forge_hammer_item",
+      "name": "蒸汽锻锤",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:macerator_item",
+      "name": "研磨机",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:chest_item",
+      "name": "青铜箱",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:axe",
+      "name": "斧",
+      "unit": "item",
+      "icon": "axe",
       "tint": 12963538,
       "tool": {
         "works": [
-          "machine"
+          "wood"
         ],
-        "uses": 128
+        "uses": 48,
+        "speed": 3
+      }
+    },
+    {
+      "id": "base:pickaxe",
+      "name": "镐",
+      "unit": "item",
+      "icon": "pickaxe",
+      "tint": 12963538,
+      "tool": {
+        "works": [
+          "stone"
+        ],
+        "uses": 48,
+        "speed": 2
+      }
+    },
+    {
+      "id": "base:mortar",
+      "name": "研钵",
+      "unit": "item",
+      "icon": "mortar",
+      "tint": 12963538,
+      "tool": {
+        "works": [],
+        "uses": 32
       }
     },
     {
@@ -181,31 +376,38 @@
       }
     },
     {
-      "id": "base:axe",
-      "name": "斧",
+      "id": "base:file",
+      "name": "锉",
       "unit": "item",
-      "icon": "axe",
+      "icon": "file",
       "tint": 12963538,
       "tool": {
-        "works": [
-          "wood"
-        ],
-        "uses": 64,
-        "speed": 3
+        "works": [],
+        "uses": 64
       }
     },
     {
-      "id": "base:pickaxe",
-      "name": "镐",
+      "id": "base:saw",
+      "name": "锯",
       "unit": "item",
-      "icon": "pickaxe",
+      "icon": "saw",
+      "tint": 12963538,
+      "tool": {
+        "works": [],
+        "uses": 64
+      }
+    },
+    {
+      "id": "base:wrench",
+      "name": "扳手",
+      "unit": "item",
+      "icon": "wrench",
       "tint": 12963538,
       "tool": {
         "works": [
-          "stone"
+          "machine"
         ],
-        "uses": 64,
-        "speed": 2
+        "uses": 128
       }
     }
   ],
@@ -220,7 +422,7 @@
         "base:iron_plate": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -233,7 +435,7 @@
         "base:iron_plate": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -246,7 +448,7 @@
         "base:iron_plate": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -259,7 +461,7 @@
         "base:iron_plate": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     }
   ],
@@ -294,7 +496,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -333,7 +535,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -395,7 +597,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -446,7 +648,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -474,7 +676,7 @@
         "base:iron_plate": 2
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -506,7 +708,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -534,7 +736,7 @@
         "base:iron_plate": 2
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -568,7 +770,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -619,7 +821,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -647,7 +849,7 @@
         "base:iron_plate": 2
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -665,7 +867,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -683,7 +885,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -701,7 +903,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -719,7 +921,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -769,7 +971,7 @@
         "base:circuit": 1
       },
       "unlock": [
-        "base:lv"
+        "base:circuit"
       ]
     },
     {
@@ -782,7 +984,7 @@
         "rate": 4000
       },
       "cost": {
-        "base:pipe_fitting": 1
+        "base:bronze_pipe": 1
       }
     },
     {
@@ -795,7 +997,7 @@
         "rate": 8
       },
       "cost": {
-        "base:pipe_fitting": 1
+        "base:bronze_pipe": 1
       }
     },
     {
@@ -922,9 +1124,13 @@
       "slots": {
         "base:ore": 16,
         "base:tin_ore": 16,
+        "base:bronze_dust": 16,
+        "base:clay": 16,
         "base:log": 16,
         "base:copper_ingot": 16,
-        "base:tin_ingot": 16
+        "base:tin_ingot": 16,
+        "base:bronze_ingot": 16,
+        "base:fired_brick": 16
       },
       "parts": [
         {
@@ -1121,8 +1327,7 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 6,
-        "base:stone": 4
+        "base:boiler_item": 1
       },
       "slots": {
         "base:water": 8000,
@@ -1218,17 +1423,23 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 6,
-        "base:stone": 8
+        "base:steam_furnace_item": 1
       },
       "slots": {
         "base:steam": 8000,
         "base:ore": 16,
         "base:tin_ore": 16,
         "base:iron_ore": 16,
+        "base:crushed": 16,
+        "base:tin_crushed": 16,
+        "base:iron_crushed": 16,
+        "base:bronze_dust": 16,
+        "base:clay": 16,
         "base:copper_ingot": 16,
         "base:tin_ingot": 16,
-        "base:iron_ingot": 16
+        "base:iron_ingot": 16,
+        "base:bronze_ingot": 16,
+        "base:fired_brick": 16
       },
       "ports": [
         {
@@ -1239,7 +1450,6 @@
         },
         {
           "face": "north",
-          "resource": "base:ore",
           "mode": "in",
           "rate": 4
         },
@@ -1250,18 +1460,6 @@
             0
           ],
           "face": "north",
-          "resource": "base:tin_ore",
-          "mode": "in",
-          "rate": 4
-        },
-        {
-          "cell": [
-            0,
-            1,
-            0
-          ],
-          "face": "west",
-          "resource": "base:iron_ore",
           "mode": "in",
           "rate": 4
         },
@@ -1272,7 +1470,6 @@
             0
           ],
           "face": "east",
-          "resource": "base:copper_ingot",
           "mode": "out",
           "rate": 4
         },
@@ -1283,18 +1480,6 @@
             0
           ],
           "face": "east",
-          "resource": "base:tin_ingot",
-          "mode": "out",
-          "rate": 4
-        },
-        {
-          "cell": [
-            1,
-            1,
-            0
-          ],
-          "face": "south",
-          "resource": "base:iron_ingot",
           "mode": "out",
           "rate": 4
         }
@@ -1440,11 +1625,10 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 4,
-        "base:stone": 6
+        "base:alloy_smelter_item": 1
       },
       "slots": {
-        "base:steam": 8000,
+        "base:steam": 16000,
         "base:copper_ingot": 16,
         "base:tin_ingot": 16,
         "base:bronze_ingot": 16
@@ -1458,7 +1642,6 @@
         },
         {
           "face": "north",
-          "resource": "base:copper_ingot",
           "mode": "in",
           "rate": 4
         },
@@ -1469,7 +1652,6 @@
             0
           ],
           "face": "north",
-          "resource": "base:tin_ingot",
           "mode": "in",
           "rate": 4
         },
@@ -1480,7 +1662,6 @@
             0
           ],
           "face": "east",
-          "resource": "base:bronze_ingot",
           "mode": "out",
           "rate": 4
         }
@@ -1598,16 +1779,16 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 4,
-        "base:stone": 4,
-        "base:log": 2
+        "base:forge_hammer_item": 1
       },
       "slots": {
         "base:steam": 8000,
         "base:bronze_ingot": 16,
         "base:iron_ingot": 16,
+        "base:tin_ingot": 16,
         "base:bronze_plate": 16,
-        "base:iron_plate": 16
+        "base:iron_plate": 16,
+        "base:tin_plate": 16
       },
       "ports": [
         {
@@ -1618,7 +1799,6 @@
         },
         {
           "face": "north",
-          "resource": "base:bronze_ingot",
           "mode": "in",
           "rate": 4
         },
@@ -1629,7 +1809,6 @@
             0
           ],
           "face": "north",
-          "resource": "base:iron_ingot",
           "mode": "in",
           "rate": 4
         },
@@ -1640,18 +1819,6 @@
             0
           ],
           "face": "east",
-          "resource": "base:bronze_plate",
-          "mode": "out",
-          "rate": 4
-        },
-        {
-          "cell": [
-            1,
-            0,
-            0
-          ],
-          "face": "south",
-          "resource": "base:iron_plate",
           "mode": "out",
           "rate": 4
         }
@@ -1776,6 +1943,148 @@
       ]
     },
     {
+      "id": "base:macerator",
+      "name": "研磨机",
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "cost": {
+        "base:macerator_item": 1
+      },
+      "slots": {
+        "base:steam": 8000,
+        "base:ore": 16,
+        "base:tin_ore": 16,
+        "base:iron_ore": 16,
+        "base:crushed": 16,
+        "base:tin_crushed": 16,
+        "base:iron_crushed": 16
+      },
+      "ports": [
+        {
+          "face": "west",
+          "resource": "base:steam",
+          "mode": "in",
+          "rate": 2000
+        },
+        {
+          "face": "north",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "north",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "cell": [
+            1,
+            0,
+            0
+          ],
+          "face": "east",
+          "mode": "out",
+          "rate": 4
+        }
+      ],
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0,
+            0.1
+          ],
+          "size": [
+            1.8,
+            0.8,
+            0.2
+          ],
+          "material": "concrete"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.75,
+            0,
+            0.44
+          ],
+          "size": [
+            1,
+            0.7,
+            0.48
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.75,
+            0,
+            0.78
+          ],
+          "size": [
+            0.76,
+            0.56,
+            0.2
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.75,
+            0,
+            0.89
+          ],
+          "size": [
+            0.56,
+            0.36,
+            0.02
+          ],
+          "material": "pit"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.1,
+            0,
+            0.4
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.6
+          ],
+          "material": "copper",
+          "color": "#c9924a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.33,
+            0,
+            0.3
+          ],
+          "size": [
+            0.14,
+            0.4,
+            0.2
+          ],
+          "material": "iron"
+        }
+      ]
+    },
+    {
       "id": "base:chest",
       "name": "青铜箱",
       "size": [
@@ -1784,35 +2093,41 @@
         1
       ],
       "cost": {
-        "base:bronze_plate": 1,
-        "base:log": 4
+        "base:chest_item": 1
       },
       "slots": {
+        "base:ore": 256,
+        "base:tin_ore": 256,
+        "base:iron_ore": 256,
+        "base:crushed": 256,
+        "base:tin_crushed": 256,
+        "base:iron_crushed": 256,
+        "base:copper_ingot": 256,
+        "base:tin_ingot": 256,
+        "base:bronze_ingot": 256,
+        "base:iron_ingot": 256,
         "base:bronze_plate": 256,
-        "base:iron_plate": 256
+        "base:iron_plate": 256,
+        "base:tin_plate": 256
       },
       "ports": [
         {
           "face": "west",
-          "resource": "base:bronze_plate",
+          "mode": "in",
+          "rate": 4
+        },
+        {
+          "face": "north",
           "mode": "in",
           "rate": 4
         },
         {
           "face": "east",
-          "resource": "base:bronze_plate",
           "mode": "out",
           "rate": 4
         },
         {
-          "face": "north",
-          "resource": "base:iron_plate",
-          "mode": "in",
-          "rate": 4
-        },
-        {
           "face": "south",
-          "resource": "base:iron_plate",
           "mode": "out",
           "rate": 4
         }
@@ -1978,6 +2293,16 @@
       }
     },
     {
+      "id": "base:draw_water",
+      "machine": "base:well",
+      "duration_ticks": 20,
+      "energy_per_tick": 0,
+      "inputs": {},
+      "outputs": {
+        "base:water": 1000
+      }
+    },
+    {
       "id": "base:smelt_copper",
       "machine": "base:furnace",
       "duration_ticks": 100,
@@ -2004,32 +2329,48 @@
       }
     },
     {
-      "id": "base:draw_water",
-      "machine": "base:well",
-      "duration_ticks": 20,
+      "id": "base:smelt_bronze",
+      "machine": "base:furnace",
+      "duration_ticks": 100,
       "energy_per_tick": 0,
-      "inputs": {},
+      "inputs": {
+        "base:bronze_dust": 1,
+        "base:log": 1
+      },
       "outputs": {
-        "base:water": 1000
+        "base:bronze_ingot": 1
+      }
+    },
+    {
+      "id": "base:smelt_brick",
+      "machine": "base:furnace",
+      "duration_ticks": 100,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:clay": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:fired_brick": 1
       }
     },
     {
       "id": "base:boil",
       "machine": "base:boiler",
-      "duration_ticks": 60,
+      "duration_ticks": 160,
       "energy_per_tick": 0,
       "inputs": {
-        "base:water": 1000,
+        "base:water": 2000,
         "base:log": 1
       },
       "outputs": {
-        "base:steam": 4000
+        "base:steam": 8000
       }
     },
     {
       "id": "base:steam_copper",
       "machine": "base:steam_furnace",
-      "duration_ticks": 40,
+      "duration_ticks": 50,
       "energy_per_tick": 0,
       "inputs": {
         "base:ore": 1,
@@ -2042,7 +2383,7 @@
     {
       "id": "base:steam_tin",
       "machine": "base:steam_furnace",
-      "duration_ticks": 40,
+      "duration_ticks": 50,
       "energy_per_tick": 0,
       "inputs": {
         "base:tin_ore": 1,
@@ -2053,9 +2394,61 @@
       }
     },
     {
+      "id": "base:steam_copper_crushed",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:crushed": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:copper_ingot": 1
+      }
+    },
+    {
+      "id": "base:steam_tin_crushed",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:tin_crushed": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:tin_ingot": 1
+      }
+    },
+    {
+      "id": "base:steam_bronze",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:bronze_dust": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:bronze_ingot": 1
+      }
+    },
+    {
+      "id": "base:steam_brick",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:clay": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:fired_brick": 1
+      }
+    },
+    {
       "id": "base:steam_iron",
       "machine": "base:steam_furnace",
-      "duration_ticks": 80,
+      "duration_ticks": 100,
       "energy_per_tick": 0,
       "inputs": {
         "base:iron_ore": 1,
@@ -2066,14 +2459,66 @@
       }
     },
     {
+      "id": "base:steam_iron_crushed",
+      "machine": "base:steam_furnace",
+      "duration_ticks": 100,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_crushed": 1,
+        "base:steam": 4000
+      },
+      "outputs": {
+        "base:iron_ingot": 1
+      }
+    },
+    {
+      "id": "base:grind_copper",
+      "machine": "base:macerator",
+      "duration_ticks": 200,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:ore": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:crushed": 2
+      }
+    },
+    {
+      "id": "base:grind_tin",
+      "machine": "base:macerator",
+      "duration_ticks": 200,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:tin_ore": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:tin_crushed": 2
+      }
+    },
+    {
+      "id": "base:grind_iron",
+      "machine": "base:macerator",
+      "duration_ticks": 200,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ore": 1,
+        "base:steam": 2000
+      },
+      "outputs": {
+        "base:iron_crushed": 2
+      }
+    },
+    {
       "id": "base:alloy_bronze",
       "machine": "base:alloy_smelter",
-      "duration_ticks": 60,
+      "duration_ticks": 100,
       "energy_per_tick": 0,
       "inputs": {
         "base:copper_ingot": 3,
         "base:tin_ingot": 1,
-        "base:steam": 4000
+        "base:steam": 8000
       },
       "outputs": {
         "base:bronze_ingot": 4
@@ -2082,48 +2527,50 @@
     {
       "id": "base:hammer_bronze",
       "machine": "base:forge_hammer",
-      "duration_ticks": 40,
+      "duration_ticks": 50,
       "energy_per_tick": 0,
       "inputs": {
         "base:bronze_ingot": 3,
-        "base:steam": 2000
+        "base:steam": 4000
       },
       "outputs": {
         "base:bronze_plate": 2
       }
     },
     {
-      "id": "base:hammer_iron",
+      "id": "base:hammer_tin",
       "machine": "base:forge_hammer",
-      "duration_ticks": 40,
+      "duration_ticks": 50,
       "energy_per_tick": 0,
       "inputs": {
-        "base:iron_ingot": 1,
-        "base:steam": 2000
+        "base:tin_ingot": 3,
+        "base:steam": 4000
       },
       "outputs": {
-        "base:iron_plate": 1
+        "base:tin_plate": 2
+      }
+    },
+    {
+      "id": "base:hammer_iron",
+      "machine": "base:forge_hammer",
+      "duration_ticks": 50,
+      "energy_per_tick": 0,
+      "inputs": {
+        "base:iron_ingot": 3,
+        "base:steam": 4000
+      },
+      "outputs": {
+        "base:iron_plate": 2
       }
     }
   ],
   "crafts": [
     {
-      "id": "base:craft_hammer",
-      "time": 60,
-      "inputs": {
-        "base:log": 1,
-        "base:stone": 2
-      },
-      "outputs": {
-        "base:hammer": 1
-      },
-      "station": "base:bench"
-    },
-    {
       "id": "base:craft_axe",
       "time": 60,
       "inputs": {
-        "base:log": 3
+        "base:flint": 2,
+        "base:log": 1
       },
       "outputs": {
         "base:axe": 1
@@ -2134,7 +2581,8 @@
       "id": "base:craft_pickaxe",
       "time": 60,
       "inputs": {
-        "base:log": 3
+        "base:flint": 3,
+        "base:log": 1
       },
       "outputs": {
         "base:pickaxe": 1
@@ -2142,13 +2590,38 @@
       "station": "base:bench"
     },
     {
-      "id": "base:craft_wrench",
-      "time": 100,
+      "id": "base:craft_mortar",
+      "time": 60,
       "inputs": {
-        "base:bronze_plate": 4
+        "base:flint": 1,
+        "base:stone": 2
       },
       "outputs": {
-        "base:wrench": 1
+        "base:mortar": 1
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_hammer",
+      "time": 80,
+      "inputs": {
+        "base:bronze_ingot": 3,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:hammer": 1
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_file",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:file": 1
       },
       "station": "base:bench",
       "tools": [
@@ -2156,16 +2629,64 @@
       ]
     },
     {
-      "id": "base:craft_bronze",
+      "id": "base:craft_saw",
       "time": 80,
       "inputs": {
-        "base:copper_ingot": 3,
-        "base:tin_ingot": 1
+        "base:bronze_plate": 2,
+        "base:log": 1
       },
       "outputs": {
-        "base:bronze_ingot": 4
+        "base:saw": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_wrench",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 2
+      },
+      "outputs": {
+        "base:wrench": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_dust",
+      "time": 60,
+      "inputs": {
+        "base:ore": 3,
+        "base:tin_ore": 1
+      },
+      "outputs": {
+        "base:bronze_dust": 3
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:mortar"
+      ]
+    },
+    {
+      "id": "base:craft_plank",
+      "time": 30,
+      "inputs": {
+        "base:log": 1
+      },
+      "outputs": {
+        "base:plank": 2
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:saw"
+      ]
     },
     {
       "id": "base:craft_bronze_plate",
@@ -2182,13 +2703,13 @@
       ]
     },
     {
-      "id": "base:craft_fitting",
-      "time": 40,
+      "id": "base:craft_tin_plate",
+      "time": 60,
       "inputs": {
-        "base:bronze_plate": 1
+        "base:tin_ingot": 2
       },
       "outputs": {
-        "base:pipe_fitting": 4
+        "base:tin_plate": 1
       },
       "station": "base:bench",
       "tools": [
@@ -2210,6 +2731,128 @@
       ]
     },
     {
+      "id": "base:craft_bronze_rod",
+      "time": 40,
+      "inputs": {
+        "base:bronze_ingot": 1
+      },
+      "outputs": {
+        "base:bronze_rod": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_bolt",
+      "time": 30,
+      "inputs": {
+        "base:bronze_rod": 1
+      },
+      "outputs": {
+        "base:bronze_bolt": 2
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:saw"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_gear",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 2,
+        "base:bronze_rod": 2
+      },
+      "outputs": {
+        "base:bronze_gear": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_pipe",
+      "time": 60,
+      "inputs": {
+        "base:bronze_plate": 1
+      },
+      "outputs": {
+        "base:bronze_pipe": 4
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_firebox",
+      "time": 80,
+      "inputs": {
+        "base:fired_brick": 4,
+        "base:bronze_plate": 2
+      },
+      "outputs": {
+        "base:firebox": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_hull",
+      "time": 100,
+      "inputs": {
+        "base:bronze_plate": 4,
+        "base:bronze_bolt": 4
+      },
+      "outputs": {
+        "base:bronze_hull": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_piston",
+      "time": 80,
+      "inputs": {
+        "base:bronze_pipe": 1,
+        "base:bronze_rod": 2,
+        "base:bronze_plate": 1
+      },
+      "outputs": {
+        "base:piston": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_grinder",
+      "time": 80,
+      "inputs": {
+        "base:bronze_gear": 2,
+        "base:flint": 4
+      },
+      "outputs": {
+        "base:grinder": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
       "id": "base:craft_circuit",
       "time": 200,
       "inputs": {
@@ -2221,6 +2864,104 @@
         "base:circuit": 1
       },
       "station": "base:bench"
+    },
+    {
+      "id": "base:craft_boiler",
+      "time": 120,
+      "inputs": {
+        "base:firebox": 1,
+        "base:bronze_plate": 2,
+        "base:bronze_pipe": 2
+      },
+      "outputs": {
+        "base:boiler_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_steam_furnace",
+      "time": 120,
+      "inputs": {
+        "base:firebox": 2,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:steam_furnace_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_alloy_smelter",
+      "time": 120,
+      "inputs": {
+        "base:firebox": 2,
+        "base:bronze_plate": 2,
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:alloy_smelter_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_forge_hammer",
+      "time": 120,
+      "inputs": {
+        "base:bronze_hull": 1,
+        "base:piston": 1,
+        "base:iron_plate": 2,
+        "base:bronze_pipe": 2
+      },
+      "outputs": {
+        "base:forge_hammer_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_macerator",
+      "time": 120,
+      "inputs": {
+        "base:bronze_hull": 1,
+        "base:piston": 1,
+        "base:grinder": 1,
+        "base:bronze_pipe": 2
+      },
+      "outputs": {
+        "base:macerator_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_chest",
+      "time": 100,
+      "inputs": {
+        "base:plank": 4,
+        "base:bronze_plate": 2,
+        "base:bronze_bolt": 4
+      },
+      "outputs": {
+        "base:chest_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ]
     }
   ],
   "spots": [
@@ -2317,6 +3058,134 @@
           ],
           "material": "concrete",
           "color": "#767a78"
+        }
+      ]
+    },
+    {
+      "id": "base:gravel",
+      "name": "砾石滩",
+      "class": "stone",
+      "hand": true,
+      "time": 60,
+      "yields": {
+        "base:flint": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.05
+          ],
+          "size": [
+            0.84,
+            0.8,
+            0.1
+          ],
+          "material": "concrete",
+          "color": "#8a8d8a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.2,
+            0.12,
+            0.14
+          ],
+          "size": [
+            0.22,
+            0.18,
+            0.1
+          ],
+          "material": "concrete",
+          "color": "#4f535c"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.18,
+            -0.16,
+            0.13
+          ],
+          "size": [
+            0.18,
+            0.2,
+            0.08
+          ],
+          "material": "concrete",
+          "color": "#5a5f6b"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.16,
+            0.2,
+            0.12
+          ],
+          "size": [
+            0.14,
+            0.12,
+            0.06
+          ],
+          "material": "concrete",
+          "color": "#6b6f78"
+        }
+      ]
+    },
+    {
+      "id": "base:claypit",
+      "name": "黏土坑",
+      "class": "stone",
+      "hand": true,
+      "time": 60,
+      "yields": {
+        "base:clay": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.06
+          ],
+          "size": [
+            0.84,
+            0.8,
+            0.12
+          ],
+          "material": "concrete",
+          "color": "#8f97ab"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.06,
+            -0.04,
+            0.13
+          ],
+          "size": [
+            0.5,
+            0.44,
+            0.04
+          ],
+          "material": "pit"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.24,
+            0.2,
+            0.17
+          ],
+          "size": [
+            0.2,
+            0.18,
+            0.1
+          ],
+          "material": "concrete",
+          "color": "#a3abbf"
         }
       ]
     },
@@ -2537,7 +3406,7 @@
     {
       "id": "base:q02_bench",
       "name": "工作台",
-      "text": "在下面的物品栏里选工作台，放到地图上。手工合成大多要在它上面做。",
+      "text": "在下面的物品栏里选工作台，放到地图上。工具、零件和机器都在它上面做。",
       "after": [
         "base:q01_wood"
       ],
@@ -2548,7 +3417,7 @@
     {
       "id": "base:q03_tools",
       "name": "镐和斧",
-      "text": "打开「合成」做一把镐、一把斧。在库存里点一下工具，它就进了左边的工具栏。",
+      "text": "空手在砾石滩捡燧石，打开「合成」做一把镐、一把斧。在库存里点一下工具，它就进了左边的工具栏。",
       "after": [
         "base:q02_bench"
       ],
@@ -2582,34 +3451,47 @@
       }
     },
     {
-      "id": "base:q06_ingots",
-      "name": "炼锭",
-      "text": "点开石炉，把矿石和原木「放」进去，它自己挑能炼的配方。炼好的锭「取」回库存。",
+      "id": "base:q06_bronze",
+      "name": "青铜",
+      "text": "做一个研钵，把 3 块铜矿和 1 块锡矿捣成 3 份青铜粉。点开石炉，把青铜粉和原木「放」进去，炼好的青铜锭「取」回库存。",
       "after": [
         "base:q05_furnace"
       ],
       "have": {
-        "base:copper_ingot": 3,
-        "base:tin_ingot": 1
+        "base:bronze_ingot": 3
       }
     },
     {
-      "id": "base:q07_bronze",
-      "name": "青铜板",
-      "text": "在工作台上用铜锭和锡锭合成青铜锭，做一把锤，再用锤把青铜锭敲成青铜板。",
+      "id": "base:q07_plate",
+      "name": "锤和板",
+      "text": "零件不能空手做，各有各的工具。用 3 块青铜锭做一把锤，再用锤把青铜锭敲成青铜板。",
       "after": [
-        "base:q06_ingots"
+        "base:q06_bronze"
       ],
       "have": {
+        "base:hammer": 1,
         "base:bronze_plate": 1
       }
     },
     {
-      "id": "base:q08_steam",
-      "name": "蒸汽",
-      "text": "放一口水井和一台青铜锅炉。用锤把青铜板敲成管件，铺流体管道把井的东面接到锅炉的西面，再往锅炉里放原木。",
+      "id": "base:q08_tools",
+      "name": "锉、锯和扳手",
+      "text": "锉把锭锉成杆，锯把杆锯成螺栓、把原木锯成木板，扳手弯管、装机器。三样都用青铜板做。",
       "after": [
-        "base:q07_bronze"
+        "base:q07_plate"
+      ],
+      "have": {
+        "base:file": 1,
+        "base:saw": 1,
+        "base:wrench": 1
+      }
+    },
+    {
+      "id": "base:q09_steam",
+      "name": "蒸汽",
+      "text": "在黏土坑挖黏土，放进石炉烧成砖。4 块砖和 2 块青铜板砌一个炉膛，再加板和管装成青铜锅炉。放一口水井，铺流体管道把井的东面接到锅炉的西面，往锅炉里放原木。",
+      "after": [
+        "base:q08_tools"
       ],
       "build": {
         "base:well": 1,
@@ -2617,63 +3499,71 @@
       }
     },
     {
-      "id": "base:q09_steam_furnace",
+      "id": "base:q10_steam_furnace",
       "name": "蒸汽熔炉",
-      "text": "用流体管道把锅炉东面的蒸汽接到蒸汽熔炉的西面。它炼矿不烧原木，铁矿只有它炼得了。",
+      "text": "两个炉膛加青铜管装成蒸汽熔炉，用流体管道把锅炉东面的蒸汽接到它的西面。一根原木的蒸汽够它炼 4 件，铁矿只有它炼得了。",
       "after": [
-        "base:q08_steam"
+        "base:q09_steam"
       ],
       "build": {
         "base:steam_furnace": 1
       }
     },
     {
-      "id": "base:q10_line",
-      "name": "青铜产线",
-      "text": "放下合金炉、蒸汽锻锤和青铜箱，接上蒸汽，再用物品管道把熔炉的锭送进合金炉、合金炉接锻锤、锻锤接箱子。往熔炉里放矿，青铜板就自己进箱子。",
+      "id": "base:q11_alloy",
+      "name": "合金炉",
+      "text": "石炉炼出铜锭和锡锭，合金炉把 3 铜 1 锡炼成 4 块青铜，不再像研钵那样亏一份。它吃蒸汽很凶，一台锅炉喂不饱。",
       "after": [
-        "base:q09_steam_furnace"
+        "base:q10_steam_furnace"
       ],
       "build": {
-        "base:alloy_smelter": 1,
-        "base:forge_hammer": 1,
+        "base:alloy_smelter": 1
+      }
+    },
+    {
+      "id": "base:q12_hammer",
+      "name": "蒸汽锻锤",
+      "text": "青铜板加螺栓铆成机壳，管、杆和板装成活塞，再加两块铁板装成蒸汽锻锤。手敲 2 锭出 1 板，它 3 锭出 2 板。",
+      "after": [
+        "base:q10_steam_furnace"
+      ],
+      "build": {
+        "base:forge_hammer": 1
+      }
+    },
+    {
+      "id": "base:q13_macerator",
+      "name": "研磨机",
+      "text": "两个青铜齿轮嵌上燧石做成碾轮，和机壳、活塞装成研磨机。一块矿磨成两份碎矿，每份都能炼一块锭。",
+      "after": [
+        "base:q12_hammer"
+      ],
+      "build": {
+        "base:macerator": 1
+      }
+    },
+    {
+      "id": "base:q14_line",
+      "name": "青铜产线",
+      "text": "用物品管道把研磨机、蒸汽熔炉、合金炉、锻锤和青铜箱接起来。机器的物品口不挑东西，配方用得上的才收。往研磨机里放矿，青铜板就自己进箱子。",
+      "after": [
+        "base:q11_alloy",
+        "base:q13_macerator"
+      ],
+      "build": {
         "base:chest": 1
       }
     },
     {
-      "id": "base:q11_iron",
-      "name": "铁板",
-      "text": "挖铁矿露头，在蒸汽熔炉里炼成铁锭，交给蒸汽锻锤锻成铁板，或者用锤手敲。",
-      "after": [
-        "base:q09_steam_furnace"
-      ],
-      "have": {
-        "base:iron_plate": 2
-      }
-    },
-    {
-      "id": "base:q12_circuit",
+      "id": "base:q15_circuit",
       "name": "基础电路",
-      "text": "在工作台上用铁板、铜锭和青铜板做一块基础电路。",
+      "text": "在工作台上用铁板、铜锭和青铜板做一块基础电路。有了它，低压电的设备就出现在物品栏里。",
       "after": [
-        "base:q10_line",
-        "base:q11_iron"
+        "base:q12_hammer"
       ],
       "have": {
         "base:circuit": 1
       }
-    },
-    {
-      "id": "base:lv",
-      "name": "低压电",
-      "text": "交出 4 块基础电路，低压电的设备就解锁了。",
-      "after": [
-        "base:q12_circuit"
-      ],
-      "have": {
-        "base:circuit": 4
-      },
-      "deliver": true
     }
   ]
 }

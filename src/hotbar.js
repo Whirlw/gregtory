@@ -19,7 +19,7 @@ export function hotbar(registry,reg,art,models,pick,economy){
   return slots.length?'储存 '+slots.map(id=>reg.resources[id].name).join('、'):'展示设施 · 未接入电网'
  }
  const price=cost=>economy&&Object.keys(cost??{}).length?' · 造价 '+amounts(cost):''
- const thumbs=thumbnails(models),slots=[]
+ const thumbs=thumbnails(models),small=thumbnails(models,16),slots=[]
  function tip(target,title,text){
   target.onpointerenter=target.onfocus=()=>{
    const b=document.createElement('b'),span=document.createElement('span')
@@ -38,6 +38,12 @@ export function hotbar(registry,reg,art,models,pick,economy){
   button.append(canvas,document.createElement('kbd'),document.createElement('i'))
   button.onclick=()=>pick(id)
   button.cost=Object.entries(cost??{});button.unlock=unlock??[]
+  // 造价只是一件同名物品的机器：这件物品没写图标时，图标就是这台机器的缩略图。
+  const [[r,n]=[]]=button.cost
+  if(item&&button.cost.length===1&&n===1&&!reg.resources[r].icon){
+   const c=document.createElement('canvas')
+   small.draw(item,c);art.put(r,c)
+  }
   tip(button,name,text+price(cost))
   slots.push(button)
  }
@@ -47,7 +53,7 @@ export function hotbar(registry,reg,art,models,pick,economy){
   const fluid=h.carries==='fluid'
   slot(id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,models.hatch(id),h.cost,h.unlock)
  }
- thumbs.dispose()
+ thumbs.dispose();small.dispose()
  $('slots').append(...slots)
  // 数字键按看得见的格子编号。
  const number=()=>slots.filter(b=>!b.hidden).forEach((b,n)=>b.querySelector('kbd').textContent=n<9?n+1:n===9?0:'')
