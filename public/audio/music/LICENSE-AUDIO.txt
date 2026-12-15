@@ -1,6 +1,9 @@
 first-light.mp3 (晨雾)
 stone-and-fire.mp3 (石与火)
 first-steam.mp3 (汽笛)
+bronze-line.mp3 (青铜流水线)
+blast-furnace.mp3 (炉火通明)
+low-voltage.mp3 (低压)
 
 These files are NOT released under CC0 or any Creative Commons license, and
 they are NOT covered by any open source license that applies to the rest of
