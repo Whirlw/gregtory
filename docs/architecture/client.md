@@ -16,7 +16,8 @@
 | `device.js` | 设备检查、六面端口编辑（资源一栏可选「任意物品」，即通用物品口）、舱位上装拆舱室；场景有库存时物品后面跟「取」「放」按钮 |
 | `hotbar.js` | 底部物品栏：管道、机器和舱室的格子、缩略图、悬停说明；场景有库存时说明里写造价，格子右下角标库存够造几个 |
 | `creative.js` | 创造物品栏，只在场景带 `creative` 时建：列出全部以件计的物品，点一下发 `give` 或 `void` |
-| `sound.js` | 提示音、背景音乐和声音面板。`main.js` 用 `sound.cue(事)` 报发生了什么，放哪个文件写在 `public/audio/audio.json`；`send` 按命令记下该放的声音，回执到了才放，见 [ADR-0018](../decisions/0018-sound-sources-and-mix.md) |
+| `ambient.js` | 世界的声音：按镜头位置算每种机器声和野外声现在多响、偏左偏右，交给 `sound.bed` 放，见 [ADR-0019](../decisions/0019-world-sound-by-kind.md) |
+| `sound.js` | 提示音、背景音乐、循环声的播放和声音面板。`main.js` 用 `sound.cue(事)` 报发生了什么，放哪个文件写在 `public/audio/audio.json`；`send` 按命令记下该放的声音，回执到了才放，见 [ADR-0018](../decisions/0018-sound-sources-and-mix.md) |
 | `pixel.js` | 界面像素的大小：整页按整数界面像素排版，由 `body` 上的一次缩放变换放大 |
 | `lab.js` | M0 实验和注册表加载，见[运行时与协议](runtime.md) |
 | `content/validate.js` | 校验自定义机器的 `parts` 模型 |

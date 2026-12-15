@@ -23,7 +23,7 @@ node scripts/core.js test -p sim-core --test live bypass_across_three_layers
 node scripts/core.js test -p sim-core --test production
 ```
 
-`parity.js` 和 `check.js` 不会自己构建：前者读现有的 `public/core.wasm`，后者读现有的 `dist/`。
+`npm run build` 要先配置 `FACTORY_SOUNDS`，只跑测试设成 `none` 就行，见[生产构建](../getting-started/build-and-run.md#生产构建)。`parity.js` 和 `check.js` 不会自己构建：前者读现有的 `public/core.wasm`，后者读现有的 `dist/`。
 
 ## 提交前跑什么
 

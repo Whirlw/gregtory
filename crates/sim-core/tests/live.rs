@@ -220,6 +220,25 @@ fn shared_segment_caps_throughput() {
     );
 }
 #[test]
+fn busy_lists_machines_at_work() {
+    let mut f = sim();
+    run(&mut f, 400);
+    let busy = f.busy();
+    assert!(!busy.is_empty());
+    // Every machine listed has a batch on, unless it is about to start the next one.
+    for &i in &busy {
+        let v = f.status(Some(i));
+        assert_eq!(v["anchor"], i);
+        assert!(v["job"]["remaining"].as_u64().unwrap() > 0 || v["job"]["reason"].is_null());
+    }
+    // A stopped machine finishes its batch and drops out.
+    let i = busy[0];
+    f.stop(i).unwrap();
+    assert!(f.busy().contains(&i) || f.status(Some(i))["job"]["remaining"] == 0);
+    run(&mut f, 1200);
+    assert!(!f.busy().contains(&i));
+}
+#[test]
 fn flows_report_per_window() {
     let mut f = sim();
     run(&mut f, 2400);

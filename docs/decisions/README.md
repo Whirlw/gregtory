@@ -33,6 +33,8 @@
 | [0016](0016-flat-ground-floors-and-rock-cells.md) | 地基是平的，河是地板，山是一格一格的岩体：不做体素地形 | 已生效 |
 | [0017](0017-world-height-from-scenario-and-packs.md) | 世界的高度由场景和数据包一起定，开局地图 64 层；高的世界里层级栏、镜头和山的画法 | 已生效 |
 | [0018](0018-sound-sources-and-mix.md) | 声音分三个来源：uisfx、Suno、Sonniss；播放自己写 | 已生效 |
+| [0019](0019-world-sound-by-kind.md) | 世界的声音按种类合成一份，听者是镜头；核心每秒报开工的机器 | 已生效 |
+| [0020](0020-world-sounds-outside-repo.md) | 世界音效不进仓库，用脚本从素材包剪，构建时从 `FACTORY_SOUNDS` 指的文件夹取 | 已生效 |
 
 ## 相关文档
 

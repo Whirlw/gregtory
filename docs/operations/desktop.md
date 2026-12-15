@@ -11,7 +11,7 @@
 npm run desktop
 ```
 
-先 `npm run build`，再用 MSVC 工具链编译 `crates/desktop`，生成 `release/分层工厂.exe`。双击即在独立窗口里运行，不需要浏览器、Node 或 Rust。Windows 11 自带 WebView2，Windows 10 要装 WebView2 运行时。
+先 `npm run build`（要先配置 `FACTORY_SOUNDS`，见[生产构建](../getting-started/build-and-run.md#生产构建)），再用 MSVC 工具链编译 `crates/desktop`，生成 `release/分层工厂.exe`。双击即在独立窗口里运行，不需要浏览器、Node 或 Rust。Windows 11 自带 WebView2，Windows 10 要装 WebView2 运行时。
 
 项目本地 `.tools` 带了 1.90 MSVC 工具链，`scripts/core.js` 只在构建桌面版时切到它，输出放在 `target/desktop`（[ADR 0005](../decisions/0005-desktop-msvc.md)）。
 

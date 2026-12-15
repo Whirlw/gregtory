@@ -96,7 +96,8 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     status["harvest"] = h
                 }
                 if let Some(flows) = sim.flows() {
-                    status["flows"] = flows
+                    status["flows"] = flows;
+                    status["busy"] = json!(sim.busy())
                 }
                 if let Some(i) = cmd["monitor"].as_u64() {
                     let i = usize::try_from(i).unwrap_or(usize::MAX);

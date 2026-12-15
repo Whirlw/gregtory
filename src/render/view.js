@@ -530,6 +530,8 @@ void main(){
    if(p){[angle,tilt,zoom,cx,cy]=p;resize()}
    return [angle,tilt,zoom,cx,cy,width,height]
   },
+  // 听声音的位置：镜头中心的格坐标、看的高度（层）、转角，和画面横向半边放得下几格。
+  ear:()=>[cx,cy,focus,angle,camera.right],
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
 }
 // 调试计时：编号缓冲、阴影图、主画面、叠加层、网格和虚影五遍，各记本帧的绘制次数、三角形和毫秒数，毫秒另记最近 60 个里的最大值。

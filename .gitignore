@@ -6,6 +6,11 @@ dist/
 public/core.wasm
 release/
 
+# 本机的环境变量；采集、机器和野外的音效授权不许单独分发，放在仓库外面（ADR-0020）。
+.env.local
+/sounds/
+public/audio/world/
+
 # Claude Code 的本机配置只留在本机；项目说明 AGENTS.md、子代理定义 .claude/agents/ 进仓库。
 /.claude/*
 !/.claude/agents/

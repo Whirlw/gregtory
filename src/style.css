@@ -141,7 +141,7 @@ progress::-moz-progress-bar{background:var(--acc)}
 .narrow #mint>#mintList{grid-template-columns:repeat(6,28px)}
 #mintList p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);line-height:12px}
 #mintList p:first-child{margin-top:0}
-/* 声音面板：三条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
+/* 声音面板：四条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
 #sound{flex:none;display:grid;gap:4px}
 #soundRows{display:grid;gap:4px}
 #soundRows label{display:flex;gap:8px;line-height:16px}

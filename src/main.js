@@ -10,6 +10,7 @@ import {inspector} from './device.js'
 import {hotbar} from './hotbar.js'
 import {conjurer} from './creative.js'
 import {createSound} from './sound.js'
+import {ambient} from './ambient.js'
 import {wheel} from './wheel.js'
 import * as icons from './icons.js'
 import './style.css'
@@ -69,7 +70,8 @@ const {state,chunks}=view
 // 测试场景里按钮收起，由面板上自己的开关管（见 swatch.js）。
 const prefs='factory.settings.v1',settings=(()=>{try{return JSON.parse(localStorage.getItem(prefs))??{}}catch{return {}}})()
 const keep=()=>{try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}}
-const sound=createSound(settings.sound={on:true,all:80,music:60,ui:60,...settings.sound},keep)
+const sound=createSound(settings.sound={on:true,all:80,music:60,ui:60,world:80,...settings.sound},keep)
+const din=lab?null:ambient(sound,view,registry,reg,land)
 function motion(on){
  $('motion').setAttribute('aria-pressed',on)
  if(!lab)view.animate(on)
@@ -349,9 +351,18 @@ function recipes(){
   return [head,row]
  }))
 }
+// 手工做着东西时，隔四到七秒锯一下；队列空了或卡住了就不响。
+let saw=0,left
+function toil(wait){
+ const now=performance.now(),o=queue[0],going=o&&!wait&&o.left!==left
+ left=o?.left
+ if(!o||wait)saw=0
+ else if(going&&!saw)saw=now+400
+ else if(going&&now>saw){sound.cue('craft');saw=now+4000+Math.random()*3000}
+}
 function line(next,wait){
  if(!next)return
- queue=next
+ queue=next;toil(wait)
  const text=JSON.stringify([queue,wait])
  if(text===lined)return
  lined=text
@@ -370,12 +381,24 @@ function line(next,wait){
 }
 // 采集要时间：正在采的资源点头顶一根进度条，随状态更新，4 档、每档 4 像素。
 // 整页按 grid.u 缩放过，页面坐标要换算回界面像素。
+let swing=null
 function reap(p){
  const r=$('reap');r.hidden=!p
+ strike(p)
  if(!p)return
  const [w,d]=chunks.spots.get(p.cell)?.size??[1,1],[x,y]=view.screen(p.cell,[(w-1)/2,(d-1)/2]),f=r.parentElement.getBoundingClientRect()
  r.style.left=Math.round((x-f.left)/grid.u)+'px';r.style.top=Math.round((y-f.top)/grid.u)+'px'
  r.firstChild.style.width=Math.round((1-p.left/p.time)*4)*4+'px'
+}
+// 采着的时候每 0.7 秒一下：斧子砍木头，空手扯树枝，徒手能采的黏土和砾石是挖，其余是敲石头。模拟停住时不响。
+function strike(p){
+ if(!p){if(swing)clearInterval(swing.timer);swing=null;return}
+ const key=p.cell+(p.tool??'')
+ if(swing?.key===key){swing.left=p.left;return}
+ clearInterval(swing?.timer)
+ const s=chunks.spots.get(p.cell),cue=s?.class==='wood'?p.tool?'chop':'pull':s?.hand?'dig':'mine',one=swing={key,left:p.left}
+ const hit=()=>{if(one.left!==one.was){one.was=one.left;sound.cue(cue)}}
+ hit();one.timer=setInterval(hit,700)
 }
 // 采完一份：进了库存就报采到什么；库存满了或工具没了，这一份作废。
 function reaped(h){
@@ -383,7 +406,7 @@ function reaped(h){
  // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
  if(h.gone){chunks.dig(h.cell);ghost()}
  const s=reg.spots[h.spot],got='+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
- notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error?'blocked':h.broke?'broke':'gain')
+ notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error?'blocked':h.broke?'broke':s.class==='wood'?'wood':'stone')
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
@@ -428,7 +451,7 @@ const post=lab?()=>false:connect(data=>{
   if(data.seen){seen=null;learned=null;done=new Set;learn(data.seen,data.quests)}
  }
  const count=chunks.patch({...data,spots:data.spots?.map(([i,id])=>[i,reg.spots[id]])})
- storeys=null
+ storeys=null;din?.patch(data.base===null)
  view.calm(data.edits.map(e=>e[0]))
  $('revision').textContent='v'+data.version+' · 更新 '+count+' 块'
  $('revision').title='拓扑检查 '+data.visited+' 格'
@@ -440,11 +463,12 @@ const post=lab?()=>false:connect(data=>{
  listed='';recipes()
 },err=>(doing=null,notify)(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
  if(s.flows)view.flows(s.flows)
+ if(s.busy)din?.busy(s.busy)
  // 队列里的件数在状态里变少，就是刚做好了一件；取消的回执不走这里。
  const due=s.queue?.reduce((n,o)=>n+o.count,0)
  if(due<queue.reduce((n,o)=>n+o.count,0))sound.cue('made')
  ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
- view.run(pace>0)
+ view.run(pace>0);din?.run(pace>0)
  const tracked=Object.entries(s.inventory??{})[0]
  if(tracked){
   const r=reg.resources[tracked[0]]
@@ -457,7 +481,9 @@ const post=lab?()=>false:connect(data=>{
 // 拆东西和采集带上手里的工具，核心据此判断拆不拆得动、采不采得了、扣谁的耐久。
 // 每种命令做成了放什么声音，等回执到了才放。
 let doing=null
-const noise=({op,edits,hatch})=>op==='edit'?edits.every(e=>!e[1])?'remove':edits.every(([i,id])=>chunks.cells[i]===id)?'link':'place':op==='hatch'?hatch?'place':'remove':{port:'link',stop:'mode',undo:'undo',take:'take',put:'put',give:'take',void:'put',craft:'queue',cancel:'cancel',gather:'mode'}[op]
+// 占两格以上的机器落地沉得多；木头做的（工作台）还是普通的一声。
+const heavy=m=>m.class!=='wood'&&(m.size??[1]).reduce((a,b)=>a*b,1)>1
+const noise=({op,edits,hatch})=>op==='edit'?edits.every(e=>!e[1])?'remove':edits.every(([i,id])=>chunks.cells[i]===id)?'link':edits.some(([,id])=>id&&heavy(registry[id]))?'thud':'place':op==='hatch'?hatch?'place':'remove':{port:'link',stop:'mode',undo:'undo',take:'take',put:'put',give:'take',void:'put',craft:'queue',cancel:'cancel'}[op]
 function send(cmd){
  const sent=post(hand&&['edit','hatch','gather'].includes(cmd.op)?{...cmd,tool:hand}:cmd)
  // 选中和调速没有回执。按钮上的命令不再补按键声。

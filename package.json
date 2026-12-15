@@ -10,6 +10,7 @@
     "build": "node scripts/core.js && vite build",
     "art": "node scripts/art.js",
     "sfx": "node scripts/sfx.js",
+    "cut": "node scripts/cut.js",
     "docs": "node scripts/docs.js",
     "test": "node scripts/docs.js --check && node scripts/core.js test && npm run build && node scripts/parity.js && node scripts/check.js",
     "prototype:build": "node build.js",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "esbuild": "^0.27.7",
     "playwright": "^1.66.0",
-    "uisfx": "0.4.0"
+    "uisfx": "0.4.0",
+    "wasm-media-encoders": "^0.7.0"
   }
 }

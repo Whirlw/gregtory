@@ -14,7 +14,7 @@
 
 - **cargo 一律走 `node scripts/core.js <cargo 参数>`**。项目内有 `.tools` 工具链时它切到 `.tools`（Windows GNU 1.90.0），此时不要直接调用 `cargo`。不带参数时构建 `public/core.wasm`。
 - `npm run dev`：构建 WASM 后在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新即可。`npm run play`（「开始游戏.cmd」）在服务已开时只打开浏览器。
-- `npm run build`：重建 WASM，再 `vite build` 到 `dist/`。
+- `npm run build`：重建 WASM，再 `vite build` 到 `dist/`。世界音效不在仓库里，要先用环境变量 `FACTORY_SOUNDS`（可写在 `.env.local`）指明文件夹，没有就设 `none`；文件用 `npm run cut` 从素材包剪，配方在 `scripts/cut.js`，见 `docs/operations/audio.md`。不要把这些 mp3 提交进来。
 - `npm test`：文档检查、`cargo test`、构建、`scripts/parity.js`、`scripts/check.js`（Playwright，需要本机 Chrome，会覆盖 `previews/` 截图）。`parity.js` 读现有的 `public/core.wasm`，`check.js` 读现有的 `dist/`，单独跑前先构建。
 - 单个 Rust 测试：`node scripts/core.js test -p sim-core --test live bypass_across_three_layers`。
 - `npm run docs` 重新生成 `docs/INDEX.md`；`npm run docs -- --check` 检查索引、相对链接和锚点。

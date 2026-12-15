@@ -1769,6 +1769,20 @@ impl Live {
         }
         Some(json!(list))
     }
+    // Anchors of the machines at work: in a batch, or able to start one on the next tick,
+    // so a machine running back to back never drops out between two batches.
+    pub fn busy(&self) -> Vec<usize> {
+        let works = |u: &Unit| {
+            u.job
+                .as_ref()
+                .is_some_and(|j| j.remaining > 0 || !u.stopped && startable(j, &u.slots))
+        };
+        self.active
+            .iter()
+            .copied()
+            .filter(|&i| works(self.unit(i)))
+            .collect()
+    }
     pub fn inventory(&self, i: usize) -> Value {
         if let Some(a) = self.anchor(i) {
             let u = self.unit(a);

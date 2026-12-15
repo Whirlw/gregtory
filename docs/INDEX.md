@@ -65,6 +65,8 @@
 - [ADR-0016：地基是平的，河是地板，山是一格一格的岩体](decisions/0016-flat-ground-floors-and-rock-cells.md)
 - [ADR-0017：世界的高度由场景和数据包一起定，开局地图 64 层](decisions/0017-world-height-from-scenario-and-packs.md)
 - [ADR-0018：声音分三个来源，自己写播放，不用音效库的运行时](decisions/0018-sound-sources-and-mix.md)
+- [ADR-0019：世界的声音按种类合成一份，听者是镜头](decisions/0019-world-sound-by-kind.md)
+- [ADR-0020：世界音效不进仓库，仓库里放剪辑脚本，构建时从环境变量指的文件夹取](decisions/0020-world-sounds-outside-repo.md)
 
 ## 游戏设计（design/）
 

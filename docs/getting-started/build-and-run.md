@@ -44,9 +44,12 @@ node scripts/core.js fmt
 
 - 只监听 127.0.0.1，端口 5180；依赖预构建只扫 `index.html`（`vite.config.js`）。
 - WASM 只在启动时重建，改了 Rust 要重启开发服务。改 `public/` 下的 JSON 刷新页面即可。
+- 没配置 `FACTORY_SOUNDS` 时照常启动，只是没有采集、机器和野外的声音。
 - 插件 `scripts/adb.js` 给连上的安卓设备补做 `adb reverse`，手机也能访问 localhost:5180，见[手机真机调试](../operations/phone.md)。
 
 ## 生产构建
+
+先配置环境变量 `FACTORY_SOUNDS`，指向放采集、机器和野外音效的文件夹。文件用 `npm run cut` 从 Sonniss 的素材包剪出来；不想下素材就设成 `none`，构建出来的版本没有这些音效。没设会报错停下。步骤见[配置音效文件夹](../operations/audio.md#配置音效文件夹)。
 
 `npm run build` 重建 WASM，再 `vite build` 输出到 `dist/`。用任意 HTTP 服务在站点根目录托管 `dist/`，确保 `.wasm` 以 `application/wasm` 发送。
 

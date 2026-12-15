@@ -13,23 +13,55 @@
 | --- | --- | --- |
 | 界面和操作的提示音 | [uisfx](https://github.com/romainsimon/uisfx) 的 `mechanical` 音色包 | 已接上 |
 | 背景音乐 | Suno 付费会员期内生成并下载 | 已有「晨雾」「石与火」「汽笛」，另外三首待做 |
-| 采集、机器运转、环境声 | [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/) | 还没接，等素材 |
+| 采集、机器运转、环境声 | [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/) | 已接上 |
 
 ## 文件和登记
 
-声音都在 `public/audio`，登记在 `audio.json`，改完刷新页面就生效：
+界面音效和音乐放在 `public/audio`，`world/` 开头的世界音效放在仓库外面，见[下一节](#配置音效文件夹)。全部登记在 `public/audio/audio.json`，改完刷新页面就生效：
 
 ```json
 {
  "cues":{"place":{"file":"ui/snap.mp3","volume":0.8,"vary":0.06,"gap":30}},
+ "world":{"pump":{"file":"world/pump.mp3","loop":8.20658,"volume":0.7,"machines":["base:pump"]}},
  "music":[{"file":"music/first-light.mp3","name":"晨雾"}]
 }
 ```
 
 - `cues` 的键是游戏里发生的事（`place` 是摆下东西，`blocked` 是做不成），由 `src/main.js` 触发；换声音只改 `file`，不动代码。`volume` 是 0 到 1；`vary` 是每次音高随机差多少；`gap` 是同一个提示最短隔多少毫秒。
+- `world` 是一直循环的声音，怎么混见 [ADR-0019](../decisions/0019-world-sound-by-kind.md)。`machines` 列出哪些机器开工时出这种声音，`start` 是刚开工时另外响一下的提示；野外的不写 `machines`，写 `at`：`forest` 是林子，`high` 是高处，`river` 是水边。`loop` 是一圈的秒数，文件两头要各多带 0.15 秒绕回来的内容，这样 mp3 解码多出空白也接得上。
 - `music` 每项一个文件和面板上显示的曲名。游戏随机挑一首放完，安静一到两分钟再放下一首，不和上一首重复。
 - 一律用 mp3：旧一些的 iPhone 解不了 ogg。文件名用小写英文和短横线。
 - 桌面版把整个 `dist/` 嵌进 exe，音乐多大它就大多少。一首控制在 5 MB 以内。
+
+### 配置音效文件夹
+
+采集、机器和野外的音效不在仓库里（[ADR-0020](../decisions/0020-world-sounds-outside-repo.md)），仓库里只有剪它们的脚本。第一次构建前做三步：
+
+1. 在浏览器里打开 [Sonniss GDC 素材包](https://sonniss.com/gameaudiogdc/)，下载 **GDC 2017** 的第 1、3、4、5、6、7、8 包，共约 16 GB，放在同一个文件夹，不用解压。第 2 和第 9 包用不到。
+2. 剪音效，十几秒。参数是放压缩包的文件夹，结果在仓库根目录的 `sounds`（不进仓库）；想放别处就在后面再写一个文件夹：
+
+   ```powershell
+   npm run cut -- D:/Downloads/gdc2017
+   ```
+
+3. 在仓库根目录建一个 `.env.local`，写一行：
+
+   ```text
+   FACTORY_SOUNDS=sounds
+   ```
+
+剪完压缩包可以删，剪好的文件夹留着，换电脑直接拷过去。`FACTORY_SOUNDS` 也可以设成系统的环境变量，两处都有时以系统的为准；相对路径从仓库根目录算起。`.env.local` 不进仓库。
+
+不想下素材的话，跳过前两步，第三步写 `FACTORY_SOUNDS=none`：游戏没有这些音效，其余照常。
+
+| `FACTORY_SOUNDS` | `npm run build` | `npm run dev` |
+| --- | --- | --- |
+| 文件夹，文件齐全 | 音效放进 `dist/audio/world` | 有声音 |
+| 文件夹，缺文件 | 报错，列出缺哪些 | 提醒，缺的不响 |
+| `none` | 不带这些音效，其余照常 | 不响 |
+| 没设 | 报错 | 提醒，不响 |
+
+加一种世界音效时，在 `scripts/cut.js` 里加一条配方，在 `audio.json` 里用 `world/文件名.mp3` 登记，再跑一遍 `npm run cut`。
 
 ### 换一套界面音效
 
@@ -63,9 +95,9 @@ vocals, choir, rap, EDM drop, trap hi-hats, epic trailer drums, distorted guitar
 「晨雾」的写法是试出来的，其余五首照它改。改词时守住这几条：
 
 - **只用两件乐器，各占一个音区**，多了就糊。不写 `ambient`，它会带出铺底长音和大混响。
-- **每首的主乐器换一类**。速度、力度和氛围词六首几乎一样，能区分它们的只有乐器和节奏型；两首都用木头敲击乐器，听起来就是同一首。
+- **每首的主乐器换一类**。速度、力度和氛围词六首几乎一样，能区分它们的只有乐器和节奏型；两首都用木头敲击乐器，听起来就是同一首。别首里的点缀乐器也要避开：「晨雾」的尼龙吉他只是点缀，拿它当另一首的主乐器照样撞。
 - **没有主旋律**，只有缓慢的和弦或重复的音型。一局要玩几小时，抓耳的旋律最先惹人烦。
-- **音色偏暗、触键轻**。高音区加贴近的干录音会发尖。
+- **音色偏暗、触键轻**。高音区加贴近的干录音会发尖。压暗的词也别叠太多，`mellow`、`warm`、`rolled-off highs` 一起压在本来就暗的乐器上会发闷。
 - 不写蒸汽、电流这类声响，那是机器音效的事。
 
 ### 晨雾
@@ -97,13 +129,13 @@ instrumental minimal background music, soft pump organ playing slow gentle chord
 研磨、熔炉、合金、锻锤连成线。文件名 `bronze-line`。
 
 ```text
-instrumental minimal background music, warm clean hollow-body jazz guitar fingerpicking a steady repeating arpeggio pattern in the middle register, soft upright bass playing a simple walking line underneath, no lead melody, repetitive and unobtrusive, constant gentle forward motion, 92 bpm, very soft touch, quiet even dynamics, mellow round tone, tone knob rolled off, small warm room, clean recording, focused and industrious, gentle fade out
+instrumental minimal background music, plucked upright bass playing a steady repeating groove as the main instrument, clear round notes, soft muted trombone and flugelhorn playing short quiet chords in the middle register, no lead melody, no solo, repetitive and unobtrusive, constant gentle forward motion, 96 bpm, relaxed mechanical pulse, quiet even dynamics, warm but clear tone, smooth highs, small room, clean recording, focused and industrious, gentle fade out
 ```
 
 这一首的 Exclude styles 在共用那段后面再加：
 
 ```text
-marimba, kalimba, xylophone, vibraphone, mallet percussion, music box, piano
+guitar, piano, harp, marimba, kalimba, xylophone, vibraphone, mallet percussion, music box, organ, trumpet solo, saxophone, big band, swing
 ```
 
 ### 炉火通明
@@ -130,7 +162,8 @@ instrumental minimal background music, soft Rhodes electric piano playing slow g
 | --- | --- |
 | 敲击声明显 | 钢琴换成 `soft Rhodes electric piano` |
 | 糊 | 删掉 `small warm room`，再不行只留一件乐器 |
-| 太闷、太无聊 | `no lead melody` 改成 `a few simple melodic phrases` |
+| 某件乐器发闷，其他正常 | 删掉压暗的词，改成 `warm but clear tone, smooth highs`；还闷就换乐器 |
+| 太平淡、太无聊 | `no lead melody` 改成 `a few simple melodic phrases` |
 | 高频有金属感 | 是生成的瑕疵，改词用处不大，重新生成 |
 
 ### 导出
@@ -142,29 +175,24 @@ instrumental minimal background music, soft Rhodes electric piano playing slow g
 
 ## 从 Sonniss 挑音效
 
-素材包只能整包下，每年 10 到 50 GB，下载站有人机验证，要自己在浏览器里下。按曲目表挑过，最对口的是 **GDC 2017**（9 个分包，共约 19 GB），够做第一版：
+素材包只能整包下，每年 10 到 50 GB，下载站有人机验证，要自己在浏览器里下。现在用的全部来自 GDC 2017。
 
-| 要的声音 | GDC 2017 里的候选（库名：文件） |
-| --- | --- |
-| 砍树、放木头 | Wood Impacts and Debris：`Impacts Hard`、`Impacts Soft - Short, Crack`、`Drop Soft - Single Plank` |
-| 采石、采矿 | Rock, Brick and Dirt Part 02：`Hit Rock into Gravel`、`Rock Hit and Bounce Dirt`、`Crumbling Rock Slide` |
-| 工作台、锻锤 | The Blacksmith：`Metal_Plate_Hit`；MEDIEVAL, Smithy：`Anvil hits` |
-| 石炉、焦炉、高炉 | MEDIEVAL, Smithy：`Bellows - Fire, oven accent` |
-| 研磨机、粉碎机 | Cement Factory：`Engine and Rock Rattle Hard`、`Drone Bass Front Belt Rattle`、`Drone Bass Squeaky Cog Close` |
-| 锅炉、蒸汽 | Scene Shop Tool Box：`Compressed Air 06 Hiss and Spurt`；MECHANISM：`Designed Mega Steam Lever` |
-| 压板机、组装机 | Hydraulics & Pneumatics Library：`Machine_2`、`Machine_6` |
-| 泵、低压设备 | Hvac Elements：`Pressure pump … Loop`；Hums Light Machines：`electric_hum_buzz` |
+每个音效从哪个素材剪、从第几秒起、取多长、怎么处理，都写在 `scripts/cut.js` 开头的两张表里，字段的意思见表上面的注释：
 
-河水、鸟叫和大型厂房声 2017 年不多。**GDC 2021 到 2023** 那一包（14 个分包，约 39 GB）里有 Streams and Rivers、Forest, Daytime、Industrial, Ironworks、Industrial gas boiler room，想要环境声再下它。曲目表没写哪个文件在哪个分包里。
+- `hits` 是响一下的。最响的 50 毫秒统一对到 -16 dB。采集的声音每 0.7 秒响一次，要短，别带长尾巴。
+- `loops` 是一直循环的，整圈统一到 -24 LUFS，一圈几秒以 `audio.json` 的 `loop` 为准。起点挑响度平稳的地方，头尾叠化一秒左右。
+
+哪个音效用在哪里看 `audio.json`。谁轻谁重只在那里用 `volume` 调，不用重剪。机器声是单声道 96 kbps，野外的是立体声 128 kbps。
 
 规矩：
 
-- 下载的压缩包和原始 wav 放在项目外面，不进仓库。进仓库的只有剪好、转成 mp3 的那几条，放 `public/audio/world`。
-- 授权允许在游戏里用、可商用、不用署名，但**不允许把音效本身拿去分发**，改过的也算。仓库现在没有公开；要公开之前，先把 `public/audio/world` 移出去。
+- 压缩包、原始 wav 和剪好的 mp3 都不进仓库，打成包也不行。进仓库的只有剪辑脚本。
+- 授权允许在游戏里用、可商用、不用署名，但**不允许把音效本身拿去分发**，改过的也算。条款和适用哪一版见 [ADR-0020](../decisions/0020-world-sounds-outside-repo.md)。
 - 不能拿去训练 AI。
 
 ## 相关文档
 
 - [ADR-0018：声音的来源和混音](../decisions/0018-sound-sources-and-mix.md)
+- [ADR-0020：世界音效不进仓库](../decisions/0020-world-sounds-outside-repo.md)
 - [客户端](../architecture/client.md)
 - [美术与界面约定](../reference/art-style.md#来源与许可)
