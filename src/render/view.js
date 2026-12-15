@@ -3,6 +3,7 @@ import {Chunks,pitch,extent} from './chunks.js'
 import {grid} from '../pixel.js'
 import {LEVEL,BAYER} from './models.js'
 import {createTraffic} from './traffic.js'
+import {createFrost} from './frost.js'
 
 // stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
 // 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
@@ -289,6 +290,8 @@ void main(){
  const state={layer:n-1,selected:-1,above:false,grid:false,motion:false}
  // 物流线路层：另一张叠在上面的画布，自己管圆点的定时重画，见 traffic.js。running 是模拟在不在走。
  const traffic=createTraffic(canvas,chunks,camera,registry)
+ // 面板底下的材质层，每次画完场景取一次样，见 frost.js。
+ const frost=createFrost(canvas)
  let running=true
  let width,height,angle,tilt,zoom,cx,cy,queued=false
  function draw(){
@@ -372,6 +375,7 @@ void main(){
   stats(info.calls)
   schedule(list)
   traffic.layout(z=>z<=layer||state.above,unit)
+  frost.take()
  }
  function update(){
   const scale=CELL*grid.u*zoom

@@ -1,5 +1,5 @@
 /* 像素界面：尺寸都以界面像素为单位，整页由 body 上的 scale(--zoom) 放大，1 个界面像素是整数个物理像素（见 src/pixel.js），和画布共用一张网格。
-   观感是像素版的 Fluent：中性深灰分三层（底、面板、控件），靠明度差分层；1px 细描边，按钮上边亮一级；控件切 1 像素角，面板和对话框切台阶角；强调色只给选中项、开着的开关和主按钮。
+   观感是像素版的 Fluent：中性深灰分三层（底、面板、控件），靠明度差分层；1px 细描边，按钮上边亮一级；控件切 1 像素角，面板和对话框切台阶角；强调色只给选中项、开着的开关和主按钮。顶栏、底栏和浮在画面上的面板底色半透明，底下垫着按界面像素模糊过的画面（像素版 Mica / Acrylic）。
    布局取 4px 的整数倍，行高取偶数，元素只靠边排，不做居中，保证文字和边线都落在网格上。不用 CSS 圆角、模糊和渐变。 */
 @font-face{font-family:'Fusion Pixel';src:url('/fonts/fusion-pixel-12px.woff2') format('woff2');font-display:block}
 :root{--zoom:2;--w:640;--h:360;--ink:#0b0e17;--base:#1c1f26;--layer:#282c34;--card:#2f333c;--ctl:#353a45;--ctlh:#3e4450;--ctlp:#2c3039;--line:#3f4551;--lineh:#555c6b;
@@ -8,7 +8,9 @@
  --cut:polygon(1px 0,calc(100% - 1px) 0,calc(100% - 1px) 1px,100% 1px,100% calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 100%,1px 100%,1px calc(100% - 1px),0 calc(100% - 1px),0 1px,1px 1px);
  /* 面板的角：两级台阶 */
  --round:polygon(0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px));
- --d:linear-gradient(var(--line),var(--line))}
+ --d:linear-gradient(var(--line),var(--line));
+ /* 压在材质层（src/render/frost.js）上面的半透明底色：Mica 给顶栏和底栏，Acrylic 给浮在画面上的面板 */
+ --mica:#1c1f26b0;--acrylic:#282c349c}
 *{box-sizing:border-box}
 /* 声明页面本来就是深色：手机浏览器的强制深色会把深色描边反成浅色，声明后它不再改颜色。 */
 html{background:var(--ink);overflow:hidden;color-scheme:dark}
@@ -21,7 +23,7 @@ p{margin:0}
 [hidden],output:empty{display:none!important}
 
 /* 面板：1px 描边沿两级台阶角走，四个内角各补一个描边色的点。 */
-aside,article,output,#tip,#levelTip,#gesture{border:1px solid var(--line);clip-path:var(--round);background-color:var(--layer);background-origin:border-box;background-repeat:no-repeat;
+aside,article,output,#tip,#levelTip,#gesture{border:1px solid var(--line);clip-path:var(--round);background-color:var(--acrylic);background-origin:border-box;background-repeat:no-repeat;
  background-image:var(--d),var(--d),var(--d),var(--d);background-size:1px 1px;background-position:1px 1px,right 1px top 1px,1px calc(100% - 1px),right 1px bottom 1px}
 /* 按钮：控件面加细描边，上边亮一级。面板里的按钮和关闭按钮平时只有字，悬停才浮出控件面。悬停样式只给有鼠标的设备，触屏点过以后不会留在悬停态。 */
 button{height:24px;line-height:22px;padding:0 7px;border:1px solid;border-color:var(--lineh) var(--line) var(--line);border-radius:0;clip-path:var(--cut);background:var(--ctl);color:var(--text);cursor:pointer;white-space:nowrap;text-align:left;flex:none}
@@ -47,7 +49,7 @@ select{padding-right:20px;background-image:linear-gradient(var(--t2),var(--t2)),
 ::-webkit-scrollbar-track{background:none}
 ::-webkit-scrollbar-thumb{background:var(--lineh)}
 
-header{display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 3px;background:var(--base);border-bottom:1px solid var(--line);flex:none}
+header{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 3px;background:var(--mica);border-bottom:1px solid var(--line);flex:none}
 header>*{height:24px;white-space:nowrap}
 header>:is(strong,span,small){line-height:24px}
 header strong{margin-right:4px}
@@ -58,8 +60,10 @@ header strong{margin-right:4px}
 main{flex:1;position:relative;min-height:0;overflow:hidden}
 canvas{display:block;image-rendering:pixelated}
 #map{width:100%;height:100%;touch-action:none}
+/* 材质层夹在场景和界面之间。 */
+#frost{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
 
-#ui{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none}
+#ui{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;pointer-events:none}
 #top{flex:1;min-height:0;position:relative}
 aside,article,output,#dock{pointer-events:auto}
 aside{padding:3px;display:grid;gap:4px}
@@ -109,12 +113,12 @@ progress::-moz-progress-bar{background:var(--acc)}
 #inventory span,#portList span{margin-left:auto;color:var(--t2);text-align:right}
 #faces{color:var(--dim)}
 
-/* 底部物品栏：上排是状态，下排是格子。照任务栏的做法：格子平时没有底和边，悬停才浮出一块控件面，选中的格子底下压一条强调色短线。底栏略微透出画面。 */
+/* 底部物品栏：上排是状态，下排是格子。照任务栏的做法：格子平时没有底和边，悬停才浮出一块控件面，选中的格子底下压一条强调色短线。 */
 nav{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 output{margin-left:8px;padding:1px 7px;color:var(--amber)}
 #draft{margin-left:8px;padding:3px 7px}
 #draft p{color:var(--dim)}
-#dock{position:relative;align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:3px 8px 4px;background:#1c1f26ec;border-top:1px solid var(--line)}
+#dock{position:relative;align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:3px 8px 4px;background:var(--mica);border-top:1px solid var(--line)}
 #slots{display:flex;gap:2px;flex-wrap:wrap}
 #status{min-width:0;display:flex;gap:12px;height:16px;line-height:16px;overflow:hidden;white-space:nowrap}
 #info{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
