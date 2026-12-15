@@ -31,6 +31,12 @@ fn pack() -> Value {
             {"id":"t:split","time":2,"inputs":{"t:a":1},"outputs":{"t:b":2}},
             {"id":"t:forge","time":4,"inputs":{"t:a":2},"outputs":{"t:k":1},
              "station":"t:wood","tools":["t:axe"]}
+        ],
+        "spots":[
+            {"id":"t:tree","name":"树","class":"wood","hand":true,"yields":{"t:a":1},
+             "parts":[{"shape":"box","center":[0,0,0.5],"size":[0.4,0.4,1],"material":"wood"}]},
+            {"id":"t:rock","name":"石","class":"stone","yields":{"t:b":2},
+             "parts":[{"shape":"box","center":[0,0,0.3],"size":[0.8,0.8,0.6],"material":"ore"}]}
         ]
     })
 }
@@ -492,5 +498,107 @@ fn hand_crafting_queues_and_takes_time() {
         let mut bad = pack();
         bad["crafts"][1][key] = value;
         assert!(reg(bad).err().unwrap().ends_with("craft"));
+    }
+}
+
+#[test]
+fn gathering_from_spots() {
+    let world = |stock: Value, slots: u32, spots: Value, fixtures: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"slots":slots,"spots":spots,"seed":7,
+            "fixtures":fixtures,"nodes":[],"links":[],"cases":[]
+        }))
+        .unwrap()
+    };
+    let spots = json!([[5, "t:tree"], [6, "t:rock"]]);
+    let open = |stock: Value, slots: u32| {
+        Live::new(
+            reg(pack()).unwrap(),
+            world(stock, slots, spots.clone(), json!([])),
+            None,
+        )
+    };
+    let mut f = open(json!({"t:k":1,"t:axe":1}), 24).unwrap();
+    assert_eq!(f.snapshot().unwrap()["spots"], spots);
+    // Bare hands are enough for a tree and cost nothing.
+    assert_eq!(f.gather(5, None).unwrap()["gathered"], "t:tree");
+    assert_eq!(stock(&f), json!({"t:a":1,"t:axe":1}));
+    // An axe also works on the tree and wears; it does nothing to a rock, nor a wrench.
+    f.gather(5, Some("t:axe")).unwrap();
+    assert_eq!(f.status(None)["tools"]["t:axe"], json!([49]));
+    assert_eq!(f.gather(6, None).unwrap_err(), "tool");
+    assert_eq!(f.gather(6, Some("t:axe")).unwrap_err(), "tool");
+    assert_eq!(f.gather(5, Some("t:k")).unwrap_err(), "tool");
+    assert_eq!(f.gather(7, None).unwrap_err(), "spot");
+    assert_eq!(stock(&f), json!({"t:a":2,"t:axe":1}));
+    // Nothing is built on a spot.
+    assert_eq!(edit(&mut f, 0, json!([[6, 3, 0]])).unwrap_err(), "spot");
+    edit(&mut f, 0, json!([[7, 3, 0]])).unwrap();
+    // Spots are world data: the save keeps them, and the seed, over the scenario's.
+    let save = f.save();
+    assert_eq!(save["spots"], spots);
+    assert_eq!(save["seed"], 7);
+    let mut g = Live::new(
+        reg(pack()).unwrap(),
+        world(json!({}), 24, json!([]), json!([])),
+        Some(save.clone()),
+    )
+    .unwrap();
+    assert_eq!(g.snapshot().unwrap()["spots"], spots);
+    let mut bad = save;
+    bad["spots"] = json!([[7, "t:tree"]]);
+    assert_eq!(
+        Live::new(
+            reg(pack()).unwrap(),
+            world(json!({}), 24, json!([]), json!([])),
+            Some(bad)
+        )
+        .err()
+        .unwrap(),
+        "save"
+    );
+    // A full stock leaves the spot alone.
+    let mut full = open(json!({"t:k":1}), 1).unwrap();
+    assert_eq!(full.gather(5, None).unwrap_err(), "full");
+    // The sandbox has no stock to gather into.
+    let mut free: Live = Live::new(
+        reg(pack()).unwrap(),
+        serde_json::from_value(json!({
+            "size":[8,8,2],"spots":spots,"fixtures":[],"nodes":[],"links":[],"cases":[]
+        }))
+        .unwrap(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(free.gather(5, None).unwrap_err(), "gather");
+    // Not even the corner of a larger machine, in the sandbox too.
+    assert_eq!(free.edit(place(0, json!([[4, 1, 0]]))).unwrap_err(), "spot");
+    // A spot has to be a known one on a free cell.
+    for (spots, fixtures) in [
+        (json!([[5, "t:bush"]]), json!([])),
+        (json!([[5, "t:tree"], [5, "t:rock"]]), json!([])),
+        (json!([[5, "t:tree"]]), json!([[5, "t:wood", 0]])),
+        (json!([[999, "t:tree"]]), json!([])),
+    ] {
+        assert_eq!(
+            Live::new(
+                reg(pack()).unwrap(),
+                world(json!({}), 24, spots, fixtures),
+                None
+            )
+            .err()
+            .unwrap(),
+            "spot"
+        );
+    }
+    for (key, value) in [
+        ("yields", json!({"t:w":1})),
+        ("yields", json!({})),
+        ("class", json!("Wood")),
+        ("parts", json!([])),
+    ] {
+        let mut p = pack();
+        p["spots"][0][key] = value;
+        assert!(reg(p).err().unwrap().ends_with("spot"));
     }
 }

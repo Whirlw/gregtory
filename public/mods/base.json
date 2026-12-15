@@ -66,6 +66,20 @@
       "tint": 6263940
     },
     {
+      "id": "base:log",
+      "name": "原木",
+      "unit": "item",
+      "icon": "ingot",
+      "tint": 9332802
+    },
+    {
+      "id": "base:stone",
+      "name": "石料",
+      "unit": "item",
+      "icon": "raw_ore",
+      "tint": 9145996
+    },
+    {
       "id": "base:wrench",
       "name": "扳手",
       "unit": "item",
@@ -98,6 +112,19 @@
       "tool": {
         "works": [
           "wood"
+        ],
+        "uses": 64
+      }
+    },
+    {
+      "id": "base:pickaxe",
+      "name": "镐",
+      "unit": "item",
+      "icon": "pickaxe",
+      "tint": 12963538,
+      "tool": {
+        "works": [
+          "stone"
         ],
         "uses": 64
       }
@@ -629,7 +656,7 @@
       "slots": {},
       "class": "wood",
       "cost": {
-        "base:brick": 4
+        "base:log": 4
       },
       "parts": [
         {
@@ -836,23 +863,35 @@
       "id": "base:craft_hammer",
       "time": 60,
       "inputs": {
-        "base:plate": 2,
-        "base:brick": 1
+        "base:log": 1,
+        "base:stone": 2
       },
       "outputs": {
         "base:hammer": 1
-      }
+      },
+      "station": "base:bench"
     },
     {
       "id": "base:craft_axe",
       "time": 60,
       "inputs": {
-        "base:plate": 2,
-        "base:brick": 1
+        "base:log": 3
       },
       "outputs": {
         "base:axe": 1
-      }
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_pickaxe",
+      "time": 60,
+      "inputs": {
+        "base:log": 3
+      },
+      "outputs": {
+        "base:pickaxe": 1
+      },
+      "station": "base:bench"
     },
     {
       "id": "base:craft_wrench",
@@ -866,6 +905,168 @@
       "station": "base:bench",
       "tools": [
         "base:hammer"
+      ]
+    }
+  ],
+  "spots": [
+    {
+      "id": "base:tree",
+      "name": "树",
+      "class": "wood",
+      "hand": true,
+      "yields": {
+        "base:log": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.26
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.52
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.62
+          ],
+          "size": [
+            0.62,
+            0.62,
+            0.26
+          ],
+          "material": "ore",
+          "color": "#4b7a3a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.86
+          ],
+          "size": [
+            0.38,
+            0.38,
+            0.22
+          ],
+          "material": "ore",
+          "color": "#5c8f45"
+        }
+      ]
+    },
+    {
+      "id": "base:rock",
+      "name": "石堆",
+      "class": "stone",
+      "yields": {
+        "base:stone": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            -0.08,
+            0.06,
+            0.18
+          ],
+          "size": [
+            0.6,
+            0.5,
+            0.36
+          ],
+          "material": "concrete"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.2,
+            -0.18,
+            0.12
+          ],
+          "size": [
+            0.36,
+            0.3,
+            0.24
+          ],
+          "material": "concrete",
+          "color": "#767a78"
+        }
+      ]
+    },
+    {
+      "id": "base:copper",
+      "name": "铜矿露头",
+      "class": "stone",
+      "yields": {
+        "base:ore": 1
+      },
+      "parts": [
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.2
+          ],
+          "size": [
+            0.72,
+            0.62,
+            0.4
+          ],
+          "material": "ore"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.18,
+            -0.12,
+            0.44
+          ],
+          "size": [
+            0.16,
+            0.14,
+            0.08
+          ],
+          "material": "copper"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.2,
+            0.14,
+            0.43
+          ],
+          "size": [
+            0.14,
+            0.12,
+            0.06
+          ],
+          "material": "copper"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.36,
+            -0.1,
+            0.22
+          ],
+          "size": [
+            0.06,
+            0.16,
+            0.12
+          ],
+          "material": "copper"
+        }
       ]
     }
   ]

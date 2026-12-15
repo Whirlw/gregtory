@@ -122,6 +122,9 @@ pub struct Live {
     wait: Option<&'static str>,
     // How many of each machine stand in the world, by registry number.
     census: Vec<u32>,
+    // Resource spots by cell. They are world data and go into the save.
+    spots: Map<usize, String>,
+    seed: u64,
 }
 #[derive(Clone, Deserialize, Serialize)]
 struct Order {
@@ -234,6 +237,11 @@ impl Live {
                 add(n.cell, &n.machine, 0, n.rot)?
             }
         }
+        let spots = match &backup {
+            Some(save) => save.spots.clone(),
+            None => scenario.spots.clone(),
+        };
+        let seed = backup.as_ref().map_or(scenario.seed, |save| save.seed);
         let mut world = World::default();
         let update = world
             .execute(Command::Init {
@@ -250,6 +258,11 @@ impl Live {
                 edits,
             })
             .map_err(|err| if backup.is_some() { "save" } else { err })?;
+        for (i, id) in &spots {
+            if !reg.spots.contains_key(id) || world.block(*i).is_err() {
+                return Err(if backup.is_some() { "save" } else { "spot" }.into());
+            }
+        }
         let cells = (0..world.cells.len()).map(|_| None).collect();
         let mut sim = Self {
             content,
@@ -273,6 +286,8 @@ impl Live {
             queue: VecDeque::new(),
             wait: None,
             census: vec![],
+            spots: spots.into_iter().map(|(i, id)| (i as usize, id)).collect(),
+            seed,
             tools: backup
                 .as_ref()
                 .map(|save| save.tools.clone())
@@ -602,7 +617,32 @@ impl Live {
     pub fn snapshot(&mut self) -> Result<Value> {
         let u = self.world.execute(Command::Snapshot)?;
         let changed = self.expanded(&u);
-        Ok(self.patch(u, changed))
+        let mut v = self.patch(u, changed);
+        v["spots"] = json!(self.spots.iter().collect::<Vec<_>>());
+        Ok(v)
+    }
+    // One click on a resource spot: what it yields goes straight into the stock. A tool
+    // in hand has to work on the spot's class and loses one use; empty hands do only
+    // where the spot allows them.
+    pub fn gather(&mut self, i: usize, tool: Option<&str>) -> Result<Value> {
+        let id = self.spots.get(&i).ok_or("spot")?.clone();
+        if self.stock.is_none() {
+            return Err("gather".into());
+        }
+        let s = &self.reg.spots[&id];
+        let worn = tool.is_some() || !s.hand;
+        if worn {
+            self.fits(tool, &s.class)?;
+        }
+        let bill = Self::scaled(&s.yields, 1, -1);
+        self.afford(&bill)?;
+        self.settle(bill);
+        let mut v = json!({"stock":self.stock,"tools":self.tools,"gathered":id});
+        if let Some(id) = if worn { self.wear(tool) } else { None } {
+            v["broke"] = json!(id);
+            v["tools"] = json!(self.tools)
+        }
+        Ok(v)
     }
     fn patch(&self, update: Update, changed: Set<usize>) -> Value {
         let mut v = json!(update);
@@ -1447,6 +1487,9 @@ struct Entry {
     credit: u64,
     stopped: bool,
 }
+fn unseeded(seed: &u64) -> bool {
+    *seed == 0
+}
 #[derive(Deserialize, Serialize)]
 struct Save {
     content: String,
@@ -1459,6 +1502,10 @@ struct Save {
     tools: Map<String, Vec<u32>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     queue: Vec<Order>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    spots: Vec<(u32, String)>,
+    #[serde(default, skip_serializing_if = "unseeded")]
+    seed: u64,
     entries: Vec<Entry>,
 }
 impl Live {
@@ -1523,6 +1570,12 @@ impl Live {
             stock: self.stock.clone(),
             tools: self.tools.clone(),
             queue: self.queue.iter().cloned().collect(),
+            spots: self
+                .spots
+                .iter()
+                .map(|(&i, id)| (i as u32, id.clone()))
+                .collect(),
+            seed: self.seed,
             entries
         })
     }

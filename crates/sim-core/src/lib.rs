@@ -95,6 +95,8 @@ pub struct World {
     pipes: BTreeSet<u16>,
     owners: Vec<u32>,
     rotations: Vec<u8>,
+    // Cells nothing can be built on, such as the resource spots of a factory world.
+    blocked: BTreeSet<u32>,
 }
 impl World {
     pub fn anchor(&self, i: usize) -> Option<usize> {
@@ -111,6 +113,14 @@ impl World {
         let size = self.size;
         offsets(self.extent(self.cells[i], self.rotations[i] as i64))
             .map(move |o| i + flat(size, o) as usize)
+    }
+    // Keep a cell free of anything built. It has to be empty and stays blocked until the
+    // next Init.
+    pub fn block(&mut self, i: u32) -> Result<(), &'static str> {
+        if self.cells.get(i as usize) != Some(&0) || !self.blocked.insert(i) {
+            return Err("spot");
+        }
+        Ok(())
     }
     fn validate(&self, edits: &[Placement]) -> Result<(), &'static str> {
         let mut seen = BTreeSet::new();
@@ -155,6 +165,9 @@ impl World {
                 let j = i + flat(self.size, o);
                 if !seen.insert(j) || id != 0 && self.cells[j as usize] != 0 && !relink {
                     return Err("occupied");
+                }
+                if id != 0 && self.blocked.contains(&j) {
+                    return Err("spot");
                 }
             }
         }

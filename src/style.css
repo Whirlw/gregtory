@@ -79,7 +79,7 @@ aside{padding:3px;display:grid;gap:4px}
 #tools{display:grid;gap:2px;justify-content:start}
 #tools .cell i{bottom:auto;top:0}
 #tool[data-mode=link],#tool[data-mode=modify]{background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
-#tool[data-mode=build]{background:var(--green);border-color:#8fdc84 var(--green) #57a84c;color:#0a2606}
+#tool[data-mode=build],#tool[data-mode=gather]{background:var(--green);border-color:#8fdc84 var(--green) #57a84c;color:#0a2606}
 #tool[data-mode=destroy]{background:var(--red);border-color:#ffb8c0 var(--red) #d97a85;color:#3a0a10}
 /* 左侧：三种模式，旁边是设备面板。 */
 #left{position:absolute;inset:8px 64px 8px 8px;display:flex;gap:4px;align-items:flex-start;pointer-events:none}

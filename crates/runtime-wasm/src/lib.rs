@@ -145,6 +145,7 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     .and_then(|i| usize::try_from(i).ok())
                     .ok_or("queue")?,
             ),
+            "gather" => sim.gather(index.ok_or("spot")?, tool.as_deref()),
             "stop" => {
                 let i = index.ok_or("empty")?;
                 sim.stop(i)?;

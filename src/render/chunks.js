@@ -31,6 +31,8 @@ export class Chunks{
   this.masks=new Uint8Array(w*h*n)
   // 每格管道自己的六向连接状态（东、南、西、北、上、下各一位），随编辑一起由核心下发。
   this.links=new Uint8Array(w*h*n)
+  // 资源点：格到数据包里的资源点定义。它们不在 cells 里，只在快照里随世界一起下发。
+  this.spots=new Map()
  }
  index(x,y,z){
   return x>=0&&x<this.w&&y>=0&&y<this.h?x+this.w*(y+z*this.h):-1
@@ -70,7 +72,7 @@ export class Chunks{
   const j=this.index(x+dx,y+dy,z+dz)
   return z+dz>=0&&j<this.cells.length?j:-1
  }
- patch({edits,base,masks=[],ports=[],hatches=[]}){
+ patch({edits,base,masks=[],ports=[],hatches=[],spots}){
   const dirty=new Map()
   if(base===null){
    this.ports.clear();this.hatches.clear();this.cells.fill(0);this.owner.fill(-1);this.rots.fill(0);this.links.fill(0);this.masks.fill(0)
@@ -100,6 +102,11 @@ export class Chunks{
    else mark(i)
    this.links[i]=links;this.rots[i]=id?rot:0
   }
+  if(spots){
+   for(const i of this.spots.keys())mark(i)
+   this.spots=new Map(spots)
+   for(const i of this.spots.keys())mark(i)
+  }
   for(const [i,p] of ports)this.ports.set(i,p)
   for(const [i,h] of hatches){this.hatches.set(i,h);mark(i)}
   for(const [i,mask] of masks){
@@ -124,7 +131,8 @@ export class Chunks{
    batches.get(model).push(i)
   }
   for(let y=top;y<Math.min(top+span,this.h);y++)for(let x=left;x<Math.min(left+span,this.w);x++){
-   const i=this.index(x,y,z),id=this.cells[i]
+   const i=this.index(x,y,z),id=this.cells[i],spot=this.spots.get(i)
+   if(spot){add(models.tile(spot),i);continue}
    if(!id||this.owner[i]!==i)continue
    const item=this.registry[id],port=this.ports.get(i)
    if(item.type==='pipe'){add(models.tile(item,{links:this.links[i],above:machine(i+layer),below:machine(i-layer)}),i);continue}
@@ -147,7 +155,7 @@ export class Chunks{
    // 投影用自己的深度材质：玻璃不挡光（见 models.js 的 depth）。
    mesh.customDepthMaterial=models.depth
    // 描边按此区分管道和机器：相连的管段之间不画线。
-   mesh.userData.pipe=this.registry[this.cells[indices[0]]].type==='pipe'
+   mesh.userData.pipe=this.registry[this.cells[indices[0]]]?.type==='pipe'
    indices.forEach((i,j)=>{
     const [x,y]=this.point(i)
     mesh.setMatrixAt(j,matrix.makeTranslation(x,z*pitch,y))

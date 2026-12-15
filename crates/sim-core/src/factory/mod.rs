@@ -104,6 +104,8 @@ pub struct Pack {
     recipes: Vec<Recipe>,
     #[serde(default)]
     crafts: Vec<Craft>,
+    #[serde(default)]
+    spots: Vec<Spot>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -235,6 +237,22 @@ pub struct Craft {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tools: Vec<String>,
 }
+/// Something on the map the player takes from by clicking: a tree, a rock, an open ore.
+/// It never runs out and nothing can be built on its cell.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spot {
+    pub id: String,
+    name: String,
+    /// Decides the tool, as for machines: an axe for "wood", a pickaxe for "stone".
+    class: String,
+    /// What one click puts into the factory stock.
+    yields: Amounts,
+    /// Whether bare hands will do. A tool that works on the class always does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hand: bool,
+    parts: Vec<Part>,
+}
 /// Most orders the crafting queue holds, and most items in one order.
 pub const ORDERS: usize = 12;
 pub const BATCH: u32 = 99;
@@ -251,6 +269,12 @@ pub struct Scenario {
     pub slots: Option<u32>,
     /// Cell, machine id, link mask (pipes only).
     pub fixtures: Vec<(u32, String, u8)>,
+    /// Cell and spot id of every resource spot in a new world.
+    #[serde(default)]
+    pub spots: Vec<(u32, String)>,
+    /// Kept for a generated world; nothing reads it yet.
+    #[serde(default)]
+    pub seed: u64,
     pub nodes: Vec<Node>,
     pub links: Vec<Link>,
     pub cases: Vec<Case>,
@@ -290,6 +314,8 @@ pub struct Registry {
     pub hatches: Map<String, Hatch>,
     #[serde(skip_serializing_if = "Map::is_empty")]
     pub crafts: Map<String, Craft>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub spots: Map<String, Spot>,
 }
 fn token(s: &str) -> bool {
     !s.is_empty()
@@ -522,6 +548,20 @@ impl Registry {
                     return Err(format!("{} craft", c.id));
                 }
                 reg.crafts.insert(c.id.clone(), c);
+            }
+            for s in p.spots {
+                check(&s.id)?;
+                if s.name.trim().is_empty()
+                    || s.name.chars().count() > 40
+                    || !token(&s.class)
+                    || s.yields.is_empty()
+                    || !priced(&s.yields, &reg)
+                    || !(1..=32).contains(&s.parts.len())
+                    || !s.parts.iter().all(|part| part.valid(single()))
+                {
+                    return Err(format!("{} spot", s.id));
+                }
+                reg.spots.insert(s.id.clone(), s);
             }
         }
         if reg.machines.len() > u16::MAX as usize {
