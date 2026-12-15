@@ -9,119 +9,135 @@
   "fixtures": [],
   "spots": [
     [
-      1753,
+      1429,
       "base:tree"
     ],
     [
-      1691,
+      1305,
       "base:tree"
     ],
     [
-      1757,
+      1501,
       "base:tree"
     ],
     [
-      1880,
+      1747,
       "base:tree"
+    ],
+    [
+      1624,
+      "base:tree"
+    ],
+    [
+      1820,
+      "base:tree"
+    ],
+    [
+      2006,
+      "base:tree"
+    ],
+    [
+      1424,
+      "base:tree"
+    ],
+    [
+      1680,
+      "base:fir"
+    ],
+    [
+      1312,
+      "base:fir"
+    ],
+    [
+      2003,
+      "base:fir"
     ],
     [
       1946,
-      "base:tree"
+      "base:fir"
     ],
     [
-      1884,
-      "base:tree"
+      1308,
+      "base:fir"
     ],
     [
-      1950,
-      "base:tree"
+      1694,
+      "base:fir"
     ],
     [
-      2073,
-      "base:tree"
-    ],
-    [
-      2139,
-      "base:tree"
-    ],
-    [
-      2077,
-      "base:tree"
-    ],
-    [
-      1763,
+      1445,
       "base:rock"
     ],
     [
-      1829,
+      1577,
       "base:rock"
     ],
     [
-      1954,
+      1700,
       "base:rock"
     ],
     [
-      2020,
+      1834,
       "base:rock"
     ],
     [
-      2150,
+      2154,
       "base:copper"
     ],
     [
-      2212,
+      2343,
       "base:copper"
     ],
     [
-      2278,
+      2412,
       "base:copper"
     ],
     [
-      2337,
+      2594,
       "base:tin"
     ],
     [
-      2403,
+      2726,
       "base:tin"
     ],
     [
-      2464,
+      2783,
       "base:tin"
     ],
     [
-      2408,
+      2733,
       "base:iron"
     ],
     [
-      2346,
+      2922,
       "base:iron"
     ],
     [
-      2537,
+      2544,
       "base:iron"
     ],
     [
-      2332,
+      2394,
       "base:gravel"
     ],
     [
-      2398,
+      2581,
       "base:gravel"
     ],
     [
-      2459,
+      2715,
       "base:gravel"
     ],
     [
-      2264,
+      2258,
       "base:claypit"
     ],
     [
-      2393,
+      2511,
       "base:claypit"
     ],
     [
-      2391,
+      2836,
       "base:claypit"
     ]
   ],

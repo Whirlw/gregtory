@@ -949,3 +949,79 @@ fn quests_open_in_order_and_deliveries_open_gates() {
         assert!(reg(bad).err().unwrap().ends_with("quest"));
     }
 }
+
+#[test]
+fn a_spot_covers_its_whole_footprint() {
+    // A tree two cells wide and deep and five layers high in a world of two layers.
+    let tall = || {
+        let mut p = pack();
+        p["spots"][0]["size"] = json!([2, 2, 5]);
+        p["spots"][0]["parts"] = json!([
+            {"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"sides":6,"top":0.7},
+            {"shape":"drum","center":[0.5,0.5,3.5],"size":[2,2,3],"sides":7,"bottom":0.6,"top":0},
+            {"shape":"drum","center":[0.5,0.5,1.5],"size":[1.6,0.2,0.2],"axis":"x"},
+            {"shape":"drum","center":[0.5,0.5,1.5],"size":[0.2,1.6,0.2],"axis":"y"}
+        ]);
+        p
+    };
+    let world = |stock: Value, spots: Value| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":stock,"spots":spots,"seed":7,
+            "fixtures":[],"nodes":[],"links":[],"cases":[]
+        }))
+        .unwrap()
+    };
+    let spots = json!([[9, "t:tree"]]);
+    // Any cell under it gathers from it, and the gathering is the spot's own.
+    let mut f = Live::new(reg(tall()).unwrap(), world(json!({}), spots.clone()), None).unwrap();
+    assert_eq!(f.gather(18, None).unwrap()["gathering"]["cell"], 9);
+    for _ in 0..6 {
+        f.step()
+    }
+    assert_eq!(f.harvest().unwrap(), json!({"spot":"t:tree","cell":9}));
+    assert_eq!(f.status(None)["stock"], json!({"t:a":1}));
+    assert_eq!(f.gather(11, None).unwrap_err(), "spot");
+    // Nothing is built on any cell it covers, on the upper layer either; the cell
+    // beside it is free.
+    let mut free = Live::new(
+        reg(tall()).unwrap(),
+        world(Value::Null, spots.clone()),
+        None,
+    )
+    .unwrap();
+    for cell in [9, 10, 17, 18, 64 + 9, 64 + 18] {
+        assert_eq!(
+            free.edit(place(0, json!([[cell, 3, 0]]))).unwrap_err(),
+            "spot"
+        );
+    }
+    free.edit(place(0, json!([[11, 3, 0]]))).unwrap();
+    // Spots may not overlap or hang over the edge of the map.
+    for spots in [
+        json!([[9, "t:tree"], [10, "t:rock"]]),
+        json!([[7, "t:tree"]]),
+    ] {
+        let made = Live::new(reg(tall()).unwrap(), world(json!({}), spots), None);
+        assert_eq!(made.err().unwrap(), "spot");
+    }
+    for size in [json!([5, 1, 1]), json!([1, 1, 9]), json!([0, 1, 1])] {
+        let mut p = tall();
+        p["spots"][0]["size"] = size;
+        assert!(reg(p).err().unwrap().ends_with("spot"));
+    }
+    // A drum's two sizes across its axis are one diameter; its ends are shares of it,
+    // not both nothing; a prism has three sides or more; a box takes none of these.
+    for part in [
+        json!({"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"axis":"x"}),
+        json!({"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"axis":"z"}),
+        json!({"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"top":1.5}),
+        json!({"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"top":0,"bottom":0}),
+        json!({"shape":"drum","center":[0.5,0.5,1],"size":[0.4,0.4,2],"sides":2}),
+        json!({"shape":"box","center":[0.5,0.5,1],"size":[0.4,0.4,2],"sides":4}),
+        json!({"shape":"box","center":[0.5,0.5,1],"size":[0.4,0.4,2],"top":0.5}),
+    ] {
+        let mut p = tall();
+        p["spots"][0]["parts"][0] = part;
+        assert!(reg(p).err().unwrap().ends_with("spot"));
+    }
+}

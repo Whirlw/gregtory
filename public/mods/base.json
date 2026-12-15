@@ -1003,8 +1003,13 @@
     {
       "id": "base:bench",
       "name": "工作台",
-      "slots": {},
       "class": "wood",
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "slots": {},
       "cost": {
         "base:log": 4
       },
@@ -1012,69 +1017,83 @@
         {
           "shape": "box",
           "center": [
-            -0.34,
-            -0.34,
-            0.28
+            -0.36,
+            -0.36,
+            0.39
           ],
           "size": [
             0.12,
             0.12,
-            0.56
+            0.78
           ],
           "material": "wood"
         },
         {
           "shape": "box",
           "center": [
-            0.34,
-            -0.34,
-            0.28
+            1.36,
+            -0.36,
+            0.39
           ],
           "size": [
             0.12,
             0.12,
-            0.56
+            0.78
           ],
           "material": "wood"
         },
         {
           "shape": "box",
           "center": [
-            -0.34,
-            0.34,
-            0.28
+            -0.36,
+            0.36,
+            0.39
           ],
           "size": [
             0.12,
             0.12,
-            0.56
+            0.78
           ],
           "material": "wood"
         },
         {
           "shape": "box",
           "center": [
-            0.34,
-            0.34,
-            0.28
+            1.36,
+            0.36,
+            0.39
           ],
           "size": [
             0.12,
             0.12,
-            0.56
+            0.78
           ],
           "material": "wood"
         },
         {
           "shape": "box",
           "center": [
+            0.5,
             0,
-            0,
-            0.62
+            0.21
           ],
           "size": [
-            0.9,
-            0.9,
+            1.7,
+            0.7,
+            0.06
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0,
+            0.84
+          ],
+          "size": [
+            1.96,
+            0.92,
             0.12
           ],
           "material": "wood"
@@ -1082,30 +1101,91 @@
         {
           "shape": "box",
           "center": [
-            0.12,
-            -0.14,
-            0.72
+            0.5,
+            -0.42,
+            0.95
           ],
           "size": [
-            0.44,
-            0.12,
-            0.08
+            1.9,
+            0.06,
+            0.1
+          ],
+          "material": "wood",
+          "color": "#6b4b2e"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.2,
+            0.28,
+            0.95
+          ],
+          "size": [
+            0.22,
+            0.2,
+            0.1
           ],
           "material": "iron"
         },
         {
           "shape": "box",
           "center": [
-            -0.26,
-            0.24,
-            0.74
+            0.1,
+            0.1,
+            0.925
           ],
           "size": [
-            0.18,
-            0.18,
-            0.12
+            0.34,
+            0.08,
+            0.05
+          ],
+          "material": "wood",
+          "color": "#6b4b2e"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.3,
+            0.1,
+            0.945
+          ],
+          "size": [
+            0.1,
+            0.2,
+            0.09
           ],
           "material": "steel"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.7,
+            -0.15,
+            0.915
+          ],
+          "size": [
+            0.5,
+            0.14,
+            0.03
+          ],
+          "material": "steel"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.45,
+            0,
+            0.33
+          ],
+          "size": [
+            0.7,
+            0.18,
+            0.18
+          ],
+          "material": "wood",
+          "axis": "x",
+          "color": "#5b432c",
+          "sides": 8
         }
       ]
     },
@@ -1114,9 +1194,9 @@
       "name": "石炉",
       "class": "stone",
       "size": [
-        1,
-        1,
-        1
+        2,
+        2,
+        2
       ],
       "cost": {
         "base:stone": 8
@@ -1136,73 +1216,125 @@
         {
           "shape": "box",
           "center": [
-            0,
-            0,
-            0.3
+            0.5,
+            0.5,
+            0.125
           ],
           "size": [
-            0.8,
-            0.8,
-            0.6
+            1.9,
+            1.9,
+            0.25
           ],
-          "material": "concrete"
+          "material": "brick",
+          "color": "#747877"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.66
+            0.5,
+            0.5,
+            0.75
           ],
           "size": [
-            0.66,
-            0.66,
-            0.12
+            1.7,
+            1.7,
+            1
           ],
-          "material": "concrete",
-          "color": "#6f7370"
+          "material": "brick",
+          "color": "#8a8d8c",
+          "top": 0.82,
+          "sides": 12
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0.38,
-            0.2
+            0.5,
+            0.5,
+            1.425
           ],
           "size": [
-            0.3,
-            0.06,
-            0.22
+            1.4,
+            1.4,
+            0.35
+          ],
+          "material": "brick",
+          "color": "#747877",
+          "top": 0.5,
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.78
+          ],
+          "size": [
+            0.7,
+            0.7,
+            0.36
+          ],
+          "material": "brick",
+          "color": "#8a8d8c",
+          "top": 0.8,
+          "sides": 8
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.97
+          ],
+          "size": [
+            0.36,
+            0.36,
+            0.02
           ],
           "material": "pit"
         },
         {
           "shape": "box",
           "center": [
-            0,
-            0.36,
-            0.16
+            0.5,
+            1.3,
+            0.6
           ],
           "size": [
+            0.8,
             0.2,
-            0.06,
-            0.1
+            0.7
           ],
-          "material": "fire"
+          "material": "brick",
+          "color": "#747877"
         },
         {
           "shape": "box",
           "center": [
-            0.22,
-            -0.22,
-            0.85
+            0.5,
+            1.36,
+            0.56
           ],
           "size": [
-            0.16,
-            0.16,
-            0.3
+            0.52,
+            0.1,
+            0.52
           ],
-          "material": "brick"
+          "material": "pit"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            1.4,
+            0.41
+          ],
+          "size": [
+            0.4,
+            0.06,
+            0.18
+          ],
+          "material": "fire"
         }
       ]
     },
@@ -1211,9 +1343,9 @@
       "name": "水井",
       "class": "stone",
       "size": [
-        1,
-        1,
-        1
+        2,
+        2,
+        2
       ],
       "cost": {
         "base:stone": 6,
@@ -1224,6 +1356,11 @@
       },
       "ports": [
         {
+          "cell": [
+            1,
+            1,
+            0
+          ],
           "face": "east",
           "resource": "base:water",
           "mode": "out",
@@ -1232,89 +1369,169 @@
       ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.15
+            0.5,
+            0.5,
+            0.4
           ],
           "size": [
-            0.8,
-            0.8,
-            0.3
+            1.6,
+            1.6,
+            0.8
           ],
-          "material": "concrete"
+          "material": "brick",
+          "color": "#8a8d8c",
+          "sides": 12
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.31
+            0.5,
+            0.5,
+            0.85
           ],
           "size": [
-            0.56,
-            0.56,
-            0.02
+            1.7,
+            1.7,
+            0.1
+          ],
+          "material": "concrete",
+          "color": "#747877",
+          "sides": 12
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            0.903
+          ],
+          "size": [
+            1.3,
+            1.3,
+            0.005
+          ],
+          "material": "pit"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            0.908
+          ],
+          "size": [
+            1.2,
+            1.2,
+            0.005
           ],
           "material": "water"
         },
         {
           "shape": "box",
           "center": [
-            -0.32,
-            0,
-            0.6
+            -0.3,
+            0.5,
+            0.88
           ],
           "size": [
-            0.08,
-            0.08,
-            0.6
+            0.14,
+            0.14,
+            1.76
           ],
           "material": "wood"
         },
         {
           "shape": "box",
           "center": [
-            0.32,
-            0,
-            0.6
+            1.3,
+            0.5,
+            0.88
           ],
           "size": [
-            0.08,
-            0.08,
-            0.6
+            0.14,
+            0.14,
+            1.76
           ],
           "material": "wood"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.92
+            0.5,
+            0.5,
+            1.45
           ],
           "size": [
-            0.72,
-            0.08,
-            0.08
-          ],
-          "material": "wood"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0,
-            0,
-            0.62
-          ],
-          "size": [
-            0.16,
-            0.16,
-            0.16
+            1.6,
+            0.2,
+            0.2
           ],
           "material": "wood",
-          "color": "#6b4b2e"
+          "axis": "x",
+          "color": "#6b4b2e",
+          "sides": 8
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.4,
+            0.5,
+            1.45
+          ],
+          "size": [
+            0.06,
+            0.06,
+            0.3
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.5,
+            1.83
+          ],
+          "size": [
+            1.9,
+            0.18,
+            0.14
+          ],
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.5,
+            1.25
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.22
+          ],
+          "material": "wood",
+          "color": "#c8b68a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.03
+          ],
+          "size": [
+            0.32,
+            0.32,
+            0.22
+          ],
+          "material": "wood",
+          "color": "#6b4b2e",
+          "bottom": 0.8,
+          "sides": 8
         }
       ]
     },
@@ -1322,9 +1539,9 @@
       "id": "base:boiler",
       "name": "青铜锅炉",
       "size": [
-        1,
-        1,
-        1
+        2,
+        2,
+        2
       ],
       "cost": {
         "base:boiler_item": 1
@@ -1336,6 +1553,11 @@
       },
       "ports": [
         {
+          "cell": [
+            0,
+            1,
+            0
+          ],
           "face": "west",
           "resource": "base:water",
           "mode": "in",
@@ -1348,6 +1570,11 @@
           "rate": 4
         },
         {
+          "cell": [
+            1,
+            1,
+            0
+          ],
           "face": "east",
           "resource": "base:steam",
           "mode": "out",
@@ -1358,59 +1585,172 @@
         {
           "shape": "box",
           "center": [
-            0,
-            0,
-            0.15
+            0.5,
+            0.5,
+            0.375
           ],
           "size": [
-            0.86,
-            0.86,
-            0.3
+            1.84,
+            1.84,
+            0.75
           ],
           "material": "brick"
         },
         {
-          "shape": "drum",
+          "shape": "box",
           "center": [
-            0,
-            0,
-            0.55
+            0.5,
+            1.43,
+            0.31
           ],
           "size": [
-            0.7,
-            0.7,
-            0.5
+            0.56,
+            0.04,
+            0.38
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "cast"
         },
         {
           "shape": "box",
           "center": [
-            0.25,
-            -0.25,
-            0.9
+            0.5,
+            1.45,
+            0.3
           ],
           "size": [
-            0.14,
-            0.14,
+            0.36,
+            0.03,
             0.2
           ],
-          "material": "steel"
+          "material": "fire"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.2
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.9
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            0.96
+          ],
+          "size": [
+            1.56,
+            1.56,
+            0.08
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.44
+          ],
+          "size": [
+            1.56,
+            1.56,
+            0.08
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.775
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.25
+          ],
+          "material": "bronze",
+          "top": 0.5
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.95
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.2,
+            -0.2,
+            1.375
+          ],
+          "size": [
+            0.32,
+            0.32,
+            1.25
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.2,
+            1,
+            1.55
+          ],
+          "size": [
+            0.4,
+            0.16,
+            0.16
+          ],
+          "material": "bronze",
+          "axis": "x"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.32,
+            1,
+            1.19
+          ],
+          "size": [
+            0.16,
+            0.16,
+            0.88
+          ],
+          "material": "bronze"
         },
         {
           "shape": "box",
           "center": [
-            0,
-            0.43,
-            0.15
+            0.5,
+            1.27,
+            1.2
           ],
           "size": [
-            0.24,
-            0.02,
-            0.12
+            0.1,
+            0.06,
+            0.4
           ],
-          "material": "fire"
+          "material": "glass"
         }
       ]
     },
@@ -1420,7 +1760,7 @@
       "size": [
         2,
         2,
-        1
+        2
       ],
       "cost": {
         "base:steam_furnace_item": 1
@@ -1446,31 +1786,16 @@
           "face": "west",
           "resource": "base:steam",
           "mode": "in",
-          "rate": 2000
+          "rate": 2000,
+          "cell": [
+            0,
+            1,
+            0
+          ]
         },
         {
           "face": "north",
           "mode": "in",
-          "rate": 4
-        },
-        {
-          "cell": [
-            1,
-            0,
-            0
-          ],
-          "face": "north",
-          "mode": "in",
-          "rate": 4
-        },
-        {
-          "cell": [
-            1,
-            0,
-            0
-          ],
-          "face": "east",
-          "mode": "out",
           "rate": 4
         },
         {
@@ -1490,12 +1815,12 @@
           "center": [
             0.5,
             0.5,
-            0.12
+            0.1
           ],
           "size": [
-            1.86,
-            1.86,
-            0.24
+            1.9,
+            1.9,
+            0.2
           ],
           "material": "brick"
         },
@@ -1503,13 +1828,13 @@
           "shape": "box",
           "center": [
             0.5,
-            0.6,
-            0.5
+            0.4,
+            0.75
           ],
           "size": [
-            1.56,
-            1.4,
-            0.52
+            1.7,
+            1.5,
+            1.1
           ],
           "material": "firebrick"
         },
@@ -1517,13 +1842,27 @@
           "shape": "box",
           "center": [
             0.5,
-            1.38,
-            0.32
+            1.28,
+            0.3
           ],
           "size": [
-            0.56,
-            0.2,
-            0.26
+            1,
+            0.3,
+            0.2
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            1.14,
+            0.7
+          ],
+          "size": [
+            0.7,
+            0.06,
+            0.5
           ],
           "material": "pit"
         },
@@ -1531,13 +1870,13 @@
           "shape": "box",
           "center": [
             0.5,
-            1.44,
-            0.26
+            1.17,
+            0.565
           ],
           "size": [
-            0.36,
-            0.08,
-            0.12
+            0.5,
+            0.03,
+            0.19
           ],
           "material": "fire"
         },
@@ -1545,13 +1884,27 @@
           "shape": "box",
           "center": [
             0.5,
-            0.6,
-            0.8
+            1.17,
+            1.01
           ],
           "size": [
+            0.9,
+            0.08,
+            0.12
+          ],
+          "material": "brick"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.4,
+            1.36
+          ],
+          "size": [
+            1.5,
             1.3,
-            1.1,
-            0.08
+            0.12
           ],
           "material": "concrete",
           "color": "#6f7370"
@@ -1559,60 +1912,59 @@
         {
           "shape": "box",
           "center": [
-            0.5,
-            -0.3,
-            0.6
+            1.05,
+            -0.05,
+            1.71
           ],
           "size": [
-            1.7,
-            0.24,
-            0.24
+            0.4,
+            0.4,
+            0.58
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "brick"
         },
         {
           "shape": "drum",
           "center": [
-            -0.3,
-            -0.3,
-            0.82
+            0.35,
+            0.75,
+            1.55
           ],
           "size": [
-            0.2,
-            0.2,
-            0.2
+            1.3,
+            0.26,
+            0.26
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "bronze",
+          "axis": "x"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            1.2,
-            0.2,
-            0.92
+            -0.2,
+            0.75,
+            1.61
           ],
           "size": [
-            0.22,
-            0.22,
-            0.16
+            0.2,
+            0.2,
+            0.38
           ],
-          "material": "brick"
+          "material": "bronze"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            1.2,
-            0.2,
-            0.62
+            -0.2,
+            0.75,
+            1.82
           ],
           "size": [
-            0.26,
-            0.26,
-            0.44
+            0.32,
+            0.32,
+            0.04
           ],
-          "material": "brick"
+          "material": "iron"
         }
       ]
     },
@@ -1620,9 +1972,9 @@
       "id": "base:alloy_smelter",
       "name": "合金炉",
       "size": [
+        3,
         2,
-        1,
-        1
+        2
       ],
       "cost": {
         "base:alloy_smelter_item": 1
@@ -1638,7 +1990,12 @@
           "face": "west",
           "resource": "base:steam",
           "mode": "in",
-          "rate": 2000
+          "rate": 2000,
+          "cell": [
+            0,
+            1,
+            0
+          ]
         },
         {
           "face": "north",
@@ -1647,7 +2004,7 @@
         },
         {
           "cell": [
-            1,
+            2,
             0,
             0
           ],
@@ -1657,8 +2014,8 @@
         },
         {
           "cell": [
+            2,
             1,
-            0,
             0
           ],
           "face": "east",
@@ -1670,103 +2027,229 @@
         {
           "shape": "box",
           "center": [
+            1,
             0.5,
-            0,
-            0.12
+            0.35
           ],
           "size": [
-            1.86,
-            0.86,
-            0.24
+            2.84,
+            1.84,
+            0.7
           ],
           "material": "brick"
         },
         {
           "shape": "drum",
           "center": [
-            0,
-            0,
-            0.48
+            0.2,
+            0.6,
+            1.075
           ],
           "size": [
-            0.62,
-            0.62,
-            0.48
+            1,
+            1,
+            0.75
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "bronze",
+          "bottom": 0.8
         },
         {
           "shape": "drum",
           "center": [
-            1,
-            0,
-            0.48
+            0.2,
+            0.6,
+            1.485
           ],
           "size": [
-            0.62,
-            0.62,
-            0.48
+            1.08,
+            1.08,
+            0.07
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "iron"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.73
+            0.2,
+            0.6,
+            1.525
           ],
           "size": [
-            0.4,
-            0.4,
-            0.02
+            0.8,
+            0.8,
+            0.01
           ],
           "material": "fire"
         },
         {
           "shape": "box",
           "center": [
-            1,
-            0,
-            0.73
+            0.2,
+            1.43,
+            0.325
           ],
           "size": [
-            0.4,
-            0.4,
-            0.02
-          ],
-          "material": "fire"
-        },
-        {
-          "shape": "box",
-          "center": [
             0.5,
+            0.04,
+            0.35
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.2,
+            1.455,
+            0.31
+          ],
+          "size": [
             0.3,
-            0.36
+            0.02,
+            0.18
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.8,
+            0.6,
+            1.075
+          ],
+          "size": [
+            1,
+            1,
+            0.75
+          ],
+          "material": "bronze",
+          "bottom": 0.8
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.8,
+            0.6,
+            1.485
+          ],
+          "size": [
+            1.08,
+            1.08,
+            0.07
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.8,
+            0.6,
+            1.525
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.01
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.8,
+            1.43,
+            0.325
+          ],
+          "size": [
+            0.5,
+            0.04,
+            0.35
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.8,
+            1.455,
+            0.31
+          ],
+          "size": [
+            0.3,
+            0.02,
+            0.18
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            0.6,
+            1.16
+          ],
+          "size": [
+            0.7,
+            0.2,
+            0.12
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            0.6,
+            0.825
+          ],
+          "size": [
+            0.5,
+            0.6,
+            0.25
+          ],
+          "material": "cast"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            0.6,
+            0.96
+          ],
+          "size": [
+            0.3,
+            0.4,
+            0.02
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1,
+            -0.2,
+            1.35
           ],
           "size": [
             0.44,
-            0.12,
-            0.12
-          ],
-          "material": "copper",
-          "color": "#c9924a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.5,
-            -0.3,
-            0.86
-          ],
-          "size": [
-            0.14,
-            0.14,
-            0.28
+            0.44,
+            1.3
           ],
           "material": "brick"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            -0.2,
+            0.85
+          ],
+          "size": [
+            2.8,
+            0.2,
+            0.2
+          ],
+          "material": "bronze",
+          "axis": "x"
         }
       ]
     },
@@ -1775,8 +2258,8 @@
       "name": "蒸汽锻锤",
       "size": [
         2,
-        1,
-        1
+        2,
+        3
       ],
       "cost": {
         "base:forge_hammer_item": 1
@@ -1795,19 +2278,14 @@
           "face": "west",
           "resource": "base:steam",
           "mode": "in",
-          "rate": 2000
-        },
-        {
-          "face": "north",
-          "mode": "in",
-          "rate": 4
-        },
-        {
+          "rate": 2000,
           "cell": [
-            1,
             0,
+            1,
             0
-          ],
+          ]
+        },
+        {
           "face": "north",
           "mode": "in",
           "rate": 4
@@ -1815,7 +2293,7 @@
         {
           "cell": [
             1,
-            0,
+            1,
             0
           ],
           "face": "east",
@@ -1828,117 +2306,184 @@
           "shape": "box",
           "center": [
             0.5,
-            0,
-            0.1
+            0.5,
+            0.35
           ],
           "size": [
-            1.8,
-            0.8,
-            0.2
+            1.84,
+            1.84,
+            0.7
           ],
           "material": "concrete"
         },
         {
           "shape": "box",
           "center": [
-            0.8,
-            0,
-            0.3
+            0.5,
+            0.6,
+            0.875
           ],
           "size": [
-            0.5,
-            0.4,
-            0.2
+            0.8,
+            0.7,
+            0.35
           ],
           "material": "cast"
         },
         {
           "shape": "box",
           "center": [
+            0.5,
+            0.6,
+            1.1
+          ],
+          "size": [
+            0.5,
             0.4,
-            0,
-            0.55
-          ],
-          "size": [
-            0.1,
-            0.5,
-            0.7
-          ],
-          "material": "copper",
-          "color": "#c9924a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            1.2,
-            0,
-            0.55
-          ],
-          "size": [
-            0.1,
-            0.5,
-            0.7
-          ],
-          "material": "copper",
-          "color": "#c9924a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.8,
-            0,
-            0.93
-          ],
-          "size": [
-            0.9,
-            0.5,
-            0.12
-          ],
-          "material": "copper",
-          "color": "#c9924a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.8,
-            0,
-            0.66
-          ],
-          "size": [
-            0.34,
-            0.3,
-            0.22
-          ],
-          "material": "iron"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.8,
-            0,
-            0.82
-          ],
-          "size": [
-            0.12,
-            0.12,
-            0.12
+            0.1
           ],
           "material": "steel"
         },
         {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.6,
+            1.175
+          ],
+          "size": [
+            0.3,
+            0.2,
+            0.05
+          ],
+          "material": "fire"
+        },
+        {
+          "shape": "box",
+          "center": [
+            -0.15,
+            0.6,
+            1.5
+          ],
+          "size": [
+            0.3,
+            0.7,
+            1.6
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.15,
+            0.6,
+            1.5
+          ],
+          "size": [
+            0.3,
+            0.7,
+            1.6
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.6,
+            2.425
+          ],
+          "size": [
+            1.6,
+            0.7,
+            0.25
+          ],
+          "material": "bronze"
+        },
+        {
           "shape": "drum",
           "center": [
-            -0.1,
-            0,
+            0.5,
+            0.6,
+            2.75
+          ],
+          "size": [
+            0.6,
+            0.6,
             0.4
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.6,
+            2.975
+          ],
+          "size": [
+            0.66,
+            0.66,
+            0.05
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.6,
+            2.1
+          ],
+          "size": [
+            0.14,
+            0.14,
+            0.4
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.5,
+            0.6,
+            1.675
           ],
           "size": [
             0.5,
             0.5,
-            0.6
+            0.45
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.05,
+            1.77
+          ],
+          "size": [
+            0.18,
+            0.18,
+            2.14
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.185,
+            2.75
+          ],
+          "size": [
+            0.18,
+            0.27,
+            0.18
+          ],
+          "material": "bronze",
+          "axis": "y"
         }
       ]
     },
@@ -1946,9 +2491,9 @@
       "id": "base:macerator",
       "name": "研磨机",
       "size": [
+        3,
         2,
-        1,
-        1
+        2
       ],
       "cost": {
         "base:macerator_item": 1
@@ -1967,12 +2512,12 @@
           "face": "west",
           "resource": "base:steam",
           "mode": "in",
-          "rate": 2000
-        },
-        {
-          "face": "north",
-          "mode": "in",
-          "rate": 4
+          "rate": 2000,
+          "cell": [
+            0,
+            1,
+            0
+          ]
         },
         {
           "cell": [
@@ -1986,8 +2531,8 @@
         },
         {
           "cell": [
+            2,
             1,
-            0,
             0
           ],
           "face": "east",
@@ -1999,88 +2544,175 @@
         {
           "shape": "box",
           "center": [
+            1,
             0.5,
-            0,
-            0.1
+            0.15
           ],
           "size": [
-            1.8,
-            0.8,
-            0.2
+            2.84,
+            1.84,
+            0.3
           ],
           "material": "concrete"
         },
         {
           "shape": "box",
           "center": [
-            0.75,
             0,
-            0.44
+            0.9,
+            0.575
           ],
           "size": [
-            1,
-            0.7,
-            0.48
+            0.9,
+            0.9,
+            0.55
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "cast"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.1,
+            0.9,
+            1.05
+          ],
+          "size": [
+            0.8,
+            0.4,
+            0.4
+          ],
+          "material": "bronze",
+          "axis": "x"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.2,
+            -0.125,
+            0.95
+          ],
+          "size": [
+            1.3,
+            0.15,
+            1.3
+          ],
+          "material": "cast",
+          "axis": "y"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.2,
+            -0.125,
+            0.95
+          ],
+          "size": [
+            0.3,
+            0.27,
+            0.3
+          ],
+          "material": "iron",
+          "axis": "y"
         },
         {
           "shape": "box",
           "center": [
-            0.75,
-            0,
-            0.78
+            0.2,
+            0.2,
+            0.675
           ],
           "size": [
-            0.76,
-            0.56,
-            0.2
+            0.3,
+            0.4,
+            0.75
           ],
           "material": "cast"
         },
         {
           "shape": "box",
           "center": [
-            0.75,
-            0,
-            0.89
+            1.6,
+            0.5,
+            0.8
           ],
           "size": [
-            0.56,
-            0.36,
+            1.6,
+            1.5,
+            1
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.6,
+            0.5,
+            0.8
+          ],
+          "size": [
+            1.66,
+            1.56,
+            0.1
+          ],
+          "material": "iron"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.6,
+            0.5,
+            1.6
+          ],
+          "size": [
+            1.3,
+            1.3,
+            0.6
+          ],
+          "material": "cast",
+          "sides": 4,
+          "bottom": 0.45
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.6,
+            0.5,
+            1.91
+          ],
+          "size": [
+            1.1,
+            1.1,
             0.02
           ],
           "material": "pit"
         },
         {
-          "shape": "drum",
+          "shape": "box",
           "center": [
-            -0.1,
-            0,
-            0.4
+            1.5,
+            0.4,
+            1.95
           ],
           "size": [
-            0.5,
-            0.5,
-            0.6
+            0.4,
+            0.3,
+            0.06
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "ore"
         },
         {
           "shape": "box",
           "center": [
-            1.33,
-            0,
-            0.3
+            1.8,
+            0.7,
+            1.94
           ],
           "size": [
-            0.14,
-            0.4,
-            0.2
+            0.3,
+            0.3,
+            0.04
           ],
-          "material": "iron"
+          "material": "ore"
         }
       ]
     },
@@ -2138,12 +2770,12 @@
           "center": [
             0,
             0,
-            0.28
+            0.31
           ],
           "size": [
-            0.8,
-            0.7,
-            0.56
+            0.9,
+            0.78,
+            0.62
           ],
           "material": "wood"
         },
@@ -2152,45 +2784,56 @@
           "center": [
             0,
             0,
-            0.6
+            0.19
           ],
           "size": [
-            0.84,
-            0.74,
-            0.08
-          ],
-          "material": "copper",
-          "color": "#c9924a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0,
-            0,
-            0.2
-          ],
-          "size": [
-            0.84,
-            0.74,
+            0.94,
+            0.82,
             0.06
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "bronze"
         },
         {
           "shape": "box",
           "center": [
             0,
-            0.36,
-            0.44
+            0,
+            0.64
           ],
           "size": [
-            0.12,
-            0.04,
+            0.94,
+            0.82,
+            0.08
+          ],
+          "material": "bronze"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0.74
+          ],
+          "size": [
+            0.9,
+            0.78,
             0.12
           ],
-          "material": "copper",
-          "color": "#c9924a"
+          "material": "wood"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0,
+            0.4,
+            0.52
+          ],
+          "size": [
+            0.14,
+            0.04,
+            0.16
+          ],
+          "material": "bronze"
         }
       ]
     }
@@ -2974,50 +3617,198 @@
       "yields": {
         "base:log": 1
       },
+      "size": [
+        3,
+        3,
+        5
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.26
+            1,
+            1,
+            0.15
           ],
           "size": [
-            0.16,
-            0.16,
-            0.52
+            0.7,
+            0.7,
+            0.3
           ],
-          "material": "wood"
+          "material": "wood",
+          "color": "#5b432c",
+          "top": 0.6,
+          "sides": 6
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.62
+            1,
+            1,
+            1.35
           ],
           "size": [
-            0.62,
-            0.62,
-            0.26
+            0.42,
+            0.42,
+            2.1
           ],
-          "material": "ore",
-          "color": "#4b7a3a"
+          "material": "wood",
+          "color": "#5b432c",
+          "top": 0.75,
+          "sides": 6
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.86
+            1,
+            1,
+            2.05
           ],
           "size": [
-            0.38,
-            0.38,
-            0.22
+            2.8,
+            2.8,
+            0.7
           ],
-          "material": "ore",
-          "color": "#5c8f45"
+          "material": "leaf",
+          "color": "#3f6b33",
+          "bottom": 0.7,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            1,
+            2.85
+          ],
+          "size": [
+            2.8,
+            2.8,
+            0.9
+          ],
+          "material": "leaf",
+          "color": "#4b7a3a",
+          "top": 0.93,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.05,
+            0.95,
+            3.75
+          ],
+          "size": [
+            2.6,
+            2.6,
+            0.9
+          ],
+          "material": "leaf",
+          "color": "#588a43",
+          "top": 0.7,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.95,
+            1,
+            4.55
+          ],
+          "size": [
+            1.8,
+            1.8,
+            0.7
+          ],
+          "material": "leaf",
+          "color": "#66994c",
+          "top": 0.33,
+          "sides": 7
+        }
+      ]
+    },
+    {
+      "id": "base:fir",
+      "name": "杉树",
+      "class": "wood",
+      "hand": true,
+      "time": 60,
+      "yields": {
+        "base:log": 1
+      },
+      "size": [
+        2,
+        2,
+        5
+      ],
+      "parts": [
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            0.7
+          ],
+          "size": [
+            0.34,
+            0.34,
+            1.4
+          ],
+          "material": "wood",
+          "color": "#5b432c",
+          "top": 0.7,
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            1.7
+          ],
+          "size": [
+            1.9,
+            1.9,
+            1.4
+          ],
+          "material": "leaf",
+          "color": "#2f5a3a",
+          "top": 0.45,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            2.9
+          ],
+          "size": [
+            1.5,
+            1.5,
+            1.4
+          ],
+          "material": "leaf",
+          "color": "#386845",
+          "top": 0.4,
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            4.15
+          ],
+          "size": [
+            1.1,
+            1.1,
+            1.5
+          ],
+          "material": "leaf",
+          "color": "#437650",
+          "top": 0,
+          "sides": 7
         }
       ]
     },
@@ -3029,35 +3820,94 @@
       "yields": {
         "base:stone": 1
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            -0.08,
-            0.06,
-            0.18
+            0.25,
+            0.4,
+            0.4
           ],
           "size": [
-            0.6,
-            0.5,
-            0.36
+            1.2,
+            1.2,
+            0.8
           ],
-          "material": "concrete"
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.65
         },
         {
-          "shape": "box",
+          "shape": "drum",
+          "center": [
+            1,
+            0.85,
+            0.275
+          ],
+          "size": [
+            0.9,
+            0.9,
+            0.55
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#767a78"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.95,
+            0,
+            0.2
+          ],
+          "size": [
+            0.7,
+            0.7,
+            0.4
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.55,
+          "color": "#808482"
+        },
+        {
+          "shape": "drum",
           "center": [
             0.2,
-            -0.18,
-            0.12
+            1.2,
+            0.125
+          ],
+          "size": [
+            0.5,
+            0.5,
+            0.25
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#6f7370"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.35,
+            0.1
           ],
           "size": [
             0.36,
-            0.3,
-            0.24
+            0.36,
+            0.2
           ],
           "material": "concrete",
-          "color": "#767a78"
+          "sides": 5,
+          "top": 0.6
         }
       ]
     },
@@ -3070,66 +3920,179 @@
       "yields": {
         "base:flint": 1
       },
+      "size": [
+        3,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.05
+            0.45,
+            0.5,
+            0.03
           ],
           "size": [
-            0.84,
-            0.8,
-            0.1
-          ],
-          "material": "concrete",
-          "color": "#8a8d8a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            -0.2,
-            0.12,
-            0.14
-          ],
-          "size": [
-            0.22,
-            0.18,
-            0.1
-          ],
-          "material": "concrete",
-          "color": "#4f535c"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.18,
-            -0.16,
-            0.13
-          ],
-          "size": [
-            0.18,
-            0.2,
-            0.08
-          ],
-          "material": "concrete",
-          "color": "#5a5f6b"
-        },
-        {
-          "shape": "box",
-          "center": [
-            0.16,
-            0.2,
-            0.12
-          ],
-          "size": [
-            0.14,
-            0.12,
+            1.84,
+            1.84,
             0.06
           ],
           "material": "concrete",
+          "sides": 7,
+          "color": "#8a8d8a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.55,
+            0.5,
+            0.04
+          ],
+          "size": [
+            1.84,
+            1.84,
+            0.08
+          ],
+          "material": "concrete",
+          "sides": 8,
+          "color": "#93968f"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.1,
+            0.2,
+            0.152
+          ],
+          "size": [
+            0.34,
+            0.34,
+            0.203
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#4f535c"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.8,
+            0.1,
+            0.134
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.167
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.6,
+          "color": "#5a5f6b"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.5,
+            0.7,
+            0.165
+          ],
+          "size": [
+            0.4,
+            0.4,
+            0.23
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#4f535c"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            2,
+            0.1,
+            0.143
+          ],
+          "size": [
+            0.3,
+            0.3,
+            0.185
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.6,
           "color": "#6b6f78"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            2.1,
+            1,
+            0.129
+          ],
+          "size": [
+            0.24,
+            0.24,
+            0.158
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#5a5f6b"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.4,
+            1,
+            0.143
+          ],
+          "size": [
+            0.3,
+            0.3,
+            0.185
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.6,
+          "color": "#6b6f78"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1.1,
+            0.12
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.14
+          ],
+          "material": "concrete",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#4f535c"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.2,
+            0.8,
+            0.125
+          ],
+          "size": [
+            0.22,
+            0.22,
+            0.149
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.6,
+          "color": "#5a5f6b"
         }
       ]
     },
@@ -3142,50 +4105,124 @@
       "yields": {
         "base:clay": 1
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.06
+            0.5,
+            0.5,
+            0.07
           ],
           "size": [
-            0.84,
-            0.8,
-            0.12
+            1.9,
+            1.9,
+            0.14
           ],
           "material": "concrete",
+          "sides": 8,
           "color": "#8f97ab"
         },
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0.06,
-            -0.04,
-            0.13
+            0.55,
+            0.45,
+            0.145
+          ],
+          "size": [
+            1.3,
+            1.3,
+            0.01
+          ],
+          "material": "pit",
+          "sides": 7
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.5,
+            0.5,
+            0.155
+          ],
+          "size": [
+            0.96,
+            0.96,
+            0.01
+          ],
+          "material": "concrete",
+          "sides": 7,
+          "color": "#7b849a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0.4,
+            0.6,
+            0.163
+          ],
+          "size": [
+            0.44,
+            0.44,
+            0.005
+          ],
+          "material": "water",
+          "sides": 6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            -0.1,
+            1.1,
+            0.275
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.35
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.5,
+          "color": "#a3abbf"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.15,
+            1.15,
+            0.23
           ],
           "size": [
             0.5,
-            0.44,
-            0.04
-          ],
-          "material": "pit"
-        },
-        {
-          "shape": "box",
-          "center": [
-            -0.24,
-            0.2,
-            0.17
-          ],
-          "size": [
-            0.2,
-            0.18,
-            0.1
+            0.5,
+            0.26
           ],
           "material": "concrete",
+          "sides": 5,
+          "top": 0.5,
           "color": "#a3abbf"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.2,
+            -0.1,
+            0.2
+          ],
+          "size": [
+            0.4,
+            0.4,
+            0.2
+          ],
+          "material": "concrete",
+          "sides": 6,
+          "top": 0.5,
+          "color": "#99a1b5"
         }
       ]
     },
@@ -3197,45 +4234,71 @@
       "yields": {
         "base:ore": 1
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.2
+            0.4,
+            0.45,
+            0.45
           ],
           "size": [
-            0.72,
-            0.62,
-            0.4
+            1.5,
+            1.5,
+            0.9
           ],
-          "material": "ore"
+          "material": "ore",
+          "sides": 6,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1,
+            0.25
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.5
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            1.15,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#52473d"
         },
         {
           "shape": "box",
           "center": [
-            0.18,
-            -0.12,
-            0.44
+            0.3,
+            0.4,
+            0.93
           ],
           "size": [
-            0.16,
-            0.14,
-            0.08
-          ],
-          "material": "copper"
-        },
-        {
-          "shape": "box",
-          "center": [
-            -0.2,
-            0.14,
-            0.43
-          ],
-          "size": [
-            0.14,
-            0.12,
+            0.4,
+            0.3,
             0.06
           ],
           "material": "copper"
@@ -3243,16 +4306,76 @@
         {
           "shape": "box",
           "center": [
-            -0.36,
-            -0.1,
-            0.22
+            0.62,
+            0.3,
+            0.92
           ],
           "size": [
-            0.06,
             0.16,
-            0.12
+            0.2,
+            0.04
           ],
           "material": "copper"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            1.02,
+            0.425
+          ],
+          "size": [
+            0.4,
+            0.1,
+            0.25
+          ],
+          "material": "copper"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.1,
+            1,
+            0.525
+          ],
+          "size": [
+            0.26,
+            0.2,
+            0.05
+          ],
+          "material": "copper"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.2,
+            0.07
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.14
+          ],
+          "material": "copper",
+          "sides": 5,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0.05,
+            0.05
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "copper",
+          "sides": 5,
+          "top": 0.6
         }
       ]
     },
@@ -3264,45 +4387,71 @@
       "yields": {
         "base:tin_ore": 1
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.2
+            0.4,
+            0.45,
+            0.45
           ],
           "size": [
-            0.72,
-            0.62,
-            0.4
+            1.5,
+            1.5,
+            0.9
           ],
-          "material": "ore"
+          "material": "ore",
+          "sides": 6,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1,
+            0.25
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.5
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            1.15,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#52473d"
         },
         {
           "shape": "box",
           "center": [
-            0.18,
-            -0.12,
-            0.44
+            0.3,
+            0.4,
+            0.93
           ],
           "size": [
-            0.16,
-            0.14,
-            0.08
-          ],
-          "material": "bright"
-        },
-        {
-          "shape": "box",
-          "center": [
-            -0.2,
-            0.14,
-            0.43
-          ],
-          "size": [
-            0.14,
-            0.12,
+            0.4,
+            0.3,
             0.06
           ],
           "material": "bright"
@@ -3310,16 +4459,76 @@
         {
           "shape": "box",
           "center": [
-            -0.36,
-            -0.1,
-            0.22
+            0.62,
+            0.3,
+            0.92
           ],
           "size": [
-            0.06,
             0.16,
-            0.12
+            0.2,
+            0.04
           ],
           "material": "bright"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            1.02,
+            0.425
+          ],
+          "size": [
+            0.4,
+            0.1,
+            0.25
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.1,
+            1,
+            0.525
+          ],
+          "size": [
+            0.26,
+            0.2,
+            0.05
+          ],
+          "material": "bright"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.2,
+            0.07
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.14
+          ],
+          "material": "bright",
+          "sides": 5,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0.05,
+            0.05
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "bright",
+          "sides": 5,
+          "top": 0.6
         }
       ]
     },
@@ -3331,46 +4540,71 @@
       "yields": {
         "base:iron_ore": 1
       },
+      "size": [
+        2,
+        2,
+        1
+      ],
       "parts": [
         {
-          "shape": "box",
+          "shape": "drum",
           "center": [
-            0,
-            0,
-            0.2
+            0.4,
+            0.45,
+            0.45
           ],
           "size": [
-            0.72,
-            0.62,
-            0.4
+            1.5,
+            1.5,
+            0.9
           ],
-          "material": "ore"
+          "material": "ore",
+          "sides": 6,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.1,
+            1,
+            0.25
+          ],
+          "size": [
+            0.8,
+            0.8,
+            0.5
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6
+        },
+        {
+          "shape": "drum",
+          "center": [
+            0,
+            1.15,
+            0.15
+          ],
+          "size": [
+            0.6,
+            0.6,
+            0.3
+          ],
+          "material": "ore",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#52473d"
         },
         {
           "shape": "box",
           "center": [
-            0.18,
-            -0.12,
-            0.44
+            0.3,
+            0.4,
+            0.93
           ],
           "size": [
-            0.16,
-            0.14,
-            0.08
-          ],
-          "material": "iron",
-          "color": "#a0644a"
-        },
-        {
-          "shape": "box",
-          "center": [
-            -0.2,
-            0.14,
-            0.43
-          ],
-          "size": [
-            0.14,
-            0.12,
+            0.4,
+            0.3,
             0.06
           ],
           "material": "iron",
@@ -3379,16 +4613,80 @@
         {
           "shape": "box",
           "center": [
-            -0.36,
-            -0.1,
-            0.22
+            0.62,
+            0.3,
+            0.92
           ],
           "size": [
-            0.06,
             0.16,
-            0.12
+            0.2,
+            0.04
           ],
           "material": "iron",
+          "color": "#a0644a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            0.4,
+            1.02,
+            0.425
+          ],
+          "size": [
+            0.4,
+            0.1,
+            0.25
+          ],
+          "material": "iron",
+          "color": "#a0644a"
+        },
+        {
+          "shape": "box",
+          "center": [
+            1.1,
+            1,
+            0.525
+          ],
+          "size": [
+            0.26,
+            0.2,
+            0.05
+          ],
+          "material": "iron",
+          "color": "#a0644a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1.3,
+            0.2,
+            0.07
+          ],
+          "size": [
+            0.26,
+            0.26,
+            0.14
+          ],
+          "material": "iron",
+          "sides": 5,
+          "top": 0.6,
+          "color": "#a0644a"
+        },
+        {
+          "shape": "drum",
+          "center": [
+            1,
+            0.05,
+            0.05
+          ],
+          "size": [
+            0.2,
+            0.2,
+            0.1
+          ],
+          "material": "iron",
+          "sides": 5,
+          "top": 0.6,
           "color": "#a0644a"
         }
       ]

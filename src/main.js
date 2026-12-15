@@ -97,7 +97,7 @@ let ready=false,mode='modify',item=0,hovered=-1,dialing=false,rot=0,hand=null
 const hatch=()=>typeof item==='string'?reg.hatches[item]:null
 const works=id=>reg.resources[id]?.tool?.works??[]
 // 资源点：spot(i) 是这格上的资源点定义，没有是 undefined。classes 是地图上出现的资源点类型，能对付其中之一的工具才有采集模式。
-const spot=i=>chunks.spots.get(i),classes=new Set(Object.values(reg.spots??{}).map(s=>s.class))
+const spot=i=>chunks.spot(i),classes=new Set(Object.values(reg.spots??{}).map(s=>s.class))
 const avail=()=>!economy?order:item?['build']:!hand?['modify']:[...works(hand).some(c=>classes.has(c))?['gather']:[],'destroy',...works(hand).includes('machine')?['link']:[]]
 // 对付这种类型要用哪几种工具，写进提示里。
 const toolFor=kind=>Object.values(reg.resources).filter(r=>r.tool?.works.includes(kind)).map(r=>r.name).join('或')||'别的工具'
@@ -353,7 +353,7 @@ function line(next,wait){
 function reap(p){
  const r=$('reap');r.hidden=!p
  if(!p)return
- const [x,y]=view.screen(p.cell),f=r.parentElement.getBoundingClientRect()
+ const [w,d]=chunks.spots.get(p.cell)?.size??[1,1],[x,y]=view.screen(p.cell,[(w-1)/2,(d-1)/2]),f=r.parentElement.getBoundingClientRect()
  r.style.left=Math.round((x-f.left)/grid.u)+'px';r.style.top=Math.round((y-f.top)/grid.u)+'px'
  r.firstChild.style.width=Math.round((1-p.left/p.time)*4)*4+'px'
 }
@@ -450,7 +450,7 @@ function marks(){
 // 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- if(mode==='gather')return view.preview(spot(hovered)?[[hovered,'frame',null,0]]:[])
+ if(mode==='gather')return view.preview(spot(hovered)?[[chunks.ground.get(hovered),'frame',null,0]]:[])
  if(hovered<0||look()||mode==='build'&&(!item||hatch()))return view.preview([])
  if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
  const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),taken=(cover??[hovered]).filter(c=>chunks.cells[c]||spot(c))

@@ -96,7 +96,7 @@ void main(){
    const add=mesh=>{mesh.renderOrder=2;mesh.position.set(x,z*pitch,y);ghosts.add(mesh)}
    if(item)add(new T.Mesh(models.tile(item,{links,rot}).geometry,conflict||fail?bad:good))
    if(conflict==='frame'){
-    const [ew,ed,eh]=extent(registry[chunks.cells[i]],chunks.rots[i]),wire=new T.LineSegments(outline(ew,ed,eh),frame)
+    const [ew,ed,eh]=extent(chunks.spots.get(i)??registry[chunks.cells[i]],chunks.rots[i]),wire=new T.LineSegments(outline(ew,ed,eh),frame)
     add(wire);wire.position.x+=(ew-1)/2;wire.position.z+=(ed-1)/2;wire.position.y+=.27+(eh-1)*pitch/2;wire.renderOrder=4
    }else if(conflict){const j=chunks.root(i);mask.image.data[j]=255;marked.push(j)}
   }
@@ -474,8 +474,9 @@ void main(){
   update()
  }
  // 格子中心在页面上的坐标，给贴着设备弹出的界面定位。
- function screen(i){
-  const [x,y,z]=chunks.point(i),v=new T.Vector3(x,z*pitch+.5,y).project(camera),rect=canvas.getBoundingClientRect()
+ // 第二个参数是从这格中心再偏出去的格数，多格的东西用它指到占地正中。
+ function screen(i,[dx,dy]=[0,0]){
+  const [x,y,z]=chunks.point(i),v=new T.Vector3(x+dx,z*pitch+.5,y+dy).project(camera),rect=canvas.getBoundingClientRect()
   return [rect.left+(v.x+1)*width/2,rect.top+(1-v.y)*height/2]
  }
  // 水平方向 d（东、南、西、北）在屏幕上的朝向，y 向下为正，长度为 1。

@@ -218,10 +218,40 @@ struct Part {
     /// Pre-material packs named an atlas tile here; the client maps it to a material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     texture: Option<String>,
+    /// A drum only. It stands unless `axis` lays it along "x" or "y"; `top` and
+    /// `bottom` are the diameters of its two ends as a share of the size, 1 when
+    /// absent, which makes cones and hoppers; `sides` makes it a prism.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    axis: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    top: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bottom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sides: Option<u32>,
 }
 impl Part {
+    // The two sizes across a drum's axis are its diameter and have to be equal.
+    fn round(&self) -> bool {
+        let [a, b] = match self.axis.as_deref() {
+            None => [0, 1],
+            Some("x") => [1, 2],
+            Some("y") => [0, 2],
+            _ => return false,
+        };
+        let share = |v: Option<f64>| v.is_none_or(|v| (0. ..=1.).contains(&v));
+        self.size[a] == self.size[b]
+            && share(self.top)
+            && share(self.bottom)
+            && self.top.unwrap_or(1.).max(self.bottom.unwrap_or(1.)) > 0.
+            && self.sides.is_none_or(|n| (3..=16).contains(&n))
+    }
     fn valid(&self, extent: Size) -> bool {
-        (self.shape == "box" || self.shape == "drum" && self.size[0] == self.size[1])
+        let plain = self.axis.is_none()
+            && self.top.is_none()
+            && self.bottom.is_none()
+            && self.sides.is_none();
+        (self.shape == "box" && plain || self.shape == "drum" && self.round())
             && art(&self.material)
             && art(&self.texture)
             && self.color.as_ref().is_none_or(|c| {
@@ -287,7 +317,7 @@ pub struct Quest {
     pub deliver: bool,
 }
 /// Something on the map the player takes from by clicking: a tree, a rock, an open ore.
-/// It never runs out and nothing can be built on its cell.
+/// It never runs out and nothing can be built on the cells it covers.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spot {
@@ -302,6 +332,10 @@ pub struct Spot {
     /// Whether bare hands will do. A tool that works on the class always does.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hand: bool,
+    /// Cells it covers east and south of its own, and how many layers high it stands.
+    /// It may stand taller than the world; a tree does.
+    #[serde(default = "single", skip_serializing_if = "is_single")]
+    pub size: Size,
     parts: Vec<Part>,
 }
 /// Most orders the crafting queue holds, and most items in one order.
@@ -650,7 +684,9 @@ impl Registry {
                     || s.yields.is_empty()
                     || !priced(&s.yields, &reg)
                     || !(1..=32).contains(&s.parts.len())
-                    || !s.parts.iter().all(|part| part.valid(single()))
+                    || s.size[..2].iter().any(|d| !(1..=4).contains(d))
+                    || !(1..=8).contains(&s.size[2])
+                    || !s.parts.iter().all(|part| part.valid(s.size))
                 {
                     return Err(format!("{} spot", s.id));
                 }

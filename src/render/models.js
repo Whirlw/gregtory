@@ -20,14 +20,14 @@ const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
 const mt=(k,c,w=.3,g=.5)=>({k,c,w,g})
 export const M={
  cast:mt(1,0x474a50,.5,.1),iron:mt(1,0x5a6068,.4,.4),steel:mt(1,0x8e969e,.3,.7),bright:mt(1,0xaab1b8,.1,1),
- copper:mt(1,0xc7793d,.3,.7),
+ copper:mt(1,0xc7793d,.3,.7),bronze:mt(1,0xc9924a,.3,.6),
  grey:mt(2,0x7f8a90,.18),blue:mt(2,0x4d6689),warn:mt(2,0xe0a422,.5),ceramic:mt(2,0xe6dfcd,.1),
  rubber:mt(3,0x34373c,.3,.6),pit:mt(3,0x1f2226,.3,0),
  glass:mt(4,0x7fb4c6,.5,0),
  water:mt(5,0x2f78b8,1,.3),slurry:mt(5,0x6e6556,1,.12),
  lampOk:mt(6,0x4fe36a,0,0),lampBusy:mt(6,0xffb02e,.5,0),fire:mt(6,0xff7424,1,0),
  wood:mt(7,0x8e6842,.5,0),
- brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),ore:mt(8,0x5f5348,.6,1),
+ brick:mt(8,0x96523f,.5,0),firebrick:mt(8,0xc4a272,.4,0),concrete:mt(8,0x8b8e8c,.3,1),ore:mt(8,0x5f5348,.6,1),leaf:mt(8,0x4f7d3c,.7,1),
 }
 // 随时间变的材质：流体都算（波纹流动、亮点跳动），发光只算会闪的。重画策略按它决定视野里要不要定时重画（见 view.js）。
 const moving=(k,w)=>k===5||k===6&&w>0
@@ -322,7 +322,7 @@ vPhase=0.;
    const f=new Float32Array(pos.count*4)
    // 砖石不用面内位置，用模型坐标：侧面是（绕圈，高度），一圈铺整数块砖（按大的那头的周长算，上下两段同半径时竖缝对得上）；端面是平面坐标。
    const brick=mat.k===8,ring=Math.max(1,Math.round(2*Math.PI*Math.max(r,o.top??r)/8))*8
-   for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*r,len/U,-1],j*4)
+   for(const {start,count,materialIndex:m} of g.groups)for(let j=start;j<start+count;j++)f.set(brick?m?[pos.getX(j)/U+at[0],pos.getZ(j)/U+at[1],0,0]:[uv.getX(j)*ring,span[0]+uv.getY(j)*len/U,0,0]:m?[pos.getX(j)/U,pos.getZ(j)/U,-1,-1]:[uv.getY(j)*len/U,uv.getX(j)*2*Math.PI*(r||o.top),len/U,-1],j*4)
    g.setAttribute('face',new T.BufferAttribute(f,4))
    // 圆柱的顶点法线是绕轴平滑的，反射在柱面上连续；边数少的其实是棱柱、棱台，每个面各用自己的法线。
    if(n<8&&!brick){
@@ -448,6 +448,17 @@ vPhase=0.;
    const {axis,span}=run(d,5,8)
    b.drum([8,8],span,4.5,M.iron,{axis,n:12})
   }
+ }
+ // 多格机器的固定端口：端口那一格那一面始终露出接口，接没接管都看得出该往哪接。
+ // 一截和管道同粗的方颈从格心伸到格边（流体钢灰、物品铜黄），格边套一圈漆环：输入蓝、输出橙，和舱室贴图的色环一个意思。
+ // 方颈从格心起，所以端口所在的格，机身要盖住半高处的格心。只画四个侧面，上下的端口靠管道自己伸过来。
+ const rings={in:mt(2,0x3f7fd0,.2),out:mt(2,0xe0872b,.2)}
+ function stub(b,[cx,cy,cz],f,p){
+  if(f>3)return
+  const {axis}=run(f,0,8),x=axis==='x',o=(x?cx:cy)*16,at=[(x?cy:cx)*16+8,8+cz*(16+GAP*2)],m=tubes[+(!p.resource||unit(p.resource)==='item')]
+  const box=([a,c],r,mat,opt)=>b.solid(x?[o+a,at[0]-r,at[1]-r]:[at[0]-r,o+a,at[1]-r],x?[o+c,at[0]+r,at[1]+r]:[at[0]+r,o+c,at[1]+r],mat,opt)
+  box(run(f,0,8).span,3,m,{bevel:0,along:axis})
+  box(run(f,6,8).span,4.5,rings[p.mode]??rings.in,{bevel:0})
  }
  // 流体的颜色取资源的 tint：清水和回水。g 是流速。
  const fluid=(id,g)=>mt(5,resources[id]?.tint??0x2f78b8,1,g),clean=fluid('base:water',.3),muddy=fluid('base:return',.12)
@@ -798,18 +809,23 @@ vPhase=0.;
    if(item.parts){
     // 数据包的自定义零件：material 是材质表里的名字，color 可选，换掉材质的底色。
     // 旧包写的是 texture（贴图名）和必填的 color：贴图名按 OLD 对到最接近的材质，白色当年表示「保留贴图原色」，所以不当底色用。
-    for(const {shape,center:[x,y,h],size:[w,d,t],color,material,texture} of item.parts){
+    for(const {shape,center:[x,y,h],size:[w,d,t],color,material,texture,axis,top=1,bottom=1,sides:n=16} of item.parts){
      const base=M[material]??M[OLD[texture]??'steel'],m=color&&(material||!/^#f{6}$/i.test(color))?{...base,c:new T.Color(color).getHex()}:base
-     if(shape==='box')b.solid([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],m)
-     else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*8,m,{n:16})
+     if(shape==='box'){b.solid([(x-w/2+.5)*16,(y-d/2+.5)*16,(h-t/2)*16],[(x+w/2+.5)*16,(y+d/2+.5)*16,(h+t/2)*16],m);continue}
+     // 圆柱：axis 横放，top、bottom 是两头直径占 size 的比（锥、料斗），sides 是边数。四棱的转 45° 再放大 √2，正好撑满 size，当方锥和方斗用。
+     const k=8*(n===4?Math.SQRT2:1),o={n,turn:n===4?Math.PI/4:0}
+     if(axis==='x')b.drum([(y+.5)*16,h*16],[(x-w/2+.5)*16,(x+w/2+.5)*16],d*k*bottom,m,{...o,axis,top:d*k*top})
+     else if(axis==='y')b.drum([(x+.5)*16,h*16],[(y-d/2+.5)*16,(y+d/2+.5)*16],w*k*bottom,m,{...o,axis,top:w*k*top})
+     else b.drum([(x+.5)*16,(y+.5)*16],[(h-t/2)*16,(h+t/2)*16],w*k*bottom,m,{...o,top:w*k*top})
     }
    }else if(machines[item.type])machines[item.type](b,item)
    // 内置 type 声明了别的 size、没有对应的机身时：一个铺满占地的灰漆方块，至少看得出占了哪些格。
    else b.solid([1,1,0],[size[0]*16-1,size[1]*16-1,size[2]*16+(size[2]-1)*GAP*2-1],M.grey)
    // 阶位色：以后用来区分机器阶位，目前默认包不设。
    if(item.tint!=null)b.solid([.5,.5,0],[15.5,15.5,1],mt(2,item.tint),{bevel:0})
-   // 没有舱位的机器：已接通的面露出接口法兰（只画锚点格）。掩码是世界方向，不跟机身转。
-   if(!sockets)sockets_(fixed,mask)
+   // 没有舱位的机器：多格的把每个固定端口都画出来；单格的只在已接通的面露出接口法兰。掩码是世界方向，不跟机身转。
+   if(!sockets&&item.ports&&String(size)!=='1,1,1')for(const p of item.ports)stub(fixed,...turn(item,rot,p.cell,p.face),p)
+   else if(!sockets)sockets_(fixed,mask)
   },rot,size)
  }
  // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。

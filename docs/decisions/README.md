@@ -28,6 +28,7 @@
 | [0011](0011-any-item-ports.md) | 端口不写资源时收发任何物品 | 已生效 |
 | [0012](0012-greg-source-naming-and-licenses.md) | 早期内容的骨架参考 GregTech CEu Modern，数值自己定；命名和 Logo 的界线 | 已生效 |
 | [0013](0013-four-layer-recipes-and-guide-only-quests.md) | 配方分材料、零件、组件、机器四层；任务只引导，不锁流程 | 已生效 |
+| [0014](0014-one-cell-one-metre.md) | 一格等于一米：资源点占多格，蒸汽设备按真实大小重做 | 已生效 |
 
 ## 相关文档
 

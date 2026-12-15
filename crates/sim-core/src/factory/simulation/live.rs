@@ -120,8 +120,10 @@ pub struct Live {
     wait: Option<&'static str>,
     // How many of each machine stand in the world, by registry number.
     census: Vec<u32>,
-    // Resource spots by cell. They are world data and go into the save.
+    // Resource spots by their own cell. They are world data and go into the save.
     spots: Map<usize, String>,
+    // Every cell a spot covers, to the spot's own cell.
+    ground: Map<usize, usize>,
     seed: u64,
     // The one spot being gathered, if any, and how the last gathering ended, kept until
     // the runtime reports it.
@@ -315,9 +317,21 @@ impl Live {
                 edits,
             })
             .map_err(|err| if backup.is_some() { "save" } else { err })?;
+        // A spot keeps every cell it covers free of anything built, up to the top of the
+        // world when it stands taller than that.
+        let mut ground = Map::new();
         for (i, id) in &spots {
-            if !reg.spots.contains_key(id) || world.block(*i).is_err() {
-                return Err(if backup.is_some() { "save" } else { "spot" }.into());
+            let bad = || if backup.is_some() { "save" } else { "spot" };
+            let [w, h, n] = scenario.size;
+            let [x, y, z] = [i % w, i / w % h, i / (w * h)];
+            let [sw, sd, sh] = reg.spots.get(id).ok_or_else(bad)?.size;
+            if x + sw > w || y + sd > h || z >= n {
+                return Err(bad().into());
+            }
+            for o in crate::offsets([sw, sd, sh.min(n - z)]) {
+                let c = i + crate::flat(scenario.size, o);
+                world.block(c).map_err(|_| bad())?;
+                ground.insert(c as usize, *i as usize);
             }
         }
         let cells = (0..world.cells.len()).map(|_| None).collect();
@@ -344,6 +358,7 @@ impl Live {
             wait: None,
             census: vec![],
             spots: spots.into_iter().map(|(i, id)| (i as usize, id)).collect(),
+            ground,
             seed,
             picking: None,
             harvest: None,
@@ -749,9 +764,11 @@ impl Live {
     // speed, bare hands counting as speed 1; what it yields reaches the stock, and the
     // tool loses its use, only when it is done. A tool in hand has to work on the spot's
     // class; empty hands do only where the spot allows them. One spot is gathered at a
-    // time: the same one again changes nothing, another one starts over there.
+    // time: the same one again changes nothing, another one starts over there. Any cell
+    // the spot covers will do.
     pub fn gather(&mut self, i: usize, tool: Option<&str>) -> Result<Value> {
-        let id = self.spots.get(&i).ok_or("spot")?;
+        let i = *self.ground.get(&i).ok_or("spot")?;
+        let id = &self.spots[&i];
         if self.stock.is_none() {
             return Err("gather".into());
         }

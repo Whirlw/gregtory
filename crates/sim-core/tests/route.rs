@@ -15,13 +15,15 @@ const N: u8 = 8;
 fn at(x: u32, y: u32) -> u32 {
     x + 64 * y
 }
-const TREE: u32 = 1753;
-const ROCK: u32 = 1763;
-const COPPER: u32 = 2150;
-const TIN: u32 = 2337;
-const IRON: u32 = 2408;
-const GRAVEL: u32 = 2332;
-const CLAY: u32 = 2264;
+// A spot covers several cells and any of them will do: the tree is taken by its trunk in
+// the middle of its three by three, the others by their own cell in the north-west.
+const TREE: u32 = 22 + 64 * 23;
+const ROCK: u32 = 37 + 64 * 22;
+const COPPER: u32 = 42 + 64 * 33;
+const TIN: u32 = 34 + 64 * 40;
+const IRON: u32 = 45 + 64 * 42;
+const GRAVEL: u32 = 26 + 64 * 37;
+const CLAY: u32 = 18 + 64 * 35;
 const PICK: Option<&str> = Some("base:pickaxe");
 // Where a raw material is gathered and with what.
 fn raw(id: &str) -> Option<(u32, Option<&'static str>)> {
@@ -405,8 +407,8 @@ fn from_an_empty_stock_to_the_first_circuit() {
     g.need("base:tin_ore", 1);
     g.run(1);
     assert!(g.has("base:q04_ore"));
-    g.place(&[(at(12, 10), "base:furnace", 0)]);
-    g.furnace = Some(at(12, 10));
+    g.place(&[(at(13, 10), "base:furnace", 0)]);
+    g.furnace = Some(at(13, 10));
     g.run(1);
     assert!(g.has("base:q05_furnace"));
     // Bronze by hand: the mortar turns 3 copper ore and 1 tin ore into 3 dust.
@@ -433,58 +435,65 @@ fn from_an_empty_stock_to_the_first_circuit() {
     assert_eq!(g.held("base:boiler_item"), 1);
     assert_eq!(g.held("base:fired_brick"), bricks - 4);
     g.check();
+    // The well and the boiler stand two cells wide and deep. Water leaves the well by its
+    // south-east cell and enters the boiler by its south-west cell, on row 17.
     let boiler = at(13, 16);
     g.place(&[
-        (at(11, 16), "base:well", 0),
-        (at(12, 16), "base:fluid_pipe", E | W),
+        (at(10, 16), "base:well", 0),
+        (at(12, 17), "base:fluid_pipe", E | W),
         (boiler, "base:boiler", 0),
     ]);
     g.boiler = Some(boiler);
     g.run(1);
     assert!(g.has("base:q09_steam"));
-    // A steam main along row 16 with a riser to each machine's west face.
+    // Steam leaves the boiler's south-east cell into a main along row 17, with a riser
+    // to the west face of each machine's south-west cell.
     let steam = "base:fluid_pipe";
-    let furnace = at(22, 11);
+    let furnace = at(21, 10);
     let mut main = vec![(furnace, "base:steam_furnace", 0)];
-    for x in 14..21 {
-        main.push((at(x, 16), steam, if x == 19 { E | W | N } else { E | W }))
+    for x in 15..20 {
+        main.push((at(x, 17), steam, if x == 17 { E | W | N } else { E | W }))
     }
-    main.push((at(21, 16), steam, E | W | N));
-    for y in 12..16 {
-        main.push((at(21, y), steam, N | S))
+    main.push((at(20, 17), steam, E | W | N));
+    for y in 12..17 {
+        main.push((at(20, y), steam, N | S))
     }
-    main.push((at(21, 11), steam, S | E));
+    main.push((at(20, 11), steam, S | E));
     g.place(&main);
     g.steam = Some(furnace);
     g.run(1);
     assert!(g.has("base:q10_steam_furnace"));
     // LV shows up with the first circuit, not before.
     assert_eq!(g.refused(at(40, 10), "base:press"), "locked");
-    // The bronze line, each machine's east face feeding the next one's north face:
-    // macerator, steam furnace, alloy smelter, forge hammer, chest.
-    let (mill, alloy, hammer, chest) = (at(20, 10), at(24, 13), at(26, 14), at(28, 14));
+    // The bronze line steps down to the south-east: a machine gives by the east face of
+    // its south-east cell and the next one takes by the north face of its north-west
+    // cell, with a bent pipe between them. Macerator, steam furnace, alloy smelter, forge
+    // hammer, and the hammer's giving face against the chest.
+    let (mill, alloy, hammer, chest) = (at(18, 8), at(23, 12), at(26, 14), at(28, 15));
     let item = "base:item_pipe";
     let mut line = vec![
         (mill, "base:macerator", 0),
         (alloy, "base:alloy_smelter", 0),
         (hammer, "base:forge_hammer", 0),
         (chest, "base:chest", 0),
-        (at(22, 10), item, W | S),
-        (at(24, 12), item, W | S),
+        (at(21, 9), item, W | S),
+        (at(23, 11), item, W | S),
         (at(26, 13), item, W | S),
-        (at(19, 10), steam, S | E),
-        (at(22, 16), steam, E | W),
-        (at(23, 16), steam, E | W | N),
-        (at(23, 15), steam, N | S),
-        (at(23, 14), steam, N | S),
-        (at(23, 13), steam, S | E),
-        (at(24, 16), steam, E | W),
-        (at(25, 16), steam, W | N),
-        (at(25, 15), steam, N | S),
-        (at(25, 14), steam, S | E),
+        (at(17, 9), steam, S | E),
+        (at(21, 17), steam, E | W),
+        (at(22, 17), steam, E | W | N),
+        (at(22, 16), steam, N | S),
+        (at(22, 15), steam, N | S),
+        (at(22, 14), steam, N | S),
+        (at(22, 13), steam, S | E),
+        (at(23, 17), steam, E | W),
+        (at(24, 17), steam, E | W),
+        (at(25, 17), steam, W | N),
+        (at(25, 16), steam, N | S),
+        (at(25, 15), steam, S | E),
     ];
-    for y in 11..16 {
-        line.push((at(19, y), steam, N | S))
+    for y in 10..17 {
+        line.push((at(17, y), steam, N | S))
     }
     g.place(&line);
     // A quest opens the tick after the ones before it are done.

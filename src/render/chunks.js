@@ -31,8 +31,14 @@ export class Chunks{
   this.masks=new Uint8Array(w*h*n)
   // 每格管道自己的六向连接状态（东、南、西、北、上、下各一位），随编辑一起由核心下发。
   this.links=new Uint8Array(w*h*n)
-  // 资源点：格到数据包里的资源点定义。它们不在 cells 里，只在快照里随世界一起下发。
+  // 资源点：锚点格到数据包里的资源点定义。它们不在 cells 里，只在快照里随世界一起下发。
+  // ground 是资源点占的每一格到它的锚点格：占地同机器一样从锚点向东、向南伸，高出世界顶的那几层不算。
   this.spots=new Map()
+  this.ground=new Map()
+ }
+ // 这格上的资源点定义，没有是 undefined。
+ spot(i){
+  return this.spots.get(this.ground.get(i))
  }
  index(x,y,z){
   return x>=0&&x<this.w&&y>=0&&y<this.h?x+this.w*(y+z*this.h):-1
@@ -104,8 +110,11 @@ export class Chunks{
   }
   if(spots){
    for(const i of this.spots.keys())mark(i)
-   this.spots=new Map(spots)
-   for(const i of this.spots.keys())mark(i)
+   this.spots=new Map(spots);this.ground=new Map()
+   for(const [i,{size:[a,b,c]=[1,1,1]}] of this.spots){
+    mark(i)
+    for(const j of this.cover(i,{size:[a,b,Math.min(c,this.n-this.point(i)[2])]})??[i])this.ground.set(j,i)
+   }
   }
   for(const [i,p] of ports)this.ports.set(i,p)
   for(const [i,h] of hatches){this.hatches.set(i,h);mark(i)}
