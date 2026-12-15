@@ -130,7 +130,7 @@
 
 ## M0 实验
 
-`src/lab.js` 读 `pack.json`、`mods/*.json` 和场景（默认 `workshop.json`，网址带 `?world=名字` 时读 `public/名字.json`），在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。场景没有 `cases` 时 `experiment` 不跑实验，只返回注册表和空的报告列表。
+`src/lab.js` 读 `pack.json`、`mods/*.json` 和场景（默认 `start.json`，网址带 `?creative` 时读 `workshop.json`，带 `?world=名字` 时读 `public/名字.json`），在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。场景没有 `cases` 时 `experiment` 不跑实验，只返回注册表和空的报告列表。
 
 ## 相关文档
 

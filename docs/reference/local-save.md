@@ -8,7 +8,7 @@
 ## 位置
 
 - 浏览器：`localStorage` 键 `factory.local.v1`，当前浏览器、当前站点各一份。「保存」覆盖它，「读档」手动载入。
-- 每个场景一份：上面是沙盒车间的键，用 `?world=名字` 打开的场景存在 `factory.local.v1.名字`。
+- 每个场景一份，键跟着场景名走，和从哪个网址进来无关：上面是沙盒车间（`?creative`）的键，其余场景存在 `factory.local.v1.名字`，默认进的开局地图是 `factory.local.v1.start`。
 - 桌面版：同样的键，存在 `%LOCALAPPDATA%\分层工厂` 的 WebView2 数据里，和浏览器版互不相通。
 
 ## 本机设置
