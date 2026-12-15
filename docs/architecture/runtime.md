@@ -59,6 +59,7 @@
 - `{"op":"deliver","quest":"mod:gate"}` 交付一个任务，返回和 `craft` 一样的回执，多一项 `quests`。不推进版本。
 - `snapshot`（含 `init` 的结果）多一项 `spots`：每个资源点的 `[格, 资源点 ID]`。资源点不会变，局部更新里没有这一项。
 - `{"op":"take","index":21,"resource":"base:plate","amount":5}` 把机器里的物品取到工厂库存，`put` 反过来。`index` 可以是任意占地格。不写 `amount` 表示能搬多少搬多少。返回 `{"moved":5,"anchor":0,"stock":{…}}`，`moved` 可以是 0。不推进版本，不进撤销历史。
+- `{"op":"give","resource":"base:plate","amount":64}` 在创造模式里凭空放进工厂库存，放不下时放到满为止，一件也放不下返回 `full`；`void` 反过来清掉，不写 `amount` 表示全部。返回和 `craft` 一样的库存、工具和队列。
 
 ### 多格示例
 
@@ -123,6 +124,7 @@
 | `full` | 退回的材料在工厂库存里放不下，这次拆除或拆舱室不执行 |
 | `tool` | 有库存时拆除或拆舱室没带工具、库存里没有这种工具，或者它对付不了被拆的东西；排手工合成时库存里没有配方要的工具；采集时手里的工具对付不了这个资源点，或者空手采要工具的资源点 |
 | `craft` | 没有这个手工配方，或者场景没有库存 |
+| `creative` | 不是创造模式的世界里凭空拿取或放回物品，或者没有这种物品、它不以件计 |
 | `queue` | 合成队列满了、件数是 0 或超过一个订单的上限，或者要取消的订单不存在 |
 | `station` | 手工配方要的工位不在地图上 |
 | `carry` | 手动取放的目标不是机器、没有这种资源的槽、资源不是以件计或是工具，或者场景没有库存 |
@@ -130,7 +132,7 @@
 
 ## M0 实验
 
-`src/lab.js` 读 `pack.json`、`mods/*.json` 和场景（默认 `start.json`，网址带 `?creative` 时读 `workshop.json`，带 `?world=名字` 时读 `public/名字.json`），在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。场景没有 `cases` 时 `experiment` 不跑实验，只返回注册表和空的报告列表。
+`src/lab.js` 读 `pack.json`、`mods/*.json` 和场景（默认 `start.json`，网址带 `?world=名字` 时读 `public/名字.json`；带 `?creative` 且场景有库存时给它加上 `creative`），在一次性 Worker 里跑 M0 实验，并返回启动实时视图所需的注册表。场景没有 `cases` 时 `experiment` 不跑实验，只返回注册表和空的报告列表。
 
 ## 相关文档
 

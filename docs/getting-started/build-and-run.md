@@ -11,7 +11,7 @@ Windows 上双击根目录的「开始游戏.cmd」，等价于 `npm run play`�
 
 - 5180 端口已有服务时，只用默认浏览器打开 http://localhost:5180/ 。
 - 否则缺 `node_modules` 先 `npm ci`，再 `npm run dev`，就绪后打开浏览器。
-- 打开的是从空库存开始的开局地图；网址后加 `?creative` 是不扣料的沙盒车间，见 [M1 实时车间](../guides/play-m1.md)。
+- 打开的是从空库存开始的开局地图；网址后加 `?creative` 是同一张地图的创造模式，物品随意拿，调试用；加 `?world=workshop` 是不扣料的沙盒车间。见 [M1 实时车间](../guides/play-m1.md)。
 - 不打包。改了 `src/` 或 `public/` 刷新页面就生效。关掉弹出的命令行窗口即停止服务。
 
 ## 开发环境

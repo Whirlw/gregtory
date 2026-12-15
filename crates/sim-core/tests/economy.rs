@@ -829,6 +829,46 @@ fn things_show_up_once_any_material_was_held() {
 }
 
 #[test]
+fn a_creative_world_conjures_items_and_locks_nothing() {
+    let mut p = pack();
+    p["machines"][2]["unlock"] = json!(["t:b"]);
+    let world = |creative: bool| -> Scenario {
+        serde_json::from_value(json!({
+            "size":[8,8,2],"stock":{},"slots":3,"creative":creative,
+            "fixtures":[],"nodes":[],"links":[],"cases":[]
+        }))
+        .unwrap()
+    };
+    let mut plain = Live::new(reg(p.clone()).unwrap(), world(false), None).unwrap();
+    assert_eq!(plain.conjure("t:a", 1, false).unwrap_err(), "creative");
+
+    let mut f = Live::new(reg(p.clone()).unwrap(), world(true), None).unwrap();
+    // Nothing is locked, but building still costs.
+    assert_eq!(edit(&mut f, 0, json!([[17, 3, 0]])).unwrap_err(), "cost");
+    assert_eq!(f.conjure("t:none", 1, false).unwrap_err(), "creative");
+    assert_eq!(f.conjure("t:w", 1, false).unwrap_err(), "creative");
+    // A tool comes unworn and fills a slot of its own.
+    let v = f.conjure("t:k", 1, false).unwrap();
+    assert_eq!(v["stock"], json!({"t:k":1}));
+    assert_eq!(v["tools"]["t:k"].as_array().unwrap().len(), 1);
+    // Only as many as fit arrive, and none at all is an error.
+    let v = f.conjure("t:a", 1000, false).unwrap();
+    let full = v["stock"]["t:a"].as_u64().unwrap();
+    assert!(full < 1000);
+    assert_eq!(f.conjure("t:a", 1, false).unwrap_err(), "full");
+    f.conjure("t:a", 1, true).unwrap();
+    assert_eq!(stock(&f)["t:a"], json!(full - 1));
+    assert_eq!(
+        f.conjure("t:a", u32::MAX, true).unwrap()["stock"],
+        json!({"t:k":1})
+    );
+    // The save is an ordinary one.
+    let save = f.save();
+    let g = Live::new(reg(p).unwrap(), world(false), Some(save)).unwrap();
+    assert_eq!(g.status(None)["stock"], json!({"t:k":1}));
+}
+
+#[test]
 fn machines_with_several_recipes_pick_by_what_is_loaded() {
     let mut p = pack();
     p["resources"]

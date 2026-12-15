@@ -111,6 +111,8 @@ pub struct Live {
     // It is counted per item but held in slots: every started stack of an item takes one.
     stock: Option<Map<String, u64>>,
     slots: u64,
+    // Items may be conjured and nothing is locked.
+    creative: bool,
     // Uses left on every tool in the stock, most worn first. The stock counts them too.
     tools: Map<String, Vec<u32>>,
     // Hand crafting: orders are made one item at a time from the front. An order's
@@ -437,6 +439,7 @@ impl Live {
             fresh: false,
             stock,
             slots: scenario.slots.unwrap_or(SLOTS) as u64,
+            creative: scenario.creative,
             queue: VecDeque::new(),
             wait: None,
             census: vec![],
@@ -1037,10 +1040,11 @@ impl Live {
         }
     }
     // Whether something with these materials and gates shows up yet. Nothing is hidden
-    // in the sandbox, nor anything without materials.
+    // in the sandbox or a creative world, nor anything without materials.
     fn known<'a>(&self, mut materials: impl Iterator<Item = &'a String>, gates: &[String]) -> bool {
         let mut any = None;
         let open = self.stock.is_none()
+            || self.creative
             || gates
                 .iter()
                 .all(|id| self.seen.contains(id) || self.done.contains(id))
@@ -1356,6 +1360,30 @@ impl Live {
         let v = json!({"moved":moved,"anchor":a,"stock":stock});
         self.note();
         Ok(v)
+    }
+    // Creative worlds only: put items into the factory stock out of nowhere, as many as
+    // fit, or make what is held of them vanish. Tools come unworn.
+    pub fn conjure(&mut self, resource: &str, amount: u32, vanish: bool) -> Result<Value> {
+        let item = self.reg.resources.get(resource);
+        if !self.creative || item.is_none_or(|r| r.unit != "item") {
+            return Err("creative".into());
+        }
+        let stack = self.stack(resource);
+        let free = self.slots - self.used(self.stock.as_ref().ok_or("creative")?);
+        let stock = self.stock.as_mut().unwrap();
+        let held = stock.entry(resource.to_owned()).or_default();
+        if vanish {
+            *held = held.saturating_sub(amount as u64)
+        } else {
+            let room = free * stack + (stack - *held % stack) % stack;
+            if room == 0 {
+                return Err("full".into());
+            }
+            *held += room.min(amount as u64)
+        }
+        stock.retain(|_, v| *v != 0);
+        self.fit();
+        Ok(self.crafting())
     }
     // The slots a face moves, with the resource of each. A face of one resource moves
     // that slot. A face open to any item moves, coming in, what the machine's recipes

@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1c1f26">
 <link rel="preload" href="/fonts/fusion-pixel-12px.woff2" as="font" type="font/woff2" crossorigin>
-<header><strong>分层工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><small id="revision">载入核心…</small><small id="calls"></small></header>
+<header><strong>分层工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><small id="revision">载入核心…</small><small id="calls"></small></header>
 <main>
  <canvas id="map"></canvas>
  <div id="reap" hidden><u></u></div>
@@ -21,6 +21,12 @@
      <p id="state"></p><progress id="progress" max="1"></progress>
      <div id="inventory"></div><div id="faces"></div>
      <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
+    </article>
+    <article id="mint" hidden>
+     <div class="row"><strong>创造物品栏</strong><button id="closeMint" aria-label="收起创造物品栏">×</button></div>
+     <div id="mintModes"></div>
+     <input id="mintFind" type="search" placeholder="按名字找" aria-label="按名字找物品" autocomplete="off">
+     <div id="mintList"></div><small id="mintNote"></small>
     </article>
     <article id="stock" hidden>
      <div class="row"><strong>库存</strong><button id="closeStock" aria-label="收起库存">×</button></div>

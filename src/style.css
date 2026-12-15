@@ -128,7 +128,16 @@ progress::-moz-progress-bar{background:var(--acc)}
 #stock{flex:none;max-height:100%;overflow:auto;display:grid;gap:4px}
 #stockList{display:grid;grid-template-columns:repeat(6,28px);gap:2px}
 .narrow #stockList{grid-template-columns:repeat(4,28px)}
-#stockNote,#queueNote{color:var(--dim);line-height:12px}
+#stockNote,#queueNote,#mintNote{color:var(--dim);line-height:12px}
+/* 创造物品栏：上面选点一下拿多少，下面是全部物品，只有列表滚动。格子右下角是库存里有几件。 */
+#mint{flex:none;max-height:100%;display:flex;flex-direction:column;gap:4px}
+#mint>*{flex:none}
+#mintModes{display:flex;gap:2px}
+#mintFind{width:100%}
+#mint>#mintList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(8,28px);gap:2px}
+.narrow #mint>#mintList{grid-template-columns:repeat(6,28px)}
+#mintList p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);line-height:12px}
+#mintList p:first-child{margin-top:0}
 /* 手工合成面板：上面一排是排着队的订单，第一格下面的条是这一件的进度，点格子取消；下面是配方列表，每行右边的小按钮一次排五件。 */
 #craft{flex:0 1 auto;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
 #queue{display:flex;flex-wrap:wrap;gap:2px;min-height:28px}

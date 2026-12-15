@@ -136,6 +136,14 @@ fn request(mut cmd: Value) -> Result<Value, String> {
                     .map_or(u32::MAX, |n| n.min(u32::MAX as u64) as u32),
                 op == "take",
             ),
+            // Creative worlds: items out of nowhere and back; without an amount, all.
+            "give" | "void" => sim.conjure(
+                cmd["resource"].as_str().ok_or("creative")?,
+                cmd["amount"]
+                    .as_u64()
+                    .map_or(u32::MAX, |n| n.min(u32::MAX as u64) as u32),
+                op == "void",
+            ),
             "craft" => sim.order(
                 cmd["craft"].as_str().ok_or("craft")?,
                 cmd["count"]

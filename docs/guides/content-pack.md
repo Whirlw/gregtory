@@ -111,7 +111,7 @@
 
 `floor` 的每个字符是一种地板。`relief` 的每个字符是一柱岩体，从第一层往上列，可以是空的，不能比世界的层数多（层数按上面「世界的高度」算）；它只在新开世界时展开，读档时以存档里剩下的岩体为准。两样都可以不写：没有 `floor` 的场景不查地面规则，画面是方砖地面。
 
-网址不带参数读 `public/start.json`，带 `?creative` 读 `workshop.json`，带 `?world=名字` 读 `public/名字.json`。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
+网址不带参数读 `public/start.json`，带 `?world=名字` 读 `public/名字.json`。再带 `?creative` 时客户端给带库存的场景加上 `"creative":true`，进创造模式，数据包里的新物品会自动出现在创造物品栏里，适合试新内容。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 
 开局地图保留手绘水格、树木和河滩采集点。矿脉和石堆由 `veins` 中的露头坐标指定，每对坐标是占地的西北角，首点供开局路线测试使用。在 `scripts/terrain.js` 里调整山脊（`peaks`，每座最后一项是峰高的层数，石山按它从山脚一层收到峰顶）、砂岩（`hills`）、坡脚沙堆（`fans`）、碎石滩（`talus`）和小径折点（`trails`），然后在仓库根目录运行 `node scripts/terrain.js`。脚本会覆盖 `public/start.json` 的陆地、岩柱和上述矿点。生成只在开发时执行。矿点仅占位，不决定地面种类。砂岩和山岩都用镐采，耗时和产出相同。
 

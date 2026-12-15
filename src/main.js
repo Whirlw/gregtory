@@ -8,6 +8,7 @@ import {loadLab} from './lab.js'
 import {planner} from './route.js'
 import {inspector} from './device.js'
 import {hotbar} from './hotbar.js'
+import {conjurer} from './creative.js'
 import {wheel} from './wheel.js'
 import * as icons from './icons.js'
 import './style.css'
@@ -190,7 +191,7 @@ function grab(id){
 }
 function ledger(next,worn){
  if(!next)return
- stock=next;wear=worn??wear;bar.stock(stock)
+ stock=next;wear=worn??wear;bar.stock(stock);mint?.stock(stock)
  const text=JSON.stringify([stock,wear])
  if(text===held)return
  held=text;$('bag').hidden=false
@@ -227,10 +228,10 @@ function ledger(next,worn){
  else strap()
 }
 // 见过的物品：有库存时，机器、舱室和配方要等它的材料里有一样进过库存才出现，数据包写的门槛（unlock）要全都进过。
-// 沙盒里 seen 一直是 null，什么都不藏。
+// 沙盒里 seen 一直是 null，什么都不藏；创造模式也不藏。
 // 门槛也可以是任务树里完成了的任务（done）。
 let seen=null,learned,done=new Set
-const known=(materials,gates=[])=>!seen||gates.every(id=>seen.has(id)||done.has(id))&&(!materials.length||materials.some(id=>seen.has(id)))
+const known=(materials,gates=[])=>!seen||scenario.creative||gates.every(id=>seen.has(id)||done.has(id))&&(!materials.length||materials.some(id=>seen.has(id)))
 const craftable=c=>known([...Object.keys(c.inputs),...c.tools??[]],c.unlock)
 function learn(list,q=[...done]){
  if(!list||list.length===seen?.size&&q.length===done.size)return
@@ -282,7 +283,7 @@ function tasks(){
 }
 // 手工合成：配方列表在合成面板里，点一下排一件进队列，库存里有的材料当场扣掉，缺的中间产物自动排在前面，一件一件按时间做出来；点队列里的格子取消，没做的退料。
 const crafts=Object.values(reg.crafts??{}),waits={station:'工位被拆了，在等',tool:'缺工具，在等',full:'库存放不下，在等',lack:'前面该做出来的材料不在库存里，在等'}
-const tiers=['工具','材料','零件','组件','机器','其他'],tier=c=>{const r=reg.resources[first(c)],k=['material','part','component','machine'].indexOf(r.layer);return r.tool?0:k<0?5:k+1}
+const tiers=['工具','材料','零件','组件','机器','其他'],grade=id=>{const r=reg.resources[id],k=['material','part','component','machine'].indexOf(r.layer);return r.tool?0:k<0?5:k+1},tier=c=>grade(first(c))
 const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(c.outputs[first(c)]>1?' ×'+c.outputs[first(c)]:'')
 const kind=id=>registry.findIndex(m=>m?.id===id)
 // 这个配方缺工位或缺工具时做不了，说明缺哪样；都不缺是 undefined。
@@ -387,7 +388,7 @@ function notify(text){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',creative:'只有创造模式能随意拿取物品',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 const post=lab?()=>false:connect(data=>{
  if(data.save){
   try{localStorage.setItem(storage,JSON.stringify(data.save));notify('已保存到本机')}
@@ -498,19 +499,22 @@ function pick(next,id=item,keep){
  ghost();marks();strap()
 }
 const bar=hotbar(registry,reg,art,models,id=>pick(mode==='build'&&id===item?'modify':'build',mode==='build'&&id===item?0:id),!!scenario.stock)
-// 库存和合成两块面板：窄屏放不下两块，开一块就收起另一块。
+// 创造模式的物品面板，平时是 null。要在物品栏之后建：机器物品的图标是物品栏画出来的缩略图。
+const mint=scenario.creative?conjurer(reg,sign,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
+// 左边的面板：创造、库存、合成、任务，各有一个顶栏按钮和一个关闭按钮。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow')
-function bag(open){$('stock').hidden=!open;$('bag').setAttribute('aria-pressed',open);if(open&&narrow()){make(false);task(false)}}
-function make(open){$('craft').hidden=!open;$('make').setAttribute('aria-pressed',open);if(open&&narrow()){bag(false);task(false)}}
-function task(open){$('quest').hidden=!open;$('task').setAttribute('aria-pressed',open);if(open&&narrow()){bag(false);make(false)}}
-$('bag').onclick=()=>bag($('stock').hidden)
-$('closeStock').onclick=()=>bag(false)
-$('make').onclick=()=>make($('craft').hidden)
-$('closeCraft').onclick=()=>make(false)
-$('task').onclick=()=>task($('quest').hidden)
-$('closeQuest').onclick=()=>task(false)
-// 带任务树的世界一开局就摊开任务面板，告诉玩家第一步做什么；窄屏上不挡地图，留给玩家自己点开。
-if(economy&&quests.length&&!narrow())task(true)
+const panels={mint:['openMint','closeMint'],stock:['bag','closeStock'],craft:['make','closeCraft'],quest:['task','closeQuest']}
+function panel(id,open){
+ $(id).hidden=!open;$(panels[id][0]).setAttribute('aria-pressed',open)
+ if(open&&narrow())for(const other in panels)if(other!==id)panel(other,false)
+}
+for(const [id,[toggle,close]] of Object.entries(panels)){
+ $(toggle).onclick=()=>panel(id,$(id).hidden)
+ $(close).onclick=()=>panel(id,false)
+}
+// 带任务树的世界一开局就摊开任务面板，告诉玩家第一步做什么；创造模式摊开的是物品面板。窄屏上不挡地图，留给玩家自己点开。
+$('openMint').hidden=!mint
+if(economy&&!narrow())mint?panel('mint',true):quests.length&&panel('quest',true)
 const cycle=()=>{const list=avail();pick(list[(list.indexOf(mode)+1)%list.length],item,true)}
 // 有库存的场景没有撤销：摆错了拆掉重摆，材料原价退回。
 if(economy){$('modes').classList.add('kit');pick('modify',0)}

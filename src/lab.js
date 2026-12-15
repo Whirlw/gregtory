@@ -17,9 +17,9 @@ async function experiment(args){
  }finally{worker.terminate()}
 }
 export async function loadLab(){
- // 默认进开局地图。带 creative 是不扣料、全解锁的沙盒车间，材质试样（lab）也摆在它上面；带 world=名字 读 public/名字.json。
+ // 默认进开局地图，带 world=名字 读 public/名字.json。workshop 是不扣料的沙盒车间，材质试样（lab）也摆在它上面。
  const query=new URLSearchParams(location.search)
- const world=query.get('world')??(query.has('creative')||query.has('lab')?'workshop':'start')
+ const world=query.get('world')??(query.has('lab')?'workshop':'start')
  if(!/^[a-z0-9_-]+$/.test(world))throw Error('invalid world '+world)
  const [ids,scenario]=await Promise.all([read('/pack.json'),read('/'+world+'.json')])
  // 林缘试摆共用开局地形，只在预览里放机器、免材料，存档另用一个键。
@@ -29,6 +29,9 @@ export async function loadLab(){
   for(const [x,y,name] of [[28,35,'bench'],[31,35,'furnace'],[33,28,'boiler'],[36,28,'forge_hammer'],[37,33,'macerator'],[32,37,'chest']])
    scenario.fixtures.push([x+y*scenario.size[0],'base:'+name,0])
  }
+ // 调试用的创造模式：还是那个世界，只多一个随意拿取物品的面板，什么都不锁。存档另用一个键，不碰正常那份。
+ const creative=query.has('creative')&&!!scenario.stock
+ if(creative)scenario.creative=true
  const packs=await Promise.all(ids.map(async id=>{
   if(!/^[a-z0-9_-]+$/.test(id))throw Error('invalid pack '+id)
   const pack=await read('/mods/'+id+'.json')
@@ -41,7 +44,7 @@ export async function loadLab(){
  showReports(reg,scenario,reports)
  // 世界的高度不由一个文件说死：取场景自己的层数和各数据包要的层数（layers）里大的那个，核心里是同一条规矩。
  const [w,h,n]=scenario.size
- return {registry,reg,packs,scenario,size:[w,h,Math.max(n,reg.layers??0)],world:showcase?'showcase':world}
+ return {registry,reg,packs,scenario,size:[w,h,Math.max(n,reg.layers??0)],world:showcase?'showcase':creative?world+'.creative':world}
 }
 function showReports(reg,scenario,reports){
  function amount(id,n){

@@ -392,6 +392,10 @@ pub struct Scenario {
     /// How many slots the factory stock has; 24 when absent.
     #[serde(default)]
     pub slots: Option<u32>,
+    /// A stock world for trying things out: the player may conjure any item, and
+    /// nothing waits to be unlocked. Everything else plays by the usual rules.
+    #[serde(default)]
+    pub creative: bool,
     /// Cell, machine id, link mask (pipes only).
     pub fixtures: Vec<(u32, String, u8)>,
     /// Cell and spot id of every resource spot in a new world.

@@ -17,7 +17,7 @@ try{
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
  // 界面测试跑在沙盒车间上：不扣料、全解锁，断言的数值是它的默认值。
- await p.goto(server.resolvedUrls.local[0]+'?creative')
+ await p.goto(server.resolvedUrls.local[0]+'?world=workshop')
  const version=n=>p.locator('#revision').filter({hasText:'v'+n+' ·'}).waitFor({state:'attached'})
  await version(0)
  const snap=async name=>{await p.waitForTimeout(250);await p.screenshot({path:'previews/'+name+'.jpg',quality:85})}
