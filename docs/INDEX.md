@@ -53,6 +53,7 @@
 - [ADR-0005：桌面外壳用 MSVC 工具链编译](decisions/0005-desktop-msvc.md)
 - [ADR-0006：多格机器的占地、朝向和舱位](decisions/0006-multi-cell-footprint.md)
 - [ADR-0007：机器和管道用程序化材质，不用方块贴图](decisions/0007-procedural-materials.md)
+- [ADR-0008：先做原始期开场和有成本的青铜期，再做回水车间](decisions/0008-economy-slice-first.md)
 
 ## 游戏设计（design/）
 
