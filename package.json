@@ -1,4 +1,6 @@
 {
+  "name": "gregtory",
+  "private": true,
   "dependencies": {
     "pixi.js": "^8.23.0",
     "three": "^0.180.0",

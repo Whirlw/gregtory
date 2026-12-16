@@ -1,7 +1,7 @@
-//! 分层工厂的 Windows 桌面外壳：用系统自带的 WebView2 在独立窗口里运行嵌入 exe 的 dist/。
+//! Gregtory（格雷工厂）的 Windows 桌面外壳：用系统自带的 WebView2 在独立窗口里运行嵌入 exe 的 dist/。
 //!
 //! 页面经自定义协议 `game` 提供，在 WebView2 里的地址是 `http://game.localhost/`。源固定不变，
-//! 所以本地存档（localStorage）跨启动保留；数据目录在 `%LOCALAPPDATA%\分层工厂`。
+//! 所以本地存档（localStorage）跨启动保留；数据目录在 `%LOCALAPPDATA%\Gregtory`。
 #![windows_subsystem = "windows"]
 
 use std::{borrow::Cow, fs, path::PathBuf};
@@ -18,7 +18,10 @@ use wry::{
 
 static FILES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/files.rs"));
 static ICON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icon.rgba"));
-const TITLE: &str = "分层工厂";
+const TITLE: &str = "格雷工厂 · Gregtory";
+/// 数据目录的名字。改名前叫 OLD，存档在里面。
+const DATA: &str = "Gregtory";
+const OLD: &str = "分层工厂";
 /// 与 src/style.css 的 --ink 一致，避免载入时闪白。
 const INK: (u8, u8, u8, u8) = (0x0b, 0x0e, 0x17, 0xff);
 /// F11 由页面捕获后转给外壳切换全屏：WebView2 获得焦点后按键不会到达窗口。
@@ -121,12 +124,18 @@ fn mime(path: &str) -> &'static str {
     }
 }
 
+/// 新目录还没有、旧名字的目录在，就把旧的改成新名字，存档跟着走。
+/// 改不动（旧版还开着）时这次先用旧的，下次启动再试。
 fn data_dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
+    let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok()?.parent().map(PathBuf::from))
-        .unwrap_or_default()
-        .join(TITLE)
+        .unwrap_or_default();
+    let (dir, old) = (base.join(DATA), base.join(OLD));
+    if !dir.exists() && old.exists() && fs::rename(&old, &dir).is_err() {
+        return old;
+    }
+    dir
 }
 
 /// 建窗口，恢复上次的位置、大小和最大化状态。位置不在任何显示器内时交给系统摆放。

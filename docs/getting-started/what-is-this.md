@@ -7,7 +7,7 @@
 
 ## 概述
 
-「分层工厂」是浏览器里的分层工厂自动化沙盒，个人兴趣项目，目标是纯开源、非商业化。玩法借鉴 GTNH 的工业阶段与机器分面配置、shapez 2 的分层建造，用 RTS 式俯视操作直接规划工厂。完整设计见[游戏设计草案](../design/game-design.md)。
+Gregtory（格雷工厂）是浏览器里的工厂自动化沙盒，个人兴趣项目，目标是纯开源、非商业化。玩法借鉴 GTNH 的工业阶段与机器分面配置、shapez 2 的分层建造，用 RTS 式俯视操作直接规划工厂。完整设计见[游戏设计草案](../design/game-design.md)。
 
 技术上，Rust 模拟核心编译成 WASM，在 Web Worker 里运行，Three.js 用正交相机渲染低分辨率 3D 像素画面。PC 和手机共用同一套 Web 客户端（[ADR 0001](../decisions/0001-one-web-client.md)），Windows 桌面版只是把同一份构建嵌进 WebView2 外壳。
 

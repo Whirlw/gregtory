@@ -41,6 +41,8 @@ M1.5 的青铜期做完后试玩，数值和流程没有格雷的味道：机器
 
 - 游戏名字和游戏里的文本可以包含「greg」，不能包含「gregtech」。
 - 原因：GregTech 这个名字属于原作者 GregoriusT。GregTech CEu 自己也写明是经他许可才用这个名字，并且不能把使用权转给别人。
+- 游戏定名 **Gregtory**，中文「格雷工厂」（2026-12-16）。它是 Greg 和 factory 合成的，说的就是格雷加传统工厂游戏。没有用更直白的 GregFactory，因为 CurseForge 上已有整合包 GregFactory Sky。分层不是卖点，名字和介绍里不提。
+- 名字带 greg 容易被当成官方作品或 Mod，README 写明我们和 GregTech 的作者没有隶属关系。
 - 说明来源和致谢时写对方项目的全名不受这条限制，那是在指称别人的项目。
 
 ### Logo 可以用 GregTech 原版的，按 CC BY-NC 4.0

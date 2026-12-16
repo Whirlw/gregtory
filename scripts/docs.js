@@ -14,7 +14,7 @@ const title=p=>prose(readFileSync(p,'utf8')).match(/^# (.+)$/m)?.[1].trim()??rel
 // 目录顺序与 docs/README.md 的表一致；没列到的目录排在最后。
 const order=['getting-started','guides','architecture','operations','reference','decisions','design']
 const dirs=readdirSync(docs).filter(d=>statSync(join(docs,d)).isDirectory()).sort((a,b)=>((order.indexOf(a)+1)||99)-((order.indexOf(b)+1)||99)||a.localeCompare(b))
-let index='# 文档索引\n\n按目录列出 docs 下全部 Markdown，由 `npm run docs` 从各文件的一级标题生成，不要手改。\n\n## 入口\n\n- [分层工厂文档](README.md)\n'
+let index='# 文档索引\n\n按目录列出 docs 下全部 Markdown，由 `npm run docs` 从各文件的一级标题生成，不要手改。\n\n## 入口\n\n- [Gregtory 文档](README.md)\n'
 for(const d of dirs){
  const files=walk(join(docs,d)).sort((a,b)=>(b.endsWith(sep+'README.md')-a.endsWith(sep+'README.md'))||a.localeCompare(b))
  const head=existsSync(join(docs,d,'README.md'))?title(join(docs,d,'README.md')):d

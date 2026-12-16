@@ -46,8 +46,8 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon(ico.to_str().unwrap())
-            .set("ProductName", "分层工厂")
-            .set("FileDescription", "分层工厂");
+            .set("ProductName", "Gregtory")
+            .set("FileDescription", "Gregtory");
         res.compile()
             .expect("编译 exe 资源失败：需要 Windows SDK 的 rc.exe");
     }

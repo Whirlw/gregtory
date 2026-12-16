@@ -17,7 +17,7 @@ https://suno.com/terms). Suno does not warrant that copyright vests in generated
 output, and similar output may exist for other users.
 
 Permission: you may redistribute these files unmodified only as part of this
-project (分层工厂), including its source code, builds, and forks of the
+project (Gregtory, 格雷工厂), including its source code, builds, and forks of the
 repository. No other use is granted. In particular you may not extract them for
 use in another project, sell or license them on their own, or use them to train
 or improve any AI or machine learning model.
@@ -30,6 +30,6 @@ or improve any AI or machine learning model.
 调整声道平衡、混音并转成 MP3。生成内容的使用受 Suno 服务条款（2026-09-03 生效版）约束。
 Suno 不保证生成内容享有版权，其他用户也可能得到相似的内容。
 
-许可：只允许作为本项目（分层工厂）的一部分（源码、构建产物、仓库的 fork）原样再分发，
+许可：只允许作为本项目（Gregtory，格雷工厂）的一部分（源码、构建产物、仓库的 fork）原样再分发，
 不授予其他任何权利。尤其不得把它们提取出来用于其他项目，不得单独出售或授权，不得用于训练
 或改进任何人工智能或机器学习模型。

@@ -5,7 +5,7 @@ import {dirname,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 const text=f=>readFileSync(f,'utf8').replace(/^﻿/,'').replace(/\r\n/g,'\n').trim()
 const own=text('LICENSE')
-const head=`分层工厂 许可证说明
+const head=`Gregtory（格雷工厂）许可证说明
 
 本项目自己写的代码、数据包、模型和文档采用 MIT 许可证，全文在第一节。
 下面这些不是我们写的，遵循各自的协议，不适用本项目的 MIT：

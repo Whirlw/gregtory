@@ -13,7 +13,7 @@
 - `build.rs` 把 `dist/` 嵌进 exe（跳过 `*.new`），并从图集的 `press_front` 贴图生成窗口和 exe 图标。
 - 页面经自定义协议 `game` 提供，地址固定为 `http://game.localhost/`，所以 `/core.wasm` 这类绝对路径照常可用，本地存档跨启动保留。
 - F11 由注入脚本经 IPC 交给外壳切全屏。窗口位置和大小下次启动时恢复。
-- 数据目录 `%LOCALAPPDATA%\分层工厂`。本地存档和浏览器版互不相通。
+- 数据目录 `%LOCALAPPDATA%\Gregtory`。改名前叫 `分层工厂`，新版第一次启动时把旧目录改成新名字，存档跟着走。本地存档和浏览器版互不相通。
 - 必须用 MSVC 工具链编译（[ADR 0005](../decisions/0005-desktop-msvc.md)）。
 
 ## 相关文档

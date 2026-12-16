@@ -4,7 +4,7 @@
 
 ## 入口
 
-- [分层工厂文档](README.md)
+- [Gregtory 文档](README.md)
 
 ## 快速开始（getting-started/）
 
@@ -71,5 +71,5 @@
 ## 游戏设计（design/）
 
 - [游戏设计](design/README.md)
-- [分层工厂｜开源工业自动化游戏设计草案](design/game-design.md)
+- [Gregtory（格雷工厂）｜开源工业自动化游戏设计草案](design/game-design.md)
 - [材质渲染引擎计划](design/material-engine.md)

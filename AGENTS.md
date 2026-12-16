@@ -2,7 +2,7 @@
 
 ## 项目概况
 
-「分层工厂」：浏览器里的分层工厂自动化沙盒。Rust 模拟核心编译为 WASM，经 Web Worker 运行，由 Three.js 渲染。PC 和手机共用这一套 Web 客户端，Windows 桌面版只是把 `dist/` 嵌进 WebView2 外壳。
+Gregtory，中文名「格雷工厂」：浏览器里的工厂自动化沙盒，格雷科技式的工业进程加俯视视角的工厂建造。介绍游戏时不拿分层当卖点。Rust 模拟核心编译为 WASM，经 Web Worker 运行，由 Three.js 渲染。PC 和手机共用这一套 Web 客户端，Windows 桌面版只是把 `dist/` 嵌进 WebView2 外壳。
 
 - 文档在 `docs/`，用中文写，入口 `docs/README.md`，全量索引 `docs/INDEX.md`。界面文案、错误提示和浏览器测试的断言也是中文，新增界面文字措辞对齐现有文案。
 - `docs/design/game-design.md` 是设计规格（里程碑、Mod 协议、模拟规则），描述目标状态，不全是现状。改玩法规则前先读对应章节。
