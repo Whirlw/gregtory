@@ -10,7 +10,11 @@
 <link rel="preload" href="/fonts/fusion-pixel-12px.woff2" as="font" type="font/woff2" crossorigin>
 <main>
  <canvas id="map"></canvas>
- <div id="reap" hidden><u></u></div>
+ <div id="gather" hidden>
+  <div id="reap" role="progressbar" aria-label="采集进度" hidden><u></u><i></i></div>
+  <canvas width="64" height="56" hidden></canvas>
+  <div id="yield" hidden></div>
+ </div>
  <div id="ui">
   <header class="mica"><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><button id="openMenu" aria-pressed="false">菜单</button></header>
   <aside id="modes" class="glass"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><button id="undo" disabled>撤销</button></aside>

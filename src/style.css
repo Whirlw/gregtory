@@ -105,10 +105,14 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 #gesture span{pointer-events:none}
 #gesture svg{display:block}
 #gesture[data-on]{border-color:var(--acc);cursor:grabbing}
-/* 正在采的资源点头顶的进度条，位置由 main.js 按格子的坐标换算成界面像素设。 */
-#reap{position:absolute;width:16px;height:2px;padding:2px;margin:-24px 0 0 -10px;background:#0b0e17;border:1px solid var(--line);pointer-events:none}
-#reap u{display:block;height:2px;background:var(--green)}
-#reap[data-waste] u{background:var(--amber)}
+/* 采集反馈以资源点占地中心为原点。 */
+#gather{position:absolute;pointer-events:none}
+#gather canvas{position:absolute;left:-32px;top:-32px}
+#reap{position:absolute;left:-26px;top:-32px;width:52px;height:8px;padding:1px;background:var(--ink);border:1px solid var(--lineh);clip-path:var(--cut);color:var(--green)}
+#reap[data-waste]{color:var(--amber)}
+#reap u{display:block;height:4px;background:currentColor;box-shadow:inset 0 1px #ffffff50,inset 0 -1px #0003}
+#reap i{position:absolute;left:13px;top:2px;width:1px;height:4px;background:var(--line);box-shadow:12px 0 var(--line),24px 0 var(--line)}
+#yield{position:absolute;display:flex;align-items:center;gap:4px;white-space:nowrap;left:0;translate:-50% 0;padding:3px 7px;background:var(--base);border:1px solid var(--lineh);clip-path:var(--round);color:var(--green)}
 #gesture[data-kind=pan]{color:var(--acc)}
 #gesture[data-kind=turn]{color:var(--green)}
 #gesture[data-kind=lean]{color:var(--amber)}

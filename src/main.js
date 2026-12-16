@@ -1,4 +1,4 @@
-import {grid} from './pixel.js'
+import {gathering} from './gathering.js'
 import {connect} from './runtime/client.js'
 import {createView} from './render/view.js'
 import {createModels} from './render/models.js'
@@ -62,10 +62,11 @@ const probe=debug&&(()=>{
 })()
 // 地面：场景里每格一种地板。kinds 是数据包里的地板（带上 id），cells 是每格的地板在 kinds 里的下标；没有地面的场景是 undefined。
 const land=scenario.floor&&{kinds:Object.entries(reg.floors).map(([id,f])=>({...f,id})),cells:Uint8Array.from(scenario.floor.rows.join(''),c=>Object.keys(reg.floors).indexOf(scenario.floor.legend[c]))}
-let mini=null
+let mini=null,gather=null
 const view=createView($('map'),size,registry,art,models,calls=>{
  $('calls').textContent=calls+' 次绘制'
  mini?.draw()
+ gather?.place()
  if(!debug||!view)return
  const [a,t,z,x,y,w,h]=view.pose()
  debug.dataset.pose='pose='+[a,t,z,x,y].map(v=>+v.toFixed(5)).join()+' 画布='+w+'x'+h+' dpr='+devicePixelRatio
@@ -80,7 +81,9 @@ const prefs='factory.settings.v1',settings=(()=>{try{return JSON.parse(localStor
 const keep=()=>{try{localStorage.setItem(prefs,JSON.stringify(settings))}catch{}}
 const sound=createSound(settings.sound={on:true,all:80,music:60,ui:60,world:80,...settings.sound},keep)
 const din=lab?null:ambient(sound,view,registry,reg,land)
+gather=gathering(view,art,sound)
 function motion(on){
+ gather.animate(on)
  $('motion').setAttribute('aria-pressed',on)
  if(!lab)view.animate(on)
 }
@@ -358,33 +361,13 @@ function line(next,wait){
  }))
  $('queueNote').textContent=!queue.length?dishes.some(b=>craftable(b.craft))?'点配方排进队列，做好的进库存':'拿到材料后，用得上它的配方会列在这里':wait?waits[wait]:''
 }
-// 采集要时间：正在采的资源点头顶一根进度条，随状态更新，4 档、每档 4 像素。
-// 整页按 grid.u 缩放过，页面坐标要换算回界面像素。
-let swing=null
-function reap(p){
- const r=$('reap');r.hidden=!p;r.toggleAttribute('data-waste',!!p?.waste)
- strike(p)
- if(!p)return
- const [w,d]=chunks.spots.get(p.cell)?.size??[1,1],[x,y]=view.screen(p.cell,[(w-1)/2,(d-1)/2]),f=r.parentElement.getBoundingClientRect()
- r.style.left=Math.round((x-f.left)/grid.u)+'px';r.style.top=Math.round((y-f.top)/grid.u)+'px'
- r.firstChild.style.width=Math.round((1-p.left/p.time)*4)*4+'px'
-}
-// 采着的时候每 0.7 秒一下：斧子砍木头，空手扯树枝，徒手能采的黏土和砾石是挖，其余是敲石头。模拟停住时不响。
-function strike(p){
- if(!p){if(swing)clearInterval(swing.timer);swing=null;return}
- const key=p.cell+(p.tool??'')
- if(swing?.key===key){swing.left=p.left;return}
- clearInterval(swing?.timer)
- const s=chunks.spots.get(p.cell),cue=s?.class==='wood'?p.tool?'chop':'pull':s?.hand?'dig':'mine',one=swing={key,left:p.left}
- const hit=()=>{if(one.left!==one.was){one.was=one.left;sound.cue(cue)}}
- hit();one.timer=setInterval(hit,700)
-}
 // 采完一份：进了库存就报采到什么；工具不对时什么都没有；库存满了或工具没了，这一份作废。
 function reaped(h){
  if(!h)return
  // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
  if(h.gone){chunks.dig(h.cell);ghost();mini?.patch()}
  const s=reg.spots[h.spot],got=h.waste?'工具不对，'+s.name+'什么也没采到':'+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
+ gather.finish(h,s)
  notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error||h.waste&&!h.broke?'blocked':h.broke?'broke':s.class==='wood'?'wood':'stone')
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
@@ -418,7 +401,7 @@ const post=lab?()=>false:connect(data=>{
   return
  }
  // 开始采集的回执：正在采哪一格，采完的结果随状态来。
- if('gathering' in data)return reap(data.gathering)
+ if('gathering' in data)return gather.update(data.gathering)
  // 手动取放的回执：只带库存和搬了几件。
  if(data.moved!=null){
   ledger(data.stock)
@@ -429,7 +412,7 @@ const post=lab?()=>false:connect(data=>{
  if(data.base===null&&loading){loading=false;if(economy){grip.load();held='';pick('modify',0)}}
  ledger(data.stock,data.tools)
  if(data.base===null){
-  plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
+  gather.clear();plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
   // 开局或读档：重新认一遍见过的物品，这次不报新解锁。
   if(data.seen){seen=null;learned=null;done=new Set;learn(data.seen,data.quests)}
  }
@@ -450,7 +433,7 @@ const post=lab?()=>false:connect(data=>{
  // 队列里的件数在状态里变少，就是刚做好了一件；取消的回执不走这里。
  const due=s.queue?.reduce((n,o)=>n+o.count,0)
  if(due<queue.reduce((n,o)=>n+o.count,0))sound.cue('made')
- ledger(s.stock,s.tools);line(s.queue,s.wait);reap(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
+ ledger(s.stock,s.tools);line(s.queue,s.wait);gather.update(s.gathering);reaped(s.harvest);learn(s.seen,s.quests);tasks()
  view.run(pace>0);din?.run(pace>0)
  const [id,n]=Object.entries(s.inventory??{})[0]??[]
  if(id&&!stock){

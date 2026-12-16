@@ -46,7 +46,7 @@ export async function loadArt(resources){
   return (icons[r.icon]??icons[r.unit==='ml'?'cell':'dust']).map(([name,mode])=>[name,mode===1?tint:mode===2?dark:0xffffff])
  }
  // 界面里的物品图标由 catalog.js 用小模型画好交进来：行内用的 16 像素那张，和格子用的一对。cell 为真是放在格子里的。
- const shots=new Map(),put=(id,small,set)=>shots.set(id,{small,set})
+ const shots=new Map(),put=(id,small,set,swing)=>shots.set(id,{small,set,swing})
  const icon=(id,cell)=>cell?pair(shots.get(id).set):picture('icon',shots.get(id).small)
- return {texture,uv,drawn,layers,icon,put}
+ return {texture,uv,drawn,layers,icon,put,swing:id=>shots.get(id)?.swing}
 }

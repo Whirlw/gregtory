@@ -1,6 +1,6 @@
 import {thumbnails} from './render/thumb.js'
 import {pair,SHOT} from './render/art.js'
-import {itemModel} from './render/items.js'
+import {itemModel,fist} from './render/items.js'
 import {watch,lift,node} from './tip.js'
 // 管道排在最前，设备按生产、流体、仓储、电力的顺序排，自定义模型排在最后。
 const order=['pipe','miner','crusher','washer','press','kiln','assembler','pump','tank','purifier','crate','generator','transformer','station','battery']
@@ -37,8 +37,9 @@ export function catalog(registry,reg,art,models,economy,take,pin){
  // 其余物品各有自己的小模型，同一套材质和镜头。格子里四周多空 2 个像素，底下放得下耐久条。
  for(const id in reg.resources)if(!packed.has(id)){
   const m=itemModel(models,art,reg.resources,id,reg.materials)
-  art.put(id,shoot(null,m,16),SHOT.map(size=>shoot(null,m,size,2)))
+  art.put(id,shoot(null,m,16),SHOT.map(size=>shoot(null,m,size,2)),m.pose&&economy?thumbs.swing(m,reg.resources[id].icon):null)
  }
+ if(economy)art.fist=thumbs.punch(fist(models))
  thumbs.dispose()
  const find=id=>things.find(t=>t.id===id)
  const image=t=>pair(t.shots)

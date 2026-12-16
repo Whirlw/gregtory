@@ -16,34 +16,85 @@ export function thumbnails(models,most=64){
  function span(g){
   if(!spans.has(g)){
    const at=g.attributes.position,lo=new T.Vector3(1/0,1/0,1/0),hi=new T.Vector3(-1/0,-1/0,-1/0)
-   for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i).applyMatrix4(camera.matrixWorldInverse);lo.min(v);hi.max(v)}
+   for(let i=0;i<at.count;i++){v.fromBufferAttribute(at,i).applyQuaternion(mesh.quaternion).applyMatrix4(camera.matrixWorldInverse);lo.min(v);hi.max(v)}
    spans.set(g,[lo,hi])
   }
   return spans.get(g)
+ }
+ function paint(target,size,lens=camera){
+  lens.updateProjectionMatrix()
+  renderer.setViewport(0,0,size,size)
+  renderer.render(scene,lens)
+  gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,raw)
+  target.width=target.height=size
+  const ctx=target.getContext('2d',{willReadFrequently:true}),out=ctx.createImageData(size,size),c=out.data
+  // 读出来的像素自下而上。空像素挨着机身的涂黑。
+  const at=(x,y)=>x<0||y<0||x>=size||y>=size?-1:((size-1-y)*size+x)*4,solid=i=>i>=0&&raw[i+3]>0
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const i=at(x,y),o=(y*size+x)*4
+   if(solid(i)){c.set(raw.subarray(i,i+4),o);continue}
+   if([at(x,y+1),at(x,y-1),at(x+1,y),at(x-1,y)].some(solid))c[o+3]=255
+  }
+  ctx.putImageData(out,0,0)
+ }
+ // 采集画面统一以 (16,32) 为落点，按镜头坐标摆好再转回世界坐标。
+ function sequence(model,position,lens=camera,size=48){
+  mesh.geometry=model.geometry
+  return Array.from({length:7},(_,i)=>{
+   position(i)
+   mesh.position.applyQuaternion(camera.quaternion)
+   mesh.quaternion.premultiply(camera.quaternion)
+   const frame=document.createElement('canvas')
+   paint(frame,size,lens)
+   return frame
+  })
  }
  return {
   // model 不给时画 item 的模型；舱室没有机器定义，直接给模型。size 是边长，一个像素对一个界面像素，不超过 most；pad 是描边之外四周再空几个像素。
   draw(item,target,model,size,pad=0){
    mesh.geometry=(model??models.tile(item,{links:item.type==='pipe'?5:0})).geometry
+   mesh.position.set(0,0,0);mesh.quaternion.identity()
+   if(model?.pose)mesh.quaternion.copy(model.pose)
    // 取景框对准模型在镜头里的正中，高矮不同的机器在格子里才都居中。
    const [lo,hi]=span(mesh.geometry),x=(lo.x+hi.x)/2,y=(lo.y+hi.y)/2
    // 多格机器按占地缩小，整台放进同一格图标里；还装不下的再缩一点，四边留一个像素给描边。
    const r=Math.max(.78*Math.max(...item?.size??[1]),Math.max(hi.x-lo.x,hi.y-lo.y)/2*size/(size-2-2*pad))
    camera.left=x-r;camera.right=x+r;camera.bottom=y-r;camera.top=y+r;camera.near=-hi.z-1;camera.far=1-lo.z
-   camera.updateProjectionMatrix()
-   renderer.setViewport(0,0,size,size)
-   renderer.render(scene,camera)
-   gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,raw)
-   target.width=target.height=size
-   const ctx=target.getContext('2d',{willReadFrequently:true}),out=ctx.createImageData(size,size),c=out.data
-   // 读出来的像素自下而上。空像素挨着机身的涂黑。
-   const at=(x,y)=>x<0||y<0||x>=size||y>=size?-1:((size-1-y)*size+x)*4,solid=i=>i>=0&&raw[i+3]>0
-   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const i=at(x,y),o=(y*size+x)*4
-    if(solid(i)){c.set(raw.subarray(i,i+4),o);continue}
-    if([at(x,y+1),at(x,y-1),at(x+1,y),at(x-1,y)].some(solid))c[o+3]=255
-   }
-   ctx.putImageData(out,0,0)
+   paint(target,size)
+  },
+  punch(model){
+   // 出拳沿视线远离镜头。透视只用于拳头，袖口比指节更靠近镜头。
+   const lens=new T.PerspectiveCamera(55,1,.1,10)
+   lens.quaternion.copy(camera.quaternion)
+   lens.setViewOffset(56,56,12,-4,56,56)
+   const knuckle=new T.Vector3(-1.75,0,8).divideScalar(16)
+   return sequence(model,i=>{
+    const t=[0,.12,.38,.75,1,.96,.62][i]
+    mesh.quaternion.setFromEuler(new T.Euler(-2.42+.36*t,0,.38+.12*t,'ZXY'))
+    mesh.rotateZ(-.25+.14*t)
+    mesh.position.set(.21*t,-.04*t,-4.6+1.18*t).sub(v.copy(knuckle).applyQuaternion(mesh.quaternion))
+   },lens,56)
+  },
+  // 握点在柄上 y=18 处，刃尖用建模坐标。固定比例和落点，不能逐帧按包围盒居中。
+  swing(model,kind){
+   const tip={pickaxe:[19,6,-.12],axe:[15.5,1,.08],shovel:[8,-6,.48]}[kind]
+   if(!tip)return
+   const unit=1/14
+   camera.left=-16*unit;camera.right=32*unit;camera.bottom=-16*unit;camera.top=32*unit
+   camera.near=-4;camera.far=4
+   const [x,y,angle]=tip,grip=new T.Vector3(0,4,10).divideScalar(16)
+   const edge=new T.Vector3(x-8,0,y-18).divideScalar(16)
+   // 镜头坐标里，柄朝右、刃朝下；略侧过来露出厚度。
+   const base=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,-Math.PI/2,'ZXY'))
+   const pose=t=>mesh.quaternion.setFromEuler(new T.Euler(0,0,angle-t)).multiply(base)
+    .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,0,.56-.25*t)))
+   pose(0)
+   const pivot=edge.applyQuaternion(mesh.quaternion).negate()
+   return sequence(model,i=>{
+    const t=[0,.18,.54,.97,1.25,1.32,.85][i]
+    pose(kind==='shovel'?t*.76:t)
+    mesh.position.copy(pivot).sub(v.copy(grip).applyQuaternion(mesh.quaternion))
+   })
   },
   dispose(){renderer.dispose();renderer.forceContextLoss()},
  }

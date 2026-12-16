@@ -1,3 +1,4 @@
+import {Quaternion,Euler} from 'three'
 import {M} from './models.js'
 
 const color=(m,c)=>({...m,c:c??m.c}),wood=color(M.wood,0xc48a4c)
@@ -6,6 +7,26 @@ const ring=(x,y,r,n=16)=>Array.from({length:n},(_,i)=>{
  const a=i*2*Math.PI/n
  return [x+r*Math.cos(a),y+r*Math.sin(a)]
 })
+// 空手采集，四指向掌心卷起，拇指压在食指和中指外侧。
+export function fist(models){
+ return models.model('hand|fist',b=>{
+  const skin=0xe7a46d,light=0xffc38a,crease=0x995038
+  b.solid([3,0,1],[13,5,9],M.blue)
+  b.solid([3,4,1],[13,9,9],skin)
+  b.solid([1,6,0],[15,13,8],skin,{rot:[Math.PI,0,0],bevel:1.5})
+  b.solid([1,8,6],[15,14,9],crease)
+  for(const [i,end] of [15.5,16,15,13.5].entries()){
+   const x=1+i*3.5
+   b.solid([x,end-5,-.6],[x+3.3,end,3],light,{rot:[Math.PI,0,0],bevel:.8})
+   b.solid([x,end-6,1],[x+3.3,end,11],light,{bevel:.85})
+   b.solid([x,end-8,8],[x+3.3,end-5,10],skin,{bevel:.5})
+  }
+  // 指根伸出掌侧，拇指下沿留一道深色指缝，小尺寸也能和四指分开。
+  b.solid([-1,5,4],[4,11,12],skin,{rot:[0,.32,0],bevel:1.2})
+  b.solid([0,6.5,10],[8.5,11.5,12],0x753a26,{rot:[0,-.2,0],bevel:.4})
+  b.solid([0,6.5,11],[8,10.5,14.5],0xffcf99,{rot:[0,-.2,0],bevel:1})
+ })
+}
 function shaft(b,start,end=21,r=1.25,m=wood){
  b.drum([8,4],[start,end],r,m,{axis:'y',n:10})
 }
@@ -293,6 +314,8 @@ const surface={
  brick:M.firebrick,red_brick:color(M.concrete,0xb45d42),firebox:M.brick,resin:color(M.warn,0xe38119),
  pipe:M.bronze,hull:M.bronze,piston:M.bronze,motor:M.copper,pump:M.blue,arm:M.steel,board:green,circuit:green,
 }
+// 工具模型保留建模坐标，静态图标和采集序列各自摆姿势。
+const diagonal=new Quaternion().setFromEuler(new Euler(.43,.6,0,'YXZ')).multiply(new Quaternion().setFromEuler(new Euler(0,-.76,0)))
 // 物品的模型。外形按资源的 icon 取，tint 是主色。
 // 还没建模、但图集里有同名贴图的，先立一张贴图占位，只给测试用；再没有的，流体是罐，其余是粉末。
 export function itemModel(models,art,resources,id,materials={}){
@@ -315,11 +338,9 @@ export function itemModel(models,art,resources,id,materials={}){
   built=true
  })
  if(built){
-  // 先把长柄摆成对角线，再绕画面横轴抬起远端，保留一点厚度。
   if(card)geometry.rotateX(.66).rotateY(.6)
   else if(key==='arm')geometry.rotateX(.38).rotateY(.6)
   else if(key==='mortar')geometry.rotateY(-.6).rotateX(-.3).rotateY(.6)
-  else if(tools.has(key))geometry.rotateY(-.76).rotateX(.43).rotateY(.6)
  }
- return {geometry}
+ return {geometry,pose:tools.has(key)?diagonal:null}
 }

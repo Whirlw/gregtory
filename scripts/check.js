@@ -334,7 +334,30 @@ try{
  await p.getByText('采石堆要用镐，这样采要 10 倍时间').waitFor()
  await p.locator('#reap[data-waste]').waitFor()
  const bar=await p.locator('#reap').boundingBox()
- assert.ok(Math.hypot(bar.x-rock[0],bar.y-rock[1])<100,JSON.stringify(bar))
+ assert.ok(Math.hypot(bar.x+bar.width/2-rock[0],bar.y+bar.height/2-rock[1])<100,JSON.stringify(bar))
+ await p.waitForFunction(()=>document.querySelector('#reap u').offsetWidth>0)
+ assert.ok(await p.locator('#gather canvas').isHidden())
+ // 换镐重新采，敲击时显示碎屑，入库后显示产物。
+ await p.click('#motion')
+ // 空手也有拳头模型，单独几粒碎屑不会占满 100 个像素。
+ await p.waitForFunction(()=>{
+  const c=document.querySelector('#gather canvas')
+  return !c.hidden&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.filter((v,i)=>i%4===3&&v).length>100
+ })
+ await p.keyboard.press('2')
+ await p.mouse.click(...rock)
+ await p.locator('#reap:not([data-waste])').waitFor()
+ await p.locator('#gather canvas').waitFor()
+ // 举镐时工具高过落点，最高处的轮廓仍在画布内。
+ await p.waitForFunction(()=>{
+  const c=document.querySelector('#gather canvas'),ctx=c.getContext('2d')
+  const ink=y=>ctx.getImageData(0,y,c.width,1).data.some((v,i)=>i%4===3&&v)
+  return !c.hidden&&!ink(0)&&ink(14)&&!ink(32)
+ })
+ await p.locator('#yield .icon').first().waitFor()
+ assert.match(await p.locator('#yield').textContent(),/\+\d+/)
+ assert.ok(await p.locator('#reap').isHidden())
+ await p.locator('#gather').waitFor({state:'hidden'})
  assert.deepEqual(errors,[])
  console.log('Validation, WASM, hotbar, bag, modes, edit, conflict, rotate, layers, drag routing, pipe links, hatches, touch and undo passed')
 }finally{await browser.close();server.httpServer.close()}
