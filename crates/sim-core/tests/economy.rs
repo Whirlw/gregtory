@@ -70,6 +70,9 @@ fn rest(v: &Value) -> Value {
 fn undo(f: &mut Live, base: u32) -> Result<Value, String> {
     f.edit(serde_json::from_value(json!({"op":"undo","base":base})).unwrap())
 }
+fn tools(f: &Live) -> Value {
+    f.status(None)["tools"].clone()
+}
 fn stock(f: &Live) -> Value {
     rest(&f.status(None)["stock"])
 }
@@ -117,7 +120,6 @@ fn tools_wear_out_and_gate_removal() {
     p["resources"][3]["tool"]["uses"] = json!(2);
     let world = scenario(json!({"t:a":20,"t:b":5,"t:k":2,"t:axe":1}));
     let mut f = Live::new(reg(p.clone()).unwrap(), world.clone(), None).unwrap();
-    let tools = |f: &Live| f.status(None)["tools"].clone();
     assert_eq!(tools(&f), json!({"t:axe":[50],"t:k":[2,2]}));
     f.edit(place(
         0,
@@ -682,10 +684,24 @@ fn gathering_from_spots() {
     assert_eq!(f.status(None)["tools"]["t:axe"], json!([50]));
     steps(&mut f, 1);
     assert_eq!(f.status(None)["tools"]["t:axe"], json!([49]));
-    // The axe does nothing to a rock, nor a wrench to a tree.
-    assert_eq!(f.gather(6, None).unwrap_err(), "tool");
-    assert_eq!(f.gather(6, Some("t:axe")).unwrap_err(), "tool");
-    assert_eq!(f.gather(5, Some("t:k")).unwrap_err(), "tool");
+    assert_eq!(f.harvest().unwrap().get("waste"), None);
+    // The axe does nothing to a rock, nor a wrench to a tree: they and bare hands take
+    // ten times as long at bare-hand speed and get nothing, though the tool wears. A
+    // tool that is not in the stock is refused.
+    for (cell, hand, time) in [(6, None, 40), (6, Some("t:axe"), 40), (5, Some("t:k"), 60)] {
+        let id = if cell == 5 { "t:tree" } else { "t:rock" };
+        assert_eq!(
+            f.gather(cell, hand).unwrap()["gathering"],
+            json!({"cell":cell,"tool":hand,"time":time,"left":time,"waste":true})
+        );
+        steps(&mut f, time);
+        assert_eq!(
+            f.harvest(),
+            Some(json!({"spot":id,"cell":cell,"waste":true}))
+        );
+    }
+    assert_eq!(tools(&f)["t:axe"], json!([48]));
+    assert_eq!(f.gather(5, Some("t:none")).unwrap_err(), "tool");
     assert_eq!(f.gather(7, None).unwrap_err(), "spot");
     assert_eq!(stock(&f), json!({"t:a":2,"t:axe":1}));
     // Nothing is built on a spot.
@@ -1063,5 +1079,78 @@ fn a_spot_covers_its_whole_footprint() {
         let mut p = tall();
         p["spots"][0]["parts"][0] = part;
         assert!(reg(p).err().unwrap().ends_with("spot"));
+    }
+}
+
+// A pack lists kinds of tool and materials, and every material makes its own tool of
+// each kind it names: the kind says what it works on, the material how well.
+#[test]
+fn tools_come_in_materials() {
+    let packed = || {
+        let mut p = pack();
+        p["tools"] = json!([
+            {"id":"t:pick","name":"镐","icon":"pickaxe","works":["stone"]},
+            {"id":"t:saw","name":"锯","icon":"saw","uses":50,"speed":150}
+        ]);
+        p["materials"] = json!([
+            {"id":"t:a","name":"燧石","level":1,"speed":2,"uses":3,
+             "dark":0,"tint":1,"light":2,"tools":["t:pick","t:saw"]},
+            {"id":"t:iron","name":"铁","level":2,"speed":4,"uses":8,
+             "dark":0,"tint":1,"light":2,"grain":10,"tools":["t:pick"]}
+        ]);
+        p["spots"][1]["level"] = json!(2);
+        p["spots"][1]["time"] = json!(8);
+        p["crafts"][0]["tools"] = json!(["t:pick"]);
+        p["quests"] = json!([{"id":"t:q","name":"镐","have":{"t:pick":2}}]);
+        p
+    };
+    let made = serde_json::to_value(reg(packed()).unwrap()).unwrap();
+    assert_eq!(
+        made["resources"]["t:iron_pick"],
+        json!({"id":"t:iron_pick","name":"铁镐","unit":"item","icon":"pickaxe","tint":1,
+               "tool":{"works":["stone"],"uses":8,"speed":4,"level":2,
+                       "kind":"t:pick","material":"t:iron"}})
+    );
+    // The kind takes its share of the material's uses and speed.
+    assert_eq!(made["resources"]["t:a_saw"]["tool"]["uses"], 1);
+    assert_eq!(made["resources"]["t:a_saw"]["tool"]["speed"], 3);
+    let world: Scenario = serde_json::from_value(json!({
+        "size":[8,8,2],"stock":{"t:a":9,"t:a_pick":1,"t:iron_pick":1},"spots":[[6, "t:rock"]],
+        "fixtures":[],"nodes":[],"links":[],"cases":[]
+    }))
+    .unwrap();
+    let mut f = Live::new(reg(packed()).unwrap(), world, None).unwrap();
+    let steps = |f: &mut Live, n: u32| {
+        for _ in 0..n {
+            f.step()
+        }
+    };
+    // The right kind a level too low keeps its speed, but still wastes ten times that.
+    let g = f.gather(6, Some("t:a_pick")).unwrap();
+    assert_eq!(g["gathering"]["time"], 40);
+    assert_eq!(g["gathering"]["waste"], true);
+    let g = f.gather(6, Some("t:iron_pick")).unwrap();
+    assert_eq!(g["gathering"]["time"], 2);
+    steps(&mut f, 2);
+    assert_eq!(f.status(None)["stock"]["t:b"], 2);
+    assert_eq!(tools(&f), json!({"t:a_pick":[3],"t:iron_pick":[7]}));
+    // A quest that asks for a kind counts all its tools.
+    assert_eq!(f.status(None)["quests"], json!(["t:q"]));
+    // A craft takes any tool of the kind, the lowest level first, then the next.
+    f.order("t:split", 4).unwrap();
+    steps(&mut f, 8);
+    assert_eq!(tools(&f), json!({"t:iron_pick":[6]}));
+    for (path, value) in [
+        ("/materials/0/level", json!(0)),
+        ("/materials/0/tools/0", json!("t:k")),
+        ("/materials/1/id", json!("t:a")),
+        ("/tools/0/icon", json!("no icon")),
+        ("/tools/0/id", json!("t:a")),
+        ("/crafts/0/tools/0", json!("t:iron_pick")),
+        ("/quests/0/have", json!({"t:none":1})),
+    ] {
+        let mut bad = packed();
+        *bad.pointer_mut(path).unwrap() = value;
+        assert!(reg(bad).is_err(), "{path}");
     }
 }

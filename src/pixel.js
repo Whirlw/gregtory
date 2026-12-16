@@ -3,7 +3,7 @@
 // 同一块屏幕不管系统缩放、浏览器缩放设成多少，n 都一样。u=n/设备像素比，是一个界面像素的 CSS 宽度。
 // 整页按界面像素排版（宽 --w 高 --h，全是整数），再由 body 上的一次 scale(u) 放大：每条边都落在 n 的整数倍物理像素上。
 // 不用 CSS zoom：u 常是小数（设备像素比 1.25 时 2.4，手机上 8/7），zoom 把每个长度各自换算再按 1/64 像素取整，误差累积后文字发虚、色块之间漏缝。
-// big：放得下 48 像素的大格子和左右两边的面板；compact、narrow 逐级收起次要的东西（见 style.css 末尾）。
+// big：放得下 40 像素的大格子和左右两边的面板；compact、narrow 逐级收起次要的东西（见 style.css 末尾）。
 export const grid={u:2}
 export function fit(){
  const d=devicePixelRatio,root=document.documentElement

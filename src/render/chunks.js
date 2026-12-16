@@ -189,7 +189,7 @@ export class Chunks{
    }
    if(spot){
     // 树和矿块各缓存两个朝向，仍按区块合批。半圈不改变占地和拾取锚点。
-    const rot=(spot.class==='wood'||spot.class==='stone')&&noise(x,y)>.5?2:0
+    const rot=['wood','stone','earth'].includes(spot.class)&&noise(x,y)>.5?2:0
     add(models.tile(spot,{rot}),i);continue
    }
    if(!id||this.owner[i]!==i)continue
@@ -223,7 +223,7 @@ export class Chunks{
     const spot=this.spots.get(i)
     if(spot?.class==='wood')matrix.elements[5]=.78+.22*noise(x+37,y)
     // 两格见方的露头在占地内缩放、偏移，避免相邻矿块排成等距的队列。
-    if(spot?.class==='stone'&&!spot.rock&&spot.size[0]===2&&spot.size[1]===2){
+    if((spot?.class==='stone'||spot?.class==='earth')&&!spot.rock&&spot.size[0]===2&&spot.size[1]===2){
      const scale=.68+.32*noise(x+19,y),margin=1-scale
      matrix.makeScale(scale,scale,scale)
      matrix.setPosition(x+margin*(noise(x,y+15)*1.5-.25),z*pitch,y+margin*(noise(x+12,y)*1.5-.25))

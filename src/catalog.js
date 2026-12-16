@@ -1,4 +1,5 @@
 import {thumbnails} from './render/thumb.js'
+import {pair,SHOT} from './render/art.js'
 import {watch,lift,node} from './tip.js'
 // 管道排在最前，设备按生产、流体、仓储、电力的顺序排，自定义模型排在最后。
 const order=['pipe','miner','crusher','washer','press','kiln','assembler','pump','tank','purifier','crate','generator','transformer','station','battery']
@@ -18,12 +19,12 @@ export function catalog(registry,reg,art,models,economy,take,pin){
   const slots=Object.keys(item.slots??{})
   return slots.length?'储存 '+slots.slice(0,5).map(id=>reg.resources[id].name).join('、')+(slots.length>5?' 等 '+slots.length+' 种':''):'展示设施 · 未接入电网'
  }
- // 缩略图按界面像素渲染两种大小：26 给小格子，44 给大格子。只用一件物品造的东西，那件物品没写图标时就用它的缩略图，行内另要 16 的。
+ // 缩略图按界面像素渲染两种大小，小格子和大格子各一张（SHOT）。只用一件物品造的东西，那件物品没写图标时就用它的缩略图，行内另要 16 的。
  const thumbs=thumbnails(models),things=[],packed=new Map()
  function thing(id,value,name,text,item,model,cost={},unlock=[]){
-  const shot=size=>{const c=document.createElement('canvas');thumbs.draw(item,c,model,size);return c.toDataURL()},shots={26:shot(26),44:shot(44)}
+  const shot=size=>{const c=document.createElement('canvas');thumbs.draw(item,c,model,size);return c.toDataURL()},shots=SHOT.map(shot)
   const list=Object.entries(cost),[[r,n]=[]]=list
-  if(list.length===1&&n===1&&!reg.resources[r].icon){art.put(r,{16:shot(16),...shots});packed.set(r,id)}
+  if(list.length===1&&n===1&&!reg.resources[r].icon){art.put(r,shot(16),shots);packed.set(r,id)}
   things.push({id,value,name,text,price:economy&&list.length&&!packed.has(r)?'造价 '+amounts(cost):'',cost:list,unlock,shots})
  }
  registry.map((m,i)=>[m,i]).slice(1).sort((a,b)=>rank(a[0])-rank(b[0])).forEach(([m,i])=>thing(m.id,i,m.name,detail(m),m,null,m.cost,m.unlock))
@@ -33,11 +34,7 @@ export function catalog(registry,reg,art,models,economy,take,pin){
  }
  thumbs.dispose()
  const find=id=>things.find(t=>t.id===id)
- function image(t,size){
-  const i=document.createElement('img')
-  i.className='shot';i.alt='';i.draggable=false;i.src=t.shots[size]
-  return i
- }
+ const image=t=>pair(t.shots)
  // 库存够造几个，没有造价的是 -1。
  let held={},known=()=>true,value=-1,on=true
  const count=t=>economy&&t.cost.length?Math.min(...t.cost.map(([id,c])=>Math.floor((held[id]??0)/c))):-1
@@ -53,10 +50,10 @@ export function catalog(registry,reg,art,models,economy,take,pin){
  // 有库存时，能先做成物品的从手持栏摆，这里只剩直接花材料造的（默认包里没有，别的包可以这么写）。
  const cells=things.filter(t=>!economy||!t.cost.some(([r])=>packed.get(r)===t.id)).map(t=>{
   const b=document.createElement('button')
-  b.className='cell';b.thing=t;b.append(image(t,26),node('i'));b.setAttribute('aria-label','拿起 '+t.name)
+  b.className='cell';b.thing=t;b.append(image(t),node('i'));b.setAttribute('aria-label','拿起 '+t.name)
   b.onclick=()=>take(t)
   watch(b,()=>[node('b',t.name),node('span',t.text),...t.price?[node('span',t.price)]:[],node('small',economy?'点一下拿在手里':'点一下拿在手里，拖到手持栏或按数字键放进去')])
-  if(!economy)lift(b,()=>image(t,26),at=>pin(t,at))
+  if(!economy)lift(b,()=>image(t),at=>pin(t,at))
   return b
  })
  draw()

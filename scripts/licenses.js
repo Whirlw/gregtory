@@ -10,7 +10,7 @@ const head=`Gregtory（格雷工厂）许可证说明
 本项目自己写的代码、数据包、模型和文档采用 MIT 许可证，全文在第一节。
 下面这些不是我们写的，遵循各自的协议，不适用本项目的 MIT：
 
-- 图集里的贴花、舱室接口图和物品图标：GregTechRefreshed，MIT，https://github.com/ULSTICK/GregTechRefreshed
+- 图集里的贴花、舱室接口图、物品图标，以及锤、锉、锯、扳手、线钳、螺丝刀、研钵的工具头：GregTechRefreshed，MIT，https://github.com/ULSTICK/GregTechRefreshed
 - 界面字体：缝合像素字体，SIL OFL 1.1，全文在 fonts/OFL.txt 和 fonts/LICENSES/
 - 界面音效：uisfx，CC0 1.0，https://github.com/romainsimon/uisfx
 - 背景音乐：Suno 生成，只限随本项目分发，全文在 audio/music/LICENSE-AUDIO.txt

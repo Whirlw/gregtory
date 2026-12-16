@@ -1,11 +1,11 @@
-// 把 art/gtr 下的 GregTechRefreshed 贴图合成 public/art/atlas.png 和 src/render/atlas.json。
+// 把 art/gtr 下的 GregTechRefreshed 贴图和 art/own 下自己画的图合成 public/art/atlas.png 和 src/render/atlas.json。
 // 用法：node scripts/art.js [GregTechRefreshed 检出目录]。给出目录时先把清单里的源文件拷进 art/gtr。
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,existsSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {decode,encode} from './png.js'
-const B='block/',C=B+'casings/',M=B+'machines/',O=B+'overlay/machine/',I='item/',D=I+'material_sets/dull/'
+const B='block/',C=B+'casings/',M=B+'machines/',O=B+'overlay/machine/',I='item/',D=I+'material_sets/dull/',T=I+'tools/'
 // 机器和管道都是程序化材质，不从图集取图。图集里只剩：材质件用的一块纯白、贴在机身上的贴花、舱室的接口图、物品图标，和生成 PWA 图标用的压板机前脸。
-// 每块贴图由若干图层自下而上叠成。图层是路径、[路径, 染色] 或 '#rrggbb' 底色。
+// 每块贴图由若干图层自下而上叠成。图层是路径、[路径, 染色]、'#rrggbb' 底色，或 '@名字'：art/own/tools.txt 里自己画的图。
 const tiles={
  flat:['#ffffff'],
  // 贴花：只有图案，底下透明，贴在机身的墙上。
@@ -36,8 +36,16 @@ const tiles={
  i_gem:[D+'gem'],i_gem_secondary:[D+'gem_secondary'],i_gem_overlay:[D+'gem_overlay'],
  i_wire:[D+'wire_fine'],i_wire_secondary:[D+'wire_fine_secondary'],i_wire_overlay:[D+'wire_fine_overlay'],
  i_resin:[I+'sticky_resin'],i_board:[I+'resin_circuit_board'],i_circuit:[I+'basic_electronic_circuit'],i_lv_hull:[C+'voltage/lv/side'],
+ // 工具的模板：t_ 开头的是头部和柄，头部是灰度的，界面按工具材料的颜色上色；柄和研钵的碗是原色。
+ // 镐、斧、铲的头和所有木柄是自己画的，其余工具头用 GregTechRefreshed 的。
+ t_handle:['@handle'],t_axe:['@axe'],t_pickaxe:['@pickaxe'],t_shovel_handle:['@handle_shovel'],t_shovel:['@shovel'],
+ t_hammer_handle:['@handle_hammer'],t_hammer:[T+'hammer'],t_hammer_overlay:[T+'hammer_overlay'],
+ t_file_handle:['@handle_file'],t_file:[T+'file'],t_saw_handle:['@handle_saw'],t_saw:[T+'saw'],
+ t_screwdriver_handle:['@handle_screwdriver'],t_screwdriver:[T+'screwdriver'],
+ t_wrench:[T+'wrench'],t_wire_cutter:[T+'wire_cutter_base',T+'wire_cutter'],
+ t_mortar_bowl:[T+'mortar_base'],t_mortar:[T+'mortar'],
 }
-// 物品图标：图层 [贴图, 模式]，0 原色，1 主色，2 主色压暗。
+// 物品图标：图层 [贴图, 模式]，0 原色，1 主色，2 主色压暗，3 按工具材料的暗部、主色、亮部三种颜色换掉灰度。
 const icons={
  raw_ore:[['i_raw_ore',1],['i_raw_ore_secondary',2]],
  crushed:[['i_crushed',1],['i_crushed_overlay',0]],
@@ -57,9 +65,14 @@ const icons={
  gem:[['i_gem',1],['i_gem_secondary',2],['i_gem_overlay',0]],
  wire:[['i_wire',1],['i_wire_secondary',2],['i_wire_overlay',0]],
  resin:[['i_resin',0]],board:[['i_board',0]],circuit:[['i_circuit',0]],lv_hull:[['i_lv_hull',0]],
+ axe:[['t_handle',0],['t_axe',3]],pickaxe:[['t_handle',0],['t_pickaxe',3]],shovel:[['t_shovel_handle',0],['t_shovel',3]],
+ hammer:[['t_hammer_handle',0],['t_hammer',3],['t_hammer_overlay',0]],
+ file:[['t_file_handle',0],['t_file',3]],saw:[['t_saw_handle',0],['t_saw',3]],
+ screwdriver:[['t_screwdriver_handle',0],['t_screwdriver',3]],
+ wrench:[['t_wrench',3]],wire_cutter:[['t_wire_cutter',3]],mortar:[['t_mortar_bowl',0],['t_mortar',3]],
 }
 const root='art/gtr/',from=process.argv[2]
-const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>l[0]!=='#')
+const layers=Object.values(tiles).flat().map(l=>Array.isArray(l)?l[0]:l).filter(l=>!'#@'.includes(l[0]))
 if(from){
  for(const path of new Set(layers)){
   mkdirSync(dirname(root+path),{recursive:true})
@@ -68,6 +81,13 @@ if(from){
  copyFileSync(from+'/LICENSE',root+'LICENSE')
 }
 const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
+// 自己画的图是字符画，一个字符一个像素；用到的字符写在文件开头。
+const ink={'#':'#404040','=':'#181818',a:'#585858',b:'#888888',c:'#aeaeae',d:'#d2d2d2',e:'#fafafa',k:'#241a16',n:'#4a3222',m:'#6e4c32',l:'#946c48',R:'#343a44',S:'#5e6774',T:'#98a2ae'}
+const own=Object.fromEntries([...readFileSync('art/own/tools.txt','utf8').replace(/\r/g,'').matchAll(/^\[(\w+)\]\n((?:.{16}\n){16})/gm)].map(([,name,rows])=>{
+ const data=new Uint8Array(16*16*4)
+ rows.replace(/\n/g,'').split('').forEach((c,i)=>{if(c!=='.')data.set([...hex(ink[c]),255],i*4)})
+ return [name,{w:16,h:16,data}]
+}))
 const made=[]
 for(const name of Object.keys(tiles)){
  const tile=new Float64Array(16*16*4)
@@ -78,8 +98,9 @@ for(const name of Object.keys(tiles)){
    continue
   }
   const [path,tint]=Array.isArray(layer)?layer:[layer]
-  if(!existsSync(root+path+'.png'))throw Error('缺少贴图 '+path+'，先运行 node scripts/art.js <GregTechRefreshed 目录>')
-  const img=decode(readFileSync(root+path+'.png')),c=tint?hex(tint):[255,255,255]
+  const mine=path[0]==='@'&&own[path.slice(1)]
+  if(!mine&&!existsSync(root+path+'.png'))throw Error('缺少贴图 '+path+'，先运行 node scripts/art.js <GregTechRefreshed 目录>')
+  const img=mine||decode(readFileSync(root+path+'.png')),c=tint?hex(tint):[255,255,255]
   if(img.w<16||img.h<16)throw Error(path+' 尺寸 '+img.w+'×'+img.h)
   // 取左上角 16×16：动画条只用首帧。
   for(let y=0;y<16;y++)for(let x=0;x<16;x++){

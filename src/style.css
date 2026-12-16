@@ -11,8 +11,8 @@
  /* 库存贴在物品栏上面时，两块合成一块：上面那块只切上角，下面那块只切下角 */
  --head:polygon(0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% 100%,0 100%);
  --foot:polygon(0 0,100% 0,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px));
- /* 物品栏和库存的格子边长、十格连边的宽度 */
- --cell:28px;--bar:306px;
+ /* 格子边长、图标到格子边的距离、机器缩略图到格子边的距离、耐久条一档的宽度、手持栏十格连边的宽度。触屏和大屏的在后面 */
+ --cell:24px;--pad:3px;--inset:0px;--step:3px;--bar:266px;
  --d:linear-gradient(var(--line),var(--line));
  /* 压在材质层（src/render/frost.js）上面的半透明底色：两个颜色也写在 frost.js 里，这里的只在第一帧之前用 */
  --mica:#1c1f26b0;--acrylic:#282c349c}
@@ -25,10 +25,10 @@ strong,b{font-weight:normal}
 small{font-size:12px;color:var(--dim)}
 p{margin:0}
 .icon{width:16px;height:16px;image-rendering:pixelated;flex:none}
-/* 大格子里图标放大一倍；机器缩略图按原大小放 */
-.icon.twice{width:32px;height:32px}
-.icon svg{display:block;width:100%;height:100%}
-.shot{display:block;image-rendering:pixelated;flex:none}
+/* 机器缩略图大小格子各有一张，大格子那张 18 像素，同物品图标一样放大一倍 */
+.shot img{display:block;image-rendering:pixelated}
+.shot img:last-child{width:36px;height:36px}
+:root:not(.big) .shot img:last-child,.big .shot img:first-child{display:none}
 .pane{position:absolute;left:0;top:0;z-index:-1;pointer-events:none}
 [hidden],output:empty{display:none!important}
 
@@ -109,6 +109,7 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 /* 正在采的资源点头顶的进度条，位置由 main.js 按格子的坐标换算成界面像素设。 */
 #reap{position:absolute;width:16px;height:2px;padding:2px;margin:-24px 0 0 -10px;background:#0b0e17;border:1px solid var(--line);pointer-events:none}
 #reap u{display:block;height:2px;background:var(--green)}
+#reap[data-waste] u{background:var(--amber)}
 #gesture[data-kind=pan]{color:var(--acc)}
 #gesture[data-kind=turn]{color:var(--green)}
 #gesture[data-kind=lean]{color:var(--amber)}
@@ -129,7 +130,8 @@ article{padding:7px}
 :where(#craft){right:var(--x);top:144px}
 #craft{width:260px}
 :where(#mint,#menu){left:8px;top:88px;max-height:calc(var(--h)*1px - 144px)}
-:is(#mint,#menu){width:196px}
+#mint{width:198px}
+#menu{width:196px}
 :where(#quest){left:8px;top:round(down,calc(var(--h)*.3px),1px);max-height:calc(var(--h)*.7px - 60px)}
 #quest{width:176px}
 .row{display:flex;gap:4px;justify-content:space-between}
@@ -170,7 +172,7 @@ html:not(.debug) #facts .probe{display:none}
 /* 创造物品栏：上面选点一下拿多少，下面是全部物品，只有列表滚动。格子右下角是库存里有几件。 */
 #mintModes{display:flex;gap:2px}
 #mintFind{width:100%}
-#mint>#mintList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,28px);gap:2px}
+#mint>#mintList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,var(--cell));gap:2px}
 #mintList p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);line-height:12px}
 #mintList p:first-child{margin-top:0}
 /* 菜单里的四条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
@@ -183,17 +185,17 @@ html:not(.debug) #facts .probe{display:none}
 #soundRows input::-moz-range-thumb{width:4px;height:12px;border:0;border-radius:0;background:var(--acc)}
 #soundTrack{line-height:12px}
 /* 合成窗口：上面一排是排着队的订单，第一格下面的条是这一件的进度，点格子取消；中间是分类页签，图标在上字在下；下面是配方或建筑的格子，名字和用料在说明框里。
-   列表高度固定六行，换页签时窗口不跳。 */
-#line{display:flex;gap:4px;align-items:flex-start;min-height:28px}
+   列表高度固定（小格子七行，大格子五行），换页签时窗口不跳。 */
+#line{display:flex;gap:4px;align-items:flex-start;min-height:var(--cell)}
 #queue{display:flex;flex-wrap:wrap;gap:2px}
 #queue:empty{display:none}
-#queueNote{flex:1;padding:8px 0}
+#queueNote{flex:1;padding:round(down,calc(var(--cell)/2 - 6px),1px) 0}
 #craftTabs{display:flex;gap:1px}
 #craftTabs button{flex:1;height:40px;padding:4px 0 0;text-align:center;line-height:14px;background:var(--ctlp);border-color:var(--line);color:var(--t2)}
 #craftTabs button svg{display:block;margin:0 auto;width:16px;height:16px}
 #craftTabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
-#craft>#craftList{flex:0 1 178px;min-height:58px;overflow:auto}
-#craftList>div{display:grid;grid-template-columns:repeat(8,28px);gap:2px}
+#craft>#craftList{flex:0 1 180px;min-height:50px;overflow:auto}
+#craftList>div{display:grid;grid-template-columns:repeat(auto-fill,var(--cell));gap:2px}
 .cell[data-short] :is(.icon,.shot){opacity:.4}
 /* 任务面板：开着的任务一张卡，名字、说明和逐条目标，达成的目标变绿；要交付的任务卡底下有「交付」按钮。 */
 #quest>#questList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;gap:4px}
@@ -205,12 +207,12 @@ html:not(.debug) #facts .probe{display:none}
 #questNote{color:var(--dim);line-height:12px}
 .cell u.busy{background:var(--acc)}
 .cell u.held{background:var(--amber)}
-.cell{position:relative;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--line)}
+.cell{position:relative;width:var(--cell);height:var(--cell);padding:0;background:var(--card);border-color:var(--line)}
 .cell:disabled{background:var(--ctlp)}
-.cell .icon,.slot .icon{position:absolute;left:5px;top:4px;pointer-events:none}
-.cell .shot,.slot .shot{position:absolute;left:0;top:0;pointer-events:none}
+:is(.cell,.slot) .icon{position:absolute;left:var(--pad);top:calc(var(--pad) - 1px);pointer-events:none}
+:is(.cell,.slot) .shot{position:absolute;left:var(--inset);top:var(--inset);pointer-events:none}
 /* 工具格底下的耐久条，剩四分之一时变红。 */
-:is(.cell,.slot) u{position:absolute;left:2px;bottom:2px;height:2px;background:var(--green);pointer-events:none}
+:is(.cell,.slot) u{position:absolute;left:2px;bottom:1px;width:calc(var(--n)*var(--step));height:2px;background:var(--green);pointer-events:none}
 :is(.cell,.slot) u[data-low]{background:var(--red)}
 .cell[aria-pressed=true]{background:var(--ctl);border-color:var(--acc)}
 .cell i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
@@ -238,22 +240,25 @@ nav{position:absolute;bottom:8px;left:round(down,calc((var(--w)*1px - var(--bar)
 /* 操作提示只在词组之间折行。 */
 #card small{word-break:keep-all;overflow-wrap:anywhere;line-height:14px}
 .slot{position:relative;width:var(--cell);height:var(--cell);padding:0;background:none;border-color:transparent;touch-action:none}
-#stockList .cell{width:var(--cell);height:var(--cell);touch-action:none}
+#stockList .cell{touch-action:none}
 /* 空着的格子凹下去一点，看得出能往里放东西。 */
 .slot[data-void]{background:#0b0e1740}
 .slot i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot kbd{position:absolute;left:2px;top:0;margin:0;line-height:12px;color:var(--dim);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot[aria-pressed=true]{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line);color:var(--text)}
-.slot[aria-pressed=true]::after{content:'';position:absolute;left:calc(50% - 6px);bottom:1px;width:12px;height:2px;background:var(--acc)}
+.slot[aria-pressed=true]::after{content:'';position:absolute;left:calc(50% - 6px);bottom:0;width:12px;height:2px;background:var(--acc)}
 /* 耐久条让出选中短线的位置。 */
-.slot u{bottom:4px}
+.slot u{bottom:3px}
 .slot[aria-pressed=true] kbd{color:var(--text)}
 @media(hover:hover){
  .slot:not([aria-pressed=true]):hover{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line)}
  .slot[aria-pressed=true]:hover{background:var(--ctlh)}
 }
-/* 触屏没有数字键，格子上不标键位。 */
-@media(pointer:coarse){.slot kbd{display:none}}
+/* 触屏没有数字键，格子上不标键位；小格子放宽到 28，手指才点得准。 */
+@media(pointer:coarse){
+ .slot kbd{display:none}
+ :root:not(.big){--cell:28px;--pad:5px;--inset:2px;--step:4px;--bar:306px}
+}
 /* 格子旁边的说明框，内容见 tip.js：名字、说明、用料（缺的变红）、做不了的原因；触屏时里面有按钮。 */
 #tip{position:absolute;z-index:1000;padding:3px 7px;width:max-content;max-width:200px;pointer-events:none}
 #tip[data-touch]{pointer-events:auto}
@@ -309,15 +314,18 @@ details[open] summary{margin-bottom:4px}
 #portList>div{padding:4px 8px}
 #apply{justify-self:end;margin-top:16px}
 
-/* 大屏（.big，见 src/pixel.js）：48 像素的格子，图标和数字放大一倍，信息框挪到顶部中间。 */
-.big{--cell:48px;--bar:514px}
+/* 大屏（.big，见 src/pixel.js）：40 像素的格子，图标放大一倍，数字不放大，免得盖住图标；信息框挪到顶部中间。所有格子一样大，同一件物品在哪儿都一样大。 */
+.big{--cell:40px;--pad:3px;--inset:1px;--step:6px;--bar:434px}
+.big #craft{width:314px}
+.big #craft>#craftList{flex-basis:208px}
+.big #mint{width:268px}
 .big :is(#stock,#dock){padding:7px}
 .big #stock{margin-bottom:-13px;padding-bottom:8px}
-.big :is(#stockList .cell,.slot)>i{font-size:24px;line-height:24px;right:1px;bottom:-1px;text-shadow:2px 2px 0 var(--ink)}
-.big :is(#stockList,#slots) .icon{left:4px;top:3px}
-.big :is(#stockList .cell,.slot) .shot{left:1px;top:1px}
-.big :is(#stockList,#slots) u{left:2px;bottom:2px;height:4px}
-.big #slots u{bottom:4px}
+.big :is(.cell,.slot) .icon{top:1px;width:32px;height:32px}
+.big #carry .icon{width:32px;height:32px}
+.big :is(.cell,.slot) u{left:1px;bottom:2px;height:3px}
+/* 选中的短线压在格子的下边线上，让出耐久条。 */
+.big .slot[aria-pressed=true]::after{bottom:-1px}
 .big #card{position:fixed;top:8px;left:round(down,calc((var(--w)*1px - 208px)/2),1px);width:208px}
 
 /* 界面像素宽度（--w）不足 800、600 或 480 时逐级收起次要信息。 */

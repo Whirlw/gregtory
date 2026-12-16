@@ -595,113 +595,161 @@
       "name": "输出仓",
       "unit": "item",
       "layer": "machine"
-    },
+    }
+  ],
+  "tools": [
     {
       "id": "base:axe",
       "name": "斧",
-      "unit": "item",
       "icon": "axe",
-      "tint": 12963538,
-      "tool": {
-        "works": [
-          "wood"
-        ],
-        "uses": 48,
-        "speed": 3
-      }
+      "works": [
+        "wood"
+      ],
+      "speed": 150
     },
     {
       "id": "base:pickaxe",
       "name": "镐",
-      "unit": "item",
       "icon": "pickaxe",
-      "tint": 12963538,
-      "tool": {
-        "works": [
-          "stone"
-        ],
-        "uses": 48,
-        "speed": 2
-      }
+      "works": [
+        "stone"
+      ]
+    },
+    {
+      "id": "base:shovel",
+      "name": "铲",
+      "icon": "shovel",
+      "works": [
+        "earth"
+      ]
     },
     {
       "id": "base:mortar",
       "name": "研钵",
-      "unit": "item",
       "icon": "mortar",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 32
-      }
+      "uses": 75
     },
     {
       "id": "base:hammer",
       "name": "锤",
-      "unit": "item",
       "icon": "hammer",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 64
-      }
+      "uses": 50
     },
     {
       "id": "base:file",
       "name": "锉",
-      "unit": "item",
       "icon": "file",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 64
-      }
+      "uses": 50
     },
     {
       "id": "base:saw",
       "name": "锯",
-      "unit": "item",
       "icon": "saw",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 64
-      }
+      "uses": 50
     },
     {
       "id": "base:wrench",
       "name": "扳手",
-      "unit": "item",
       "icon": "wrench",
-      "tint": 12963538,
-      "tool": {
-        "works": [
-          "machine"
-        ],
-        "uses": 128
-      }
+      "works": [
+        "machine"
+      ]
     },
     {
       "id": "base:wire_cutter",
       "name": "线钳",
-      "unit": "item",
       "icon": "wire_cutter",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 64
-      }
+      "uses": 50
     },
     {
       "id": "base:screwdriver",
       "name": "螺丝刀",
-      "unit": "item",
       "icon": "screwdriver",
-      "tint": 12963538,
-      "tool": {
-        "works": [],
-        "uses": 64
-      }
+      "uses": 50
+    }
+  ],
+  "materials": [
+    {
+      "id": "base:flint",
+      "name": "燧石",
+      "level": 1,
+      "speed": 2,
+      "uses": 48,
+      "dark": 1974312,
+      "tint": 6580600,
+      "light": 11844294,
+      "grain": 50,
+      "tools": [
+        "base:axe",
+        "base:pickaxe",
+        "base:shovel",
+        "base:mortar"
+      ]
+    },
+    {
+      "id": "base:bronze",
+      "name": "青铜",
+      "level": 2,
+      "speed": 3,
+      "uses": 128,
+      "dark": 3807760,
+      "tint": 13205564,
+      "light": 16768148,
+      "tools": [
+        "base:axe",
+        "base:pickaxe",
+        "base:shovel",
+        "base:mortar",
+        "base:hammer",
+        "base:file",
+        "base:saw",
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:iron",
+      "name": "铁",
+      "level": 3,
+      "speed": 4,
+      "uses": 192,
+      "dark": 2498847,
+      "tint": 9406336,
+      "light": 13880256,
+      "grain": 15,
+      "tools": [
+        "base:axe",
+        "base:pickaxe",
+        "base:shovel",
+        "base:mortar",
+        "base:hammer",
+        "base:file",
+        "base:saw",
+        "base:wrench",
+        "base:wire_cutter",
+        "base:screwdriver"
+      ]
+    },
+    {
+      "id": "base:steel",
+      "name": "钢",
+      "level": 4,
+      "speed": 6,
+      "uses": 384,
+      "dark": 1451066,
+      "tint": 8364228,
+      "light": 16055551,
+      "tools": [
+        "base:axe",
+        "base:pickaxe",
+        "base:shovel",
+        "base:mortar",
+        "base:hammer",
+        "base:file",
+        "base:saw",
+        "base:wrench",
+        "base:wire_cutter",
+        "base:screwdriver"
+      ]
     }
   ],
   "hatches": [
@@ -3954,97 +4002,563 @@
   ],
   "crafts": [
     {
-      "id": "base:craft_axe",
+      "id": "base:craft_flint_axe",
       "time": 60,
       "inputs": {
         "base:flint": 2,
         "base:log": 1
       },
       "outputs": {
-        "base:axe": 1
+        "base:flint_axe": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "unlock": [
+        "base:flint"
+      ]
     },
     {
-      "id": "base:craft_pickaxe",
+      "id": "base:craft_flint_pickaxe",
       "time": 60,
       "inputs": {
         "base:flint": 3,
         "base:log": 1
       },
       "outputs": {
-        "base:pickaxe": 1
+        "base:flint_pickaxe": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "unlock": [
+        "base:flint"
+      ]
     },
     {
-      "id": "base:craft_mortar",
+      "id": "base:craft_flint_shovel",
+      "time": 60,
+      "inputs": {
+        "base:flint": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:flint_shovel": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:flint"
+      ]
+    },
+    {
+      "id": "base:craft_flint_mortar",
       "time": 60,
       "inputs": {
         "base:flint": 1,
         "base:stone": 2
       },
       "outputs": {
-        "base:mortar": 1
+        "base:flint_mortar": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "unlock": [
+        "base:flint"
+      ]
     },
     {
-      "id": "base:craft_hammer",
+      "id": "base:craft_bronze_hammer",
       "time": 80,
       "inputs": {
         "base:bronze_ingot": 3,
         "base:log": 1
       },
       "outputs": {
-        "base:hammer": 1
+        "base:bronze_hammer": 1
       },
-      "station": "base:bench"
+      "station": "base:bench",
+      "unlock": [
+        "base:bronze_ingot"
+      ]
     },
     {
-      "id": "base:craft_file",
+      "id": "base:craft_bronze_shovel",
       "time": 80,
       "inputs": {
         "base:bronze_plate": 1,
         "base:log": 1
       },
       "outputs": {
-        "base:file": 1
+        "base:bronze_shovel": 1
       },
       "station": "base:bench",
       "tools": [
         "base:hammer"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
       ]
     },
     {
-      "id": "base:craft_saw",
+      "id": "base:craft_bronze_axe",
       "time": 80,
       "inputs": {
         "base:bronze_plate": 2,
         "base:log": 1
       },
       "outputs": {
-        "base:saw": 1
+        "base:bronze_axe": 1
       },
       "station": "base:bench",
       "tools": [
         "base:hammer",
         "base:file"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
       ]
     },
     {
-      "id": "base:craft_wrench",
+      "id": "base:craft_bronze_pickaxe",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 2,
+        "base:bronze_ingot": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:bronze_pickaxe": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_mortar",
+      "time": 80,
+      "inputs": {
+        "base:bronze_ingot": 1,
+        "base:stone": 2
+      },
+      "outputs": {
+        "base:bronze_mortar": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:bronze_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_file",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:bronze_file": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_saw",
+      "time": 80,
+      "inputs": {
+        "base:bronze_plate": 2,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:bronze_saw": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_bronze_wrench",
       "time": 80,
       "inputs": {
         "base:bronze_plate": 2
       },
       "outputs": {
-        "base:wrench": 1
+        "base:bronze_wrench": 1
       },
       "station": "base:bench",
       "tools": [
         "base:hammer",
         "base:file"
+      ],
+      "unlock": [
+        "base:bronze_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_hammer",
+      "time": 80,
+      "inputs": {
+        "base:iron_ingot": 3,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_hammer": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_shovel",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_shovel": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_axe",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 2,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_axe": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_pickaxe",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 2,
+        "base:iron_ingot": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_pickaxe": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_mortar",
+      "time": 80,
+      "inputs": {
+        "base:iron_ingot": 1,
+        "base:stone": 2
+      },
+      "outputs": {
+        "base:iron_mortar": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_file",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_file": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_saw",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 2,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_saw": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_wrench",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 2
+      },
+      "outputs": {
+        "base:iron_wrench": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_wire_cutter",
+      "time": 80,
+      "inputs": {
+        "base:iron_plate": 2,
+        "base:bronze_bolt": 1
+      },
+      "outputs": {
+        "base:iron_wire_cutter": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_iron_screwdriver",
+      "time": 60,
+      "inputs": {
+        "base:iron_rod": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:iron_screwdriver": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ],
+      "unlock": [
+        "base:iron_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_hammer",
+      "time": 80,
+      "inputs": {
+        "base:steel_ingot": 3,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_hammer": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_shovel",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_shovel": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_axe",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_axe": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_pickaxe",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:steel_ingot": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_pickaxe": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_mortar",
+      "time": 80,
+      "inputs": {
+        "base:steel_ingot": 1,
+        "base:stone": 2
+      },
+      "outputs": {
+        "base:steel_mortar": 1
+      },
+      "station": "base:bench",
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_file",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_file": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_saw",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_saw": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_wrench",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2
+      },
+      "outputs": {
+        "base:steel_wrench": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_wire_cutter",
+      "time": 80,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:bronze_bolt": 1
+      },
+      "outputs": {
+        "base:steel_wire_cutter": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
+      ]
+    },
+    {
+      "id": "base:craft_steel_screwdriver",
+      "time": 60,
+      "inputs": {
+        "base:steel_rod": 1,
+        "base:log": 1
+      },
+      "outputs": {
+        "base:steel_screwdriver": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:file"
+      ],
+      "unlock": [
+        "base:steel_ingot"
       ]
     },
     {
@@ -4353,37 +4867,6 @@
       "tools": [
         "base:hammer",
         "base:wrench"
-      ]
-    },
-    {
-      "id": "base:craft_wire_cutter",
-      "time": 80,
-      "inputs": {
-        "base:steel_plate": 2,
-        "base:bronze_bolt": 1
-      },
-      "outputs": {
-        "base:wire_cutter": 1
-      },
-      "station": "base:bench",
-      "tools": [
-        "base:hammer",
-        "base:file"
-      ]
-    },
-    {
-      "id": "base:craft_screwdriver",
-      "time": 60,
-      "inputs": {
-        "base:steel_rod": 1,
-        "base:log": 1
-      },
-      "outputs": {
-        "base:screwdriver": 1
-      },
-      "station": "base:bench",
-      "tools": [
-        "base:file"
       ]
     },
     {
@@ -5373,7 +5856,7 @@
     {
       "id": "base:gravel",
       "name": "砾石滩",
-      "class": "stone",
+      "class": "earth",
       "hand": true,
       "time": 60,
       "yields": {
@@ -5560,7 +6043,7 @@
     {
       "id": "base:claypit",
       "name": "黏土坑",
-      "class": "stone",
+      "class": "earth",
       "hand": true,
       "time": 60,
       "yields": {
@@ -6029,6 +6512,7 @@
       "id": "base:iron",
       "name": "铁矿露头",
       "class": "stone",
+      "level": 2,
       "time": 100,
       "yields": {
         "base:iron_ore": 1
@@ -6713,6 +7197,7 @@
       "id": "base:cliff",
       "name": "山岩",
       "class": "stone",
+      "level": 2,
       "time": 80,
       "yields": {
         "base:stone": 2
@@ -6771,7 +7256,7 @@
     {
       "id": "base:q03_tools",
       "name": "镐和斧",
-      "text": "空手在砾石滩捡燧石，打开「合成」做一把镐、一把斧。做好的工具先进底下那一排，按数字键或点一下就拿在手里。",
+      "text": "空手在砾石滩捡燧石，打开「合成」做一把燧石镐、一把燧石斧。做好的工具先进底下那一排，按数字键或点一下就拿在手里。工具不对或等级不够，要花 10 倍时间，还什么都采不到。",
       "after": [
         "base:q02_bench"
       ],
@@ -6807,7 +7292,7 @@
     {
       "id": "base:q06_bronze",
       "name": "青铜",
-      "text": "做一个研钵，把 3 块铜矿和 1 块锡矿捣成 3 份青铜粉。点开石炉，把青铜粉和原木「放」进去，炼好的青铜锭「取」回库存。",
+      "text": "做一个燧石研钵，把 3 块铜矿和 1 块锡矿捣成 3 份青铜粉。点开石炉，把青铜粉和原木「放」进去，炼好的青铜锭「取」回库存。",
       "after": [
         "base:q05_furnace"
       ],
@@ -6818,7 +7303,7 @@
     {
       "id": "base:q07_plate",
       "name": "锤和板",
-      "text": "零件不能空手做，各有各的工具。用 3 块青铜锭做一把锤，再用锤把青铜锭敲成青铜板。",
+      "text": "零件不能空手做，各有各的工具。用 3 块青铜锭做一把青铜锤，再用锤把青铜锭敲成青铜板。",
       "after": [
         "base:q06_bronze"
       ],
@@ -6855,7 +7340,7 @@
     {
       "id": "base:q10_steam_furnace",
       "name": "蒸汽熔炉",
-      "text": "两个炉膛加青铜管装成蒸汽熔炉，用流体管道把锅炉东面的蒸汽接到它的西面。一根原木的蒸汽够它炼 4 件，铁矿只有它炼得了。",
+      "text": "两个炉膛加青铜管装成蒸汽熔炉，用流体管道把锅炉东面的蒸汽接到它的西面。一根原木的蒸汽够它炼 4 件，铁矿只有它炼得了，挖铁矿要青铜或更好的镐。",
       "after": [
         "base:q09_steam"
       ],
@@ -6944,7 +7429,7 @@
     {
       "id": "base:q18_tools",
       "name": "线钳和螺丝刀",
-      "text": "线钳拉线、剪线缆，用 2 块钢板和 1 个螺栓做。螺丝刀装电路和电动机，用 1 根钢杆和 1 根原木做。",
+      "text": "线钳拉线、剪线缆，用 2 块铁板或钢板和 1 个螺栓做。螺丝刀装电路和电动机，用 1 根铁杆或钢杆和 1 根原木做。钢的耐用一倍。",
       "after": [
         "base:q17_steel"
       ],

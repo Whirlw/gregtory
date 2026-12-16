@@ -5,9 +5,9 @@ const ROW=10
 // 有库存时格子里是库存的物品：每种占几格、各有几件由 fill 给，放在哪几格由这里排。收到新东西先进手持栏，从左到右，满了再从库存最上面一行往下。
 // 沙盒没有库存，只有前十格，放的是玩家自己摆进来的建筑。
 // 选中的格子就是手里的东西：hold(id) 在它变了之后调用，空格是 null。
-// face(id,big) 给图标，gauge(id,n,big) 给耐久条，没有的返回空；tell(id,n,total) 给说明框的内容，about(格子或 null) 报指针停在手持栏的哪一格。
+// face(id) 给图标，gauge(id,n) 给耐久条，没有的返回空；tell(id,n,total) 给说明框的内容，about(格子或 null) 报指针停在手持栏的哪一格。
 export function bag({size=ROW,economy,store,face,gauge,name,tell,hold,about}){
- const root=document.documentElement,read=()=>{try{const a=JSON.parse(localStorage.getItem(store));return Array.isArray(a)?a:[]}catch{return []}}
+ const read=()=>{try{const a=JSON.parse(localStorage.getItem(store));return Array.isArray(a)?a:[]}catch{return []}}
  const write=()=>{try{localStorage.setItem(store,JSON.stringify(order))}catch{}}
  // order[k] 是第 k 格放什么。库存的排法跟着存档走：存档时一起写，读档时一起读；沙盒的手持栏改了就写。
  const load=ok=>{const a=read();return Array.from({length:size},(_,k)=>ok(a[k])?a[k]:null)}
@@ -31,17 +31,16 @@ export function bag({size=ROW,economy,store,face,gauge,name,tell,hold,about}){
   }else watch(b,()=>order[k]&&tell(...at(k)))
   b.addEventListener('pointerenter',()=>over=k);b.addEventListener('pointerleave',()=>over=-1)
   // 拖到别的格子对调。沙盒里拖到外面是拿掉，库存里的东西拖到外面不动。
-  lift(b,()=>order[k]&&face(order[k],false),to=>{const j=cells.indexOf(to?.closest('button'));if(j>=0)swap(k,j);else if(!economy&&!to?.closest('#dock'))put(k,null)})
+  lift(b,()=>order[k]&&face(order[k]),to=>{const j=cells.indexOf(to?.closest('button'));if(j>=0)swap(k,j);else if(!economy&&!to?.closest('#dock'))put(k,null)})
   return b
  })
  $('slots').append(...cells.slice(0,ROW));$('stockList').append(...cells.slice(ROW))
  function draw(){
-  const big=root.classList.contains('big')
   cells.forEach((b,k)=>{
-   const c=at(k),key=c?c[0]+big:''
-   if(b.dataset.key!==key){b.dataset.key=key;b.firstChild.replaceChildren(...c?[face(c[0],big)]:[])}
+   const c=at(k),key=c?c[0]:''
+   if(b.dataset.key!==key){b.dataset.key=key;b.firstChild.replaceChildren(...c?[face(c[0])]:[])}
    b.querySelector('u')?.remove()
-   const bar=c&&gauge(c[0],c[1],big)
+   const bar=c&&gauge(c[0],c[1])
    if(bar)b.firstChild.after(bar)
    b.lastChild.textContent=c&&economy&&!bar?c[1]:''
    b.toggleAttribute('data-void',!c);b.disabled=k>=ROW&&!c
@@ -75,7 +74,6 @@ export function bag({size=ROW,economy,store,face,gauge,name,tell,hold,about}){
   if(hold(order[k]??null)===false&&k>=ROW)sel=old
   draw()
  }
- addEventListener('resize',draw)
  draw()
  return {
   at,draw,choose,put,

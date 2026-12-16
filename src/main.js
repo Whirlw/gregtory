@@ -22,7 +22,7 @@ import './style.css'
 const $=id=>document.getElementById(id)
 const fail=e=>{$('message').textContent=e.message;throw e}
 const {size,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
-const art=await loadArt(reg.resources).catch(fail)
+const art=await loadArt(reg.resources,reg.materials).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
@@ -115,9 +115,18 @@ const works=id=>reg.resources[id]?.tool?.works??[]
 // 资源点：spot(i) 是这格上的资源点定义，没有是 undefined。classes 是地图上出现的资源点类型，能对付其中之一的工具才有采集模式。
 const buried=i=>chunks.rock(i)&&!chunks.bare(i)
 const spot=i=>chunks.spot(i),classes=new Set(Object.values(reg.spots??{}).map(s=>s.class))
-const avail=()=>!economy?order:item?['build']:!hand?['modify']:[...works(hand).some(c=>classes.has(c))?['gather']:[],'destroy',...works(hand).includes('machine')?['link']:[]]
-// 对付这种类型要用哪几种工具，写进提示里。
-const toolFor=kind=>Object.values(reg.resources).filter(r=>r.tool?.works.includes(kind)).map(r=>r.name).join('或')||'别的工具'
+const avail=()=>!economy?order:item?['build']:!hand?['modify']:[...works(hand).some(c=>classes.has(c))?['gather']:[],...registry.some(m=>m&&works(hand).includes(m.class??'machine'))?['destroy']:[],...works(hand).includes('machine')?['link']:[]]
+// 工具按种类和材料成套：配方和任务只说要哪种（reg.tools 里的 ID），任何材料的都行；数据包里整件写出来的工具自成一种。
+const sort=id=>reg.resources[id]?.tool?.kind??id,named=id=>(reg.tools?.[id]??reg.resources[id]).name
+const tally=id=>reg.tools?.[id]?Object.entries(stock??{}).reduce((n,[k,v])=>n+(sort(k)===id?v:0),0):stock?.[id]??0
+const rank=id=>reg.resources[id].tool?.level??1
+// 对付这种类型、这个等级要用哪几种工具，写进提示里，如「青铜以上的镐」。
+const toolFor=(kind,level=1)=>[...new Set(Object.values(reg.resources).filter(r=>r.tool?.works.includes(kind)&&rank(r.id)>=level).map(r=>sort(r.id)))].map(id=>{
+ const low=level>1&&Object.values(reg.materials??{}).filter(m=>m.level>=level&&m.tools.includes(id)).sort((a,b)=>a.level-b.level)[0]
+ return (low?low.name+'以上的':'')+named(id)
+}).join('或')||'别的工具'
+// 手里的工具对不对付得了这个资源点：种类和等级都要对，空手只能采写了 hand 的。不对也能采，要 10 倍时间，什么都拿不到。
+const apt=s=>hand?works(hand).includes(s.class)&&rank(hand)>=(s.level??1):!!s.hand
 // 查看和改接都能点选设备；连接圆盘在沙盒里归修改模式，有库存时只归改接。
 const look=()=>mode==='modify'||mode==='link',dial=()=>economy?mode==='link':mode==='modify'
 const hints={gather:'左键采集　Tab 换模式　右键放下',wreck:'左键拆除　Tab 换模式　右键放下',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下',hatch:'点泛绿光的面装上　右键退出',build:'左键放置　R 旋转　E/Q 换层　右键退出',pipe:'拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　Tab 换模式　右键退出',modify:''}
@@ -155,20 +164,10 @@ let stock=null,held,used=0,wear={}
 const slots=scenario.slots??24,pile=id=>reg.resources[id].tool?1:reg.resources[id].stack??64
 // 这种物品还放得下几件：补满它最后一堆，再加上所有空格。
 const room=id=>(slots-used)*pile(id)+(pile(id)-(stock[id]??0)%pile(id))%pile(id)
-// 工具的图标是界面像素图标，按物品的主色上色；图集里没有工具的贴图。
-// room 是格子里放得下的边长，见 art.js 的 icon。
-function sign(id,room){
- const r=reg.resources[id],svg=icons.tools[r.icon]
- if(!svg)return art.icon(id,room)
- const s=document.createElement('span')
- s.className=room>=32?'icon twice':'icon';s.innerHTML=svg;s.style.color='#'+(r.tint??0xc5c9d2).toString(16).padStart(6,'0')
- return s
-}
-// 耐久条：满的时候 24 像素（大格子 42），分六档缩短。
-const roomy=()=>document.documentElement.classList.contains('big')
-function gauge(id,left,step=4){
+// 耐久条分六档缩短，一档多宽由样式按格子大小定。
+function gauge(id,left){
  const u=document.createElement('u'),part=left/reg.resources[id].tool.uses
- u.style.width=Math.max(1,Math.ceil(part*6))*step+'px';u.toggleAttribute('data-low',part<=.25)
+ u.style.setProperty('--n',Math.max(1,Math.ceil(part*6)));u.toggleAttribute('data-low',part<=.25)
  return u
 }
 function ledger(next,worn){
@@ -215,7 +214,7 @@ quests.sort((a,b)=>deep(a)-deep(b)||(a.id<b.id?-1:1))
 const open=q=>!done.has(q.id)&&(q.after??[]).every(id=>done.has(id))
 // 多格机器每个占地格都记着编号，按占地格数折回台数。
 const built=id=>{const k=kind(id),[w,d,h]=reg.machines[id].size??[1,1,1];let n=0;for(const c of chunks.cells)n+=c===k;return n/(w*d*h)}
-const goals=q=>[...Object.entries(q.have??{}).map(([id,n])=>[reg.resources[id].name,stock?.[id]??0,n]),...Object.entries(q.build??{}).map(([id,n])=>[reg.machines[id].name,built(id),n])]
+const goals=q=>[...Object.entries(q.have??{}).map(([id,n])=>[named(id),tally(id),n]),...Object.entries(q.build??{}).map(([id,n])=>[reg.machines[id].name,built(id),n])]
 let tasked
 function tasks(){
  if(!seen||!quests.length)return
@@ -250,8 +249,8 @@ const kind=id=>registry.findIndex(m=>m?.id===id)
 // 这个配方缺工位或缺工具时做不了，说明缺哪样；都不缺是 undefined。
 function idle(c){
  if(c.station&&!chunks.cells.includes(kind(c.station)))return '要先在地图上放一台'+reg.machines[c.station].name
- const tool=(c.tools??[]).find(id=>!stock?.[id])
- if(tool)return '库存里要有'+reg.resources[tool].name
+ const tool=(c.tools??[]).find(id=>!tally(id))
+ if(tool)return '库存里要有'+named(tool)
 }
 // 和核心排订单用同一套算法，只为了提前告诉玩家排不排得了：每样材料先用库存，再用前面的订单多做出来的，
 // 还缺就找第一条能手工做它的配方排在前面。按 id 的顺序找配方、按 id 的顺序过材料，和核心一致。
@@ -281,7 +280,8 @@ let queue=[],lined,listed
 // 分类页签。最后一页「建筑」是能摆到地图上的东西的配方，后面接直接花材料造的。沙盒里没有合成，也没有页签，列出全部建筑。
 const pages=[['all','全部',()=>true],['tool','工具',k=>k===0],['part','零件',k=>k===1||k===2||k===5],['component','组件',k=>k===3],['build','建筑',k=>k===4]]
 let page=economy?'all':'build'
-const dishes=[...crafts].sort((a,b)=>tier(a)-tier(b)).map(c=>{
+// 工具那组按材料的等级排，一套材料挨在一起。
+const dishes=[...crafts].sort((a,b)=>tier(a)-tier(b)||rank(first(a))-rank(first(b))).map(c=>{
  const b=node('button','','cell'),id=first(c)
  const order=n=>{
   const why=blocked(c,n)
@@ -298,7 +298,7 @@ const dishes=[...crafts].sort((a,b)=>tier(a)-tier(b)).map(c=>{
    const li=node('li',[art.icon(id),reg.resources[id].name,node('span',(stock?.[id]??0)+' / '+n)])
    li.toggleAttribute('data-short',(stock?.[id]??0)<n);list.append(li)
   }
-  const how=[c.time/20+' 秒',c.station&&'在'+reg.machines[c.station].name+'上',c.tools?.length&&'用'+c.tools.map(id=>reg.resources[id].name).join('、')].filter(Boolean).join(' · ')
+  const how=[c.time/20+' 秒',c.station&&'在'+reg.machines[c.station].name+'上',c.tools?.length&&'用'+c.tools.map(named).join('、')].filter(Boolean).join(' · ')
   const act=n=>{const x=node('button','做 '+n+' 份');x.onclick=()=>order(n);return x}
   return [node('b',title(c)),list,node('small',how),...why?[node('em',why)]:[],touch?node('div',[act(1),act(5)],'row'):node('small','左键做 1 份，右键做 5 份')]
  })
@@ -320,12 +320,12 @@ function turnTo(id){
 function kitchen(){
  $('craftTabs').append(...pages.map(([id,name])=>{
   const b=node('button'),pic=node('span')
-  b.value=id;pic.innerHTML=id==='tool'?icons.tools.wrench:icons.tabs[id];b.append(pic,name)
+  b.value=id;pic.innerHTML=icons.tabs[id];b.append(pic,name)
   b.onclick=()=>turnTo(id)
   return b
  }))
  // 图标等手持栏画好机器的缩略图再取。
- for(const b of dishes)b.prepend(sign(first(b.craft),26))
+ for(const b of dishes)b.prepend(art.icon(first(b.craft),true))
  $('craftList').append(node('div',[...economy?dishes:[],...kinds.cells]))
  if(!economy){$('craftTitle').textContent=$('make').textContent='建筑';$('line').hidden=$('craftTabs').hidden=true;$('make').hidden=false}
  turnTo(page)
@@ -351,8 +351,8 @@ function line(next,wait){
   const c=reg.crafts[o.craft],b=document.createElement('button'),i=document.createElement('i'),u=document.createElement('u')
   b.className='cell';i.textContent=o.count>1?o.count:''
   // 只有第一格在做：条从空涨到满，等着的时候变成琥珀色。
-  u.style.width=(k?0:Math.round((1-o.left/c.time)*6)*4)+'px';u.className=!k&&wait?'held':'busy'
-  b.append(sign(first(c),26),i,u);b.setAttribute('aria-label','取消 '+title(c)+' '+o.count+' 件');b.title='点一下取消，没做的退料'
+  u.style.setProperty('--n',k?0:Math.round((1-o.left/c.time)*6));u.className=!k&&wait?'held':'busy'
+  b.append(art.icon(first(c),true),i,u);b.setAttribute('aria-label','取消 '+title(c)+' '+o.count+' 件');b.title='点一下取消，没做的退料'
   b.onclick=()=>{if(!send({op:'cancel',at:k}))notify('等待上次操作完成')}
   return b
  }))
@@ -362,7 +362,7 @@ function line(next,wait){
 // 整页按 grid.u 缩放过，页面坐标要换算回界面像素。
 let swing=null
 function reap(p){
- const r=$('reap');r.hidden=!p
+ const r=$('reap');r.hidden=!p;r.toggleAttribute('data-waste',!!p?.waste)
  strike(p)
  if(!p)return
  const [w,d]=chunks.spots.get(p.cell)?.size??[1,1],[x,y]=view.screen(p.cell,[(w-1)/2,(d-1)/2]),f=r.parentElement.getBoundingClientRect()
@@ -379,13 +379,13 @@ function strike(p){
  const hit=()=>{if(one.left!==one.was){one.was=one.left;sound.cue(cue)}}
  hit();one.timer=setInterval(hit,700)
 }
-// 采完一份：进了库存就报采到什么；库存满了或工具没了，这一份作废。
+// 采完一份：进了库存就报采到什么；工具不对时什么都没有；库存满了或工具没了，这一份作废。
 function reaped(h){
  if(!h)return
  // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
  if(h.gone){chunks.dig(h.cell);ghost();mini?.patch()}
- const s=reg.spots[h.spot],got='+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
- notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error?'blocked':h.broke?'broke':s.class==='wood'?'wood':'stone')
+ const s=reg.spots[h.spot],got=h.waste?'工具不对，'+s.name+'什么也没采到':'+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
+ notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error||h.waste&&!h.broke?'blocked':h.broke?'broke':s.class==='wood'?'wood':'stone')
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
 const lack=(cost,n=1)=>!stock?'':Object.entries(cost??{}).filter(([id,c])=>(stock[id]??0)<c*n).map(([id,c])=>reg.resources[id].name+' '+(c*n-(stock[id]??0))+' 件').join('、')
@@ -542,10 +542,10 @@ function card(){
   hint=hints[hatch()?'hatch':registry[item].pipe?'pipe':'build']
  }else{
   const s=lit>=0?spot(lit):null,m=lit>=0&&registry[chunks.cells[lit]]
-  hint=hints[economy&&mode==='destroy'?'wreck':mode]
+  hint=hints[economy&&mode==='destroy'?'wreck':mode].replace(avail().length<2?'Tab 换模式　':'','')
   if(s){
    name=s.name
-   text=buried(lit)?'埋在山里，从露在外面的一格采起':(s.hand?'空手就能采':'要用'+toolFor(s.class)+'采')+' · 出'+Object.keys(s.yields).map(id=>reg.resources[id].name).join('、')
+   text=buried(lit)?'埋在山里，从露在外面的一格采起':(s.hand?'空手就能采，'+toolFor(s.class,s.level)+'更快':'要用'+toolFor(s.class,s.level)+'采')+' · 出'+Object.keys(s.yields).map(id=>reg.resources[id].name).join('、')+(economy&&!apt(s)?'\n'+(hand?'手里的工具不对，':'空手')+'采要 10 倍时间，什么也拿不到':'')
   }else if(m){
    const [x,y,z]=chunks.point(lit)
    name=m.name;text='L'+(z+1)+'  ('+x+', '+y+')'
@@ -561,7 +561,7 @@ state.pointed=i=>{lit=i;card()}
 function about(id,n,total){
  const r=reg.resources[id],b=economy?kinds.packed(id):kinds.find(id)
  if(!economy)return [b.name,b.text,'点一下拿在手里　拖动换位　右键拿掉']
- if(r.tool)return [r.name,'耐久 '+n+' / '+r.tool.uses,works(id).length?'点一下拿在手里　拖动换位':'合成时用，放在库存里就行']
+ if(r.tool)return [r.name,'耐久 '+n+' / '+r.tool.uses+(works(id).some(c=>classes.has(c))?'\n等级 '+rank(id)+' · 采集 '+(r.tool.speed??1)+' 倍速':''),works(id).length?'点一下拿在手里　拖动换位':'合成时用，放在库存里就行']
  return [r.name,(b?b.text+'\n':'')+'共 '+total+' 件',b?'点一下拿在手里　拖动换位':'拖动换位']
 }
 // 上次拿着的东西：中键放下之后再按一次拿回来。一开始是手持栏第一格。
@@ -584,8 +584,8 @@ function hold(id,quiet){
 const kinds=catalog(registry,reg,art,models,economy,take,(t,at)=>{const k=[...$('slots').children].indexOf(at?.closest('.slot'));if(k>=0)grip.put(k,t.id)})
 const grip=bag({
  size:economy?Math.max(10,slots):10,economy,store:storage+'.bar',hold,
- face:(id,big)=>economy?sign(id,big?44:26):kinds.image(kinds.find(id),big?44:26),
- gauge:(id,n,big)=>economy&&reg.resources[id].tool?gauge(id,n,big?7:4):null,
+ face:id=>economy?art.icon(id,true):kinds.image(kinds.find(id)),
+ gauge:(id,n)=>economy&&reg.resources[id].tool?gauge(id,n):null,
  // 格子的读法；沙盒里就是建筑的名字，认不得的 ID 返回空。
  name:(id,n)=>{
   if(!economy)return kinds.find(id)?.name
@@ -597,7 +597,7 @@ const grip=bag({
 })
 kitchen()
 // 创造模式的物品面板，平时是 null。要在手持栏之后建：机器物品的图标是手持栏画出来的缩略图。
-const mint=scenario.creative?conjurer(reg,sign,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
+const mint=scenario.creative?conjurer(reg,art.icon,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
 // 开关面板的按钮都在顶上：创造、库存、合成、任务、菜单。库存贴在手持栏上面，其余是能拖的窗口。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow'),wins=windows(settings,keep)
 const panels={mint:['openMint','closeMint'],stock:['bag'],craft:['make','closeCraft'],quest:['task','closeQuest'],menu:['openMenu','closeMenu']}
@@ -768,8 +768,9 @@ bind($('map'),view,{
    if(!s)notify('点树、石头或矿点来采集')
    else if(mode==='destroy'||mode==='link')notify('资源点拆不掉，换到采集模式')
    else if(buried(i))notify(errors.buried)
-   else if(hand?!works(hand).includes(s.class):!s.hand)notify('采'+s.name+'要用'+toolFor(s.class))
    else if(!send({op:'gather',index:i}))notify('等待上次操作完成')
+   // 工具不对也照采，先说一声会白费力气。
+   else if(!apt(s))notify('采'+s.name+'要用'+toolFor(s.class,s.level)+'，这样采要 10 倍时间，什么也拿不到')
    return
   }
   if(look()){

@@ -13,15 +13,15 @@ export function conjurer(reg,sign,send,pile,grade,tiers){
   return b
  })
  $('mintModes').append(...buttons)
- // 分组照合成面板：工具、材料、零件、组件、机器、其他。流体不能用手拿，不列。
- const items=Object.values(reg.resources).filter(r=>r.unit==='item')
+ // 分组照合成面板：工具、材料、零件、组件、机器、其他。工具那组按材料的等级排。流体不能用手拿，不列。
+ const items=Object.values(reg.resources).filter(r=>r.unit==='item').sort((a,b)=>(a.tool?.level??1)-(b.tool?.level??1))
  const groups=tiers.map((title,k)=>{
   const head=document.createElement('p')
   head.textContent=title
   return {head,cells:items.filter(r=>grade(r.id)===k).map(r=>{
    const b=document.createElement('button'),count=document.createElement('i')
    b.className='cell';b.setAttribute('aria-label','拿取 '+r.name)
-   b.append(sign(r.id,26),count)
+   b.append(sign(r.id,true),count)
    b.onclick=()=>send(act(r.id))
    watch(b,()=>[node('b',r.name),node('span','库存 '+(held[r.id]??0)+' 件')])
    return {b,count,r}

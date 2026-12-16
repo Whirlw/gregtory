@@ -150,6 +150,9 @@ struct Picking {
     tool: Option<String>,
     time: u32,
     left: u32,
+    // The tool is wrong for the spot, so nothing will come of it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    waste: bool,
 }
 #[derive(Clone, Deserialize, Serialize)]
 struct Order {
@@ -469,7 +472,10 @@ impl Live {
             return Err("save".into());
         }
         let items = |id: &String| sim.reg.resources.get(id).is_some_and(|r| r.unit == "item");
-        if !sim.seen.iter().all(items)
+        if !sim
+            .seen
+            .iter()
+            .all(|id| items(id) || sim.reg.tools.contains_key(id))
             || sim.stock.is_none() && !(sim.seen.is_empty() && sim.done.is_empty())
             || !sim.done.iter().all(|id| sim.reg.quests.contains_key(id))
         {
@@ -848,10 +854,11 @@ impl Live {
     }
     // Start gathering a resource spot. It takes the spot's time divided by the tool's
     // speed, bare hands counting as speed 1; what it yields reaches the stock, and the
-    // tool loses its use, only when it is done. A tool in hand has to work on the spot's
-    // class; empty hands do only where the spot allows them. One spot is gathered at a
-    // time: the same one again changes nothing, another one starts over there. Any cell
-    // the spot covers will do.
+    // tool loses its use, only when it is done. A tool that does not work on the spot's
+    // class or is not up to its level, and empty hands where the spot does not allow
+    // them, take ten times as long and get nothing. One spot is gathered at a time: the
+    // same one again changes nothing, another one starts over there. Any cell the spot
+    // covers will do.
     pub fn gather(&mut self, i: usize, tool: Option<&str>) -> Result<Value> {
         let i = *self.ground.get(&i).ok_or("spot")?;
         let id = &self.spots[&i];
@@ -862,10 +869,10 @@ impl Live {
         if s.rock && !self.bare(i) {
             return Err("buried".into());
         }
-        self.allowed(s, tool)?;
-        self.afford(&Self::scaled(&s.yields, 1, -1))?;
-        let speed = tool.map_or(1, |t| self.reg.resources[t].tool.as_ref().unwrap().speed);
-        let time = s.time.div_ceil(speed);
+        let (time, waste) = self.effort(s, tool)?;
+        if !waste {
+            self.afford(&Self::scaled(&s.yields, 1, -1))?;
+        }
         let tool = tool.map(str::to_owned);
         if !self
             .picking
@@ -877,6 +884,7 @@ impl Live {
                 tool,
                 time,
                 left: time,
+                waste,
             })
         }
         Ok(json!({"gathering":self.picking}))
@@ -899,15 +907,32 @@ impl Live {
             || y > 0 && !rock(i - w)
             || y + 1 < h && !rock(i + w)
     }
-    fn allowed(&self, s: &Spot, tool: Option<&str>) -> Result<bool> {
-        let worn = tool.is_some() || !s.hand;
-        if worn {
-            self.fits(tool, &s.class)?;
-        }
-        Ok(worn)
+    // How many ticks gathering a spot takes with this in hand, and whether it is wasted.
+    // The tool only has to be held; a kind that works on the class brings its speed even
+    // when its level is too low.
+    fn effort(&self, s: &Spot, tool: Option<&str>) -> Result<(u32, bool)> {
+        let (speed, right) = match tool {
+            None => (1, s.hand),
+            Some(id) if self.tools.contains_key(id) => {
+                let t = self.reg.resources[id].tool.as_ref().unwrap();
+                if t.works.contains(&s.class) {
+                    (t.speed, t.level >= s.level)
+                } else {
+                    (1, false)
+                }
+            }
+            _ => return Err("tool".into()),
+        };
+        let time = s.time.div_ceil(speed);
+        Ok(if right {
+            (time, false)
+        } else {
+            (time.saturating_mul(WASTE), true)
+        })
     }
     // One tick of gathering. When it is done the yield goes into the stock if there is
-    // room and the tool is still there; otherwise this gathering is lost.
+    // room and the tool is still there; otherwise this gathering is lost. With the wrong
+    // tool there is no yield, but the tool wears and a rock is gone all the same.
     fn pick(&mut self) {
         let Some(p) = &mut self.picking else { return };
         if p.left > 1 {
@@ -918,17 +943,19 @@ impl Live {
         let id = self.spots[&p.cell].clone();
         let tool = p.tool.as_deref();
         let s = &self.reg.spots[&id];
-        let bill = Self::scaled(&s.yields, 1, -1);
+        let rock = s.rock;
         let mut event = json!({"spot":id,"cell":p.cell});
-        match self.allowed(s, tool).and_then(|worn| {
-            self.afford(&bill)?;
-            Ok(worn)
-        }) {
+        let bill = if p.waste {
+            event["waste"] = json!(true);
+            Bill::new()
+        } else {
+            Self::scaled(&s.yields, 1, -1)
+        };
+        match self.effort(s, tool).and_then(|_| self.afford(&bill)) {
             Err(e) => event["error"] = json!(e),
-            Ok(worn) => {
-                let rock = s.rock;
+            Ok(()) => {
                 self.settle(bill);
-                if let Some(id) = if worn { self.wear(tool) } else { None } {
+                if let Some(id) = self.wear(tool) {
                     event["broke"] = json!(id)
                 }
                 // A rock is gone once it is taken, and its cell is free to build on.
@@ -1029,15 +1056,27 @@ impl Live {
         self.tools.retain(|_, list| !list.is_empty());
         self.note()
     }
-    // Remember what the stock holds now as seen.
+    // Remember what the stock holds now as seen, tools under their kind as well.
     fn note(&mut self) {
         if let Some(stock) = &self.stock {
             for id in stock.keys() {
                 if !self.seen.contains(id) {
                     self.seen.insert(id.clone());
+                    if let Some(kind) = self.reg.resources[id].kind() {
+                        self.seen.insert(kind.to_owned());
+                    }
                 }
             }
         }
+    }
+    // The tool hand crafting takes when it asks for a kind: the one of the lowest level,
+    // so that better ones are kept for gathering.
+    fn spare(&self, kind: &str) -> Option<&String> {
+        let level = |id: &&String| self.reg.resources[*id].tool.as_ref().unwrap().level;
+        self.tools
+            .keys()
+            .filter(|id| self.reg.resources[*id].kind() == Some(kind))
+            .min_by_key(level)
     }
     // Whether something with these materials and gates shows up yet. Nothing is hidden
     // in the sandbox or a creative world, nor anything without materials.
@@ -1140,7 +1179,7 @@ impl Live {
         };
         if c.station.as_ref().is_some_and(|id| !built(id)) {
             Some("station")
-        } else if c.tools.iter().any(|id| !self.tools.contains_key(id)) {
+        } else if c.tools.iter().any(|id| self.spare(id).is_none()) {
             Some("tool")
         } else {
             None
@@ -1309,8 +1348,9 @@ impl Live {
         }
         let (tools, time) = (c.tools.clone(), c.time);
         self.settle(bill);
-        for id in tools {
-            self.wear(Some(&id));
+        for kind in tools {
+            let id = self.spare(&kind).cloned();
+            self.wear(id.as_deref());
         }
         let o = &mut self.queue[0];
         o.count -= 1;
@@ -1697,9 +1737,23 @@ impl Live {
         !self.done.contains(&q.id) && q.after.iter().all(|id| self.done.contains(id))
     }
     fn held(&self, have: &Amounts) -> bool {
-        let stock = self.stock.as_ref();
-        have.iter()
-            .all(|(id, &n)| stock.and_then(|s| s.get(id)).copied().unwrap_or(0) >= n as u64)
+        let Some(stock) = &self.stock else {
+            return false;
+        };
+        have.iter().all(|(id, &n)| {
+            // A kind of tool counts every tool of that kind.
+            let held: u64 = if self.reg.tools.contains_key(id) {
+                let of = |r: &&String| self.reg.resources[*r].kind() == Some(id);
+                self.tools
+                    .iter()
+                    .filter(|(r, _)| of(r))
+                    .map(|(_, l)| l.len() as u64)
+                    .sum()
+            } else {
+                stock.get(id).copied().unwrap_or(0)
+            };
+            held >= n as u64
+        })
     }
     // Quests that do not deliver are done by themselves once their goals are met.
     fn check_quests(&mut self) {

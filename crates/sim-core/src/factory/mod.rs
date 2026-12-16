@@ -105,6 +105,10 @@ pub struct Pack {
     requires: Map<String, String>,
     resources: Vec<Resource>,
     #[serde(default)]
+    tools: Vec<Kind>,
+    #[serde(default)]
+    materials: Vec<Material>,
+    #[serde(default)]
     hatches: Vec<Hatch>,
     machines: Vec<Machine>,
     recipes: Vec<Recipe>,
@@ -174,6 +178,65 @@ pub struct Tool {
     /// How many times faster than bare hands it gathers; 1 when absent.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     speed: u32,
+    /// The hardest spot it gets anything out of; 1 when absent.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    level: u32,
+    /// Set on tools made out of a kind and a material. A tool a pack writes out in full
+    /// is a kind of its own.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    material: Option<String>,
+}
+impl Resource {
+    /// What crafts and quests ask for when they ask for a tool.
+    fn kind(&self) -> Option<&str> {
+        let t = self.tool.as_ref()?;
+        Some(t.kind.as_deref().unwrap_or(&self.id))
+    }
+}
+/// A kind of tool: what it works on and what it looks like, whatever it is made of.
+/// Together with a material it makes one tool, an item with an id and a name of its own.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kind {
+    pub id: String,
+    name: String,
+    /// The client's template for it, drawn in the colours of the material.
+    icon: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    works: Vec<String>,
+    /// Percent of the material's uses and speed; 100 when absent.
+    #[serde(default = "whole", skip_serializing_if = "is_whole")]
+    uses: u32,
+    #[serde(default = "whole", skip_serializing_if = "is_whole")]
+    speed: u32,
+}
+/// What tools are made of: how fast, how hard and how lasting they are, and the colours
+/// a template is drawn in.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Material {
+    pub id: String,
+    name: String,
+    level: u32,
+    speed: u32,
+    uses: u32,
+    /// The colours the template's shadows, body and highlights turn into.
+    dark: u32,
+    tint: u32,
+    light: u32,
+    /// How rough the surface looks, in percent.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    grain: u32,
+    /// The kinds of tool made of it.
+    tools: Vec<String>,
+}
+fn whole() -> u32 {
+    100
+}
+fn is_whole(n: &u32) -> bool {
+    *n == 100
 }
 fn one() -> u32 {
     1
@@ -320,7 +383,8 @@ pub struct Craft {
     /// A machine that has to stand somewhere in the world, such as a workbench.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     station: Option<String>,
-    /// Tools that have to be in the stock; each loses one use per item made.
+    /// Kinds of tool that have to be in the stock, of any material; one of each loses
+    /// one use per item made.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tools: Vec<String>,
     /// Items that must all have reached the factory stock before this shows up, on top
@@ -356,11 +420,15 @@ pub struct Spot {
     name: String,
     /// Decides the tool, as for machines: an axe for "wood", a pickaxe for "stone".
     class: String,
+    /// The level a tool needs to get anything out of it; 1 when absent.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    level: u32,
     /// Ticks one gathering takes at speed 1, which is also bare hands.
     time: u32,
     /// What one gathering puts into the factory stock.
     yields: Amounts,
-    /// Whether bare hands will do. A tool that works on the class always does.
+    /// Whether bare hands will do. Anything else that does not work on the class, or is
+    /// not up to the level, takes `WASTE` times as long and gets nothing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hand: bool,
     /// Cells it covers east and south of its own, and how many layers high it stands.
@@ -378,6 +446,8 @@ pub struct Spot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tint: Option<u32>,
 }
+/// How many times longer gathering takes with the wrong tool.
+pub const WASTE: u32 = 10;
 /// Most orders the crafting queue holds, and most items in one order.
 pub const ORDERS: usize = 12;
 pub const BATCH: u32 = 99;
@@ -460,6 +530,10 @@ pub struct Case {
 #[derive(Default, Serialize)]
 pub struct Registry {
     pub resources: Map<String, Resource>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub tools: Map<String, Kind>,
+    #[serde(skip_serializing_if = "Map::is_empty")]
+    pub materials: Map<String, Material>,
     pub machines: Map<String, Machine>,
     pub recipes: Map<String, Recipe>,
     #[serde(skip_serializing_if = "Map::is_empty")]
@@ -547,11 +621,68 @@ impl Registry {
                         || r.stack.is_some()
                         || t.uses == 0
                         || t.speed == 0
+                        || t.level == 0
                         || !t.works.iter().all(|c| token(c))
                 }) {
                     return Err(format!("{} tool", r.id));
                 }
                 reg.resources.insert(r.id.clone(), r);
+            }
+            for k in p.tools {
+                check(&k.id)?;
+                if k.name.trim().is_empty()
+                    || !art(&Some(k.icon.clone()))
+                    || k.uses == 0
+                    || k.speed == 0
+                    || !k.works.iter().all(|c| token(c))
+                {
+                    return Err(format!("{} tool", k.id));
+                }
+                reg.tools.insert(k.id.clone(), k);
+            }
+            // Materials are named after what they are, so they may share an id with it.
+            for m in p.materials {
+                if !m.id.strip_prefix(&format!("{key}:")).is_some_and(token)
+                    || reg.materials.contains_key(&m.id)
+                    || m.name.trim().is_empty()
+                    || m.level == 0
+                    || m.speed == 0
+                    || m.uses == 0
+                    || m.grain > 100
+                    || ![m.dark, m.tint, m.light].iter().all(|&c| rgb(Some(c)))
+                {
+                    return Err(format!("{} material", m.id));
+                }
+                for id in &m.tools {
+                    let k = reg
+                        .tools
+                        .get(id)
+                        .filter(|_| allowed(id))
+                        .ok_or_else(|| format!("{} material {id}", m.id))?;
+                    let share = |n: u32, percent: u32| {
+                        (n as u64 * percent as u64 / 100).clamp(1, u32::MAX as u64) as u32
+                    };
+                    let r = Resource {
+                        id: format!("{}_{}", m.id, id.split_once(':').unwrap().1),
+                        name: format!("{}{}", m.name, k.name),
+                        unit: "item".into(),
+                        icon: Some(k.icon.clone()),
+                        tint: Some(m.tint),
+                        stack: None,
+                        tool: Some(Tool {
+                            works: k.works.clone(),
+                            uses: share(m.uses, k.uses),
+                            speed: share(m.speed, k.speed),
+                            level: m.level,
+                            kind: Some(id.clone()),
+                            material: Some(m.id.clone()),
+                        }),
+                        layer: None,
+                    };
+                    check(&r.id)?;
+                    reg.resources.insert(r.id.clone(), r);
+                }
+                reg.materials.insert(m.id.clone(), m);
             }
             for f in p.floors {
                 check(&f.id)?;
@@ -580,6 +711,7 @@ impl Registry {
                 ids.iter().all(|id| {
                     allowed(id)
                         && (reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                            || reg.tools.contains_key(id)
                             || named.contains(id)
                             || reg.quests.contains_key(id))
                 })
@@ -747,9 +879,10 @@ impl Registry {
                     return Err(format!("{} unlock", c.id));
                 }
                 let tool = |id: &String| {
+                    let of = |r: &Resource| r.kind() == Some(id);
                     allowed(id)
-                        && reg.resources.get(id).is_some_and(|r| r.tool.is_some())
-                        && !c.inputs.contains_key(id)
+                        && (reg.tools.contains_key(id) || reg.resources.get(id).is_some_and(of))
+                        && !c.inputs.keys().any(|i| of(&reg.resources[i]))
                 };
                 if c.time == 0
                     || c.outputs.is_empty()
@@ -777,6 +910,7 @@ impl Registry {
                 check(&s.id)?;
                 if s.name.trim().is_empty()
                     || s.time == 0
+                    || s.level == 0
                     || s.name.chars().count() > 40
                     || !token(&s.class)
                     || s.yields.is_empty()
@@ -799,6 +933,13 @@ impl Registry {
             // A quest may only follow quests listed before it, so the tree has no loops.
             for q in quests {
                 let before = |id: &String| allowed(id) && reg.quests.contains_key(id);
+                // Any tool of a kind will do to have, but a delivery names the item.
+                let held = |(id, &n): (&String, &u32)| {
+                    n > 0
+                        && allowed(id)
+                        && (reg.resources.get(id).is_some_and(|r| r.unit == "item")
+                            || !q.deliver && reg.tools.contains_key(id))
+                };
                 let built = |(id, &n): (&String, &u32)| {
                     n > 0 && allowed(id) && reg.machines.contains_key(id)
                 };
@@ -806,7 +947,7 @@ impl Registry {
                     || q.name.chars().count() > 40
                     || q.text.chars().count() > 200
                     || !q.after.iter().all(before)
-                    || !priced(&q.have, &reg)
+                    || !q.have.iter().all(held)
                     || !q.build.iter().all(built)
                     || q.have.is_empty() && q.build.is_empty()
                     || q.deliver && (q.have.is_empty() || !q.build.is_empty())

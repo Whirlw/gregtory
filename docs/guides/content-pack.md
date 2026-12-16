@@ -48,7 +48,19 @@
 
 场景顶层写 `"stock":{"base:plate":120}` 才启用库存：这是新世界开局时工厂手里的东西，同样只能是以件计的资源，可以写空对象。库存按格子算：场景可写 `"slots":24` 指定格数（缺省 24），以件计的资源可写 `"stack":16` 指定一格堆多少（缺省 64），初始库存不能超出格数。不写 `stock` 的场景是沙盒，建造不扣料，`cost` 不起作用。`public/workshop.json` 是沙盒，`public/start.json` 带库存。
 
-工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`、`mortar`、`file`、`saw`。`works` 可以是空数组，表示这把工具只在合成时用。
+工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1；可写 `"level":2`，是采掘等级，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`earth`（铲）、`machine`（扳手）。`works` 可以是空数组，表示这把工具只在合成时用。
+
+同一种工具有几种材料时，不用一件件写，用顶层的 `tools`（种类）和 `materials`（材料）两张表，每个组合自动成为一种资源：
+
+```json
+"tools":[{"id":"base:axe","name":"斧","icon":"axe","works":["wood"],"speed":150}],
+"materials":[{"id":"base:bronze","name":"青铜","level":2,"speed":3,"uses":128,
+ "dark":3807760,"tint":13205564,"light":16768148,"tools":["base:axe"]}]
+```
+
+上面得到「青铜斧」，ID 是 `base:bronze_axe`。材料的 `tools` 列出它能做哪几种。等级取材料的 `level`，采集倍速和耐久取材料的 `speed`、`uses`，再乘种类的 `speed`、`uses` 百分比（不写是 100）。种类的 `icon` 是图标模板：`axe`、`pickaxe`、`shovel`、`mortar`、`hammer`、`file`、`saw`、`wrench`、`wire_cutter`、`screwdriver`。材料的 `dark`、`tint`、`light` 是暗部、中间、亮部三个颜色，`grain` 是颗粒强度，不写是 0。材料 ID 是单独一张表，可以和资源同名。
+
+配方的 `tools`、任务的 `have` 和 `unlock` 里写种类 ID（`base:axe`），任何材料的都算；写 `base:bronze_axe` 就只认那一种。表里只生成物品，每把工具的手工配方仍要自己写。
 
 以件计的资源可写 `"layer"`，说明它在配方体系里是哪一层：`material`（材料）、`part`（零件）、`component`（组件）或 `machine`（做成物品的机器）。合成窗口按它分页，`machine` 那一页叫「建筑」。产出里有零件的手工配方必须写 `tools`，否则加载失败（[ADR-0013](../decisions/0013-four-layer-recipes-and-guide-only-quests.md)）。
 
@@ -57,7 +69,7 @@
 数据包顶层的 `crafts` 是手工配方：
 
 ```json
-{"id":"base:craft_wrench","time":100,"inputs":{"base:plate":4},"outputs":{"base:wrench":1},
+{"id":"base:craft_bronze_wrench","time":80,"inputs":{"base:bronze_plate":2},"outputs":{"base:bronze_wrench":1},
  "station":"base:bench","tools":["base:hammer"]}
 ```
 
@@ -84,7 +96,7 @@
           {"shape":"drum","center":[1,1,3.3],"size":[2.8,2.8,3.2],"material":"leaf","sides":7,"top":0.3}]}
 ```
 
-`class` 决定用哪种工具采，和机器的类型同一套名字。`time` 是空手（或 `speed` 为 1 的工具）采一份要几个 tick，拿着工具时除以它的 `speed`。`yields` 是采一份进库存的东西，只能是以件计的资源。`hand` 写 `true` 时空手也能采，不写就必须拿着对的工具。`size` 是占地和高度，不写是一格：前两项是向东、向南占几格（1 到 4），这些格都不能建造，点哪一格都是采它；第三项是高度（1 到 8），可以比世界的层数多，世界里有的那几层同样不能建造。`parts` 是造型，写法和机器的自定义零件一样，落在 `size` 之内，1 到 32 个零件。资源点放在哪由场景决定：场景顶层写 `"spots":[[1860,"base:tree"]]`，每项是格号和资源点 ID，格号是占地西北角那一格，算法和 `fixtures` 一样。资源点之间不能重叠，也不能伸出地图。场景还可以写 `"seed":0`，现在只是存起来。
+`class` 决定用哪种工具采，和机器的类型同一套名字。`time` 是空手（或 `speed` 为 1 的工具）采一份要几个 tick，拿着工具时除以它的 `speed`。`yields` 是采一份进库存的东西，只能是以件计的资源。`level` 是要几级的工具，不写是 1。`hand` 写 `true` 时空手也算对。工具的种类或等级不对时要 10 倍时间，什么也采不到。`size` 是占地和高度，不写是一格：前两项是向东、向南占几格（1 到 4），这些格都不能建造，点哪一格都是采它；第三项是高度（1 到 8），可以比世界的层数多，世界里有的那几层同样不能建造。`parts` 是造型，写法和机器的自定义零件一样，落在 `size` 之内，1 到 32 个零件。资源点放在哪由场景决定：场景顶层写 `"spots":[[1860,"base:tree"]]`，每项是格号和资源点 ID，格号是占地西北角那一格，算法和 `fixtures` 一样。资源点之间不能重叠，也不能伸出地图。场景还可以写 `"seed":0`，现在只是存起来。
 
 岩体是一种特殊的资源点，山由它一格一格连成（[ADR-0016](../decisions/0016-flat-ground-floors-and-rock-cells.md)）：
 
@@ -113,7 +125,7 @@
 
 网址不带参数读 `public/start.json`，带 `?world=名字` 读 `public/名字.json`。再带 `?creative` 时客户端给带库存的场景加上 `"creative":true`，进创造模式，数据包里的新物品会自动出现在创造物品栏里，适合试新内容。没有 `cases` 的场景不跑 M0 实验，顶栏的「产线实验」按钮收起。规则见[模拟核心](../architecture/sim-core.md#工厂库存与造价)。
 
-开局地图保留手绘水格、树木和河滩采集点。矿脉和石堆由 `veins` 中的露头坐标指定，每对坐标是占地的西北角，首点供开局路线测试使用。在 `scripts/terrain.js` 里调整山脊（`peaks`，每座最后一项是峰高的层数，石山按它从山脚一层收到峰顶）、砂岩（`hills`）、坡脚沙堆（`fans`）、碎石滩（`talus`）和小径折点（`trails`），然后在仓库根目录运行 `node scripts/terrain.js`。脚本会覆盖 `public/start.json` 的陆地、岩柱和上述矿点。生成只在开发时执行。矿点仅占位，不决定地面种类。砂岩和山岩都用镐采，耗时和产出相同。
+开局地图保留手绘水格、树木和河滩采集点。矿脉和石堆由 `veins` 中的露头坐标指定，每对坐标是占地的西北角，首点供开局路线测试使用。在 `scripts/terrain.js` 里调整山脊（`peaks`，每座最后一项是峰高的层数，石山按它从山脚一层收到峰顶）、砂岩（`hills`）、坡脚沙堆（`fans`）、碎石滩（`talus`）和小径折点（`trails`），然后在仓库根目录运行 `node scripts/terrain.js`。脚本会覆盖 `public/start.json` 的陆地、岩柱和上述矿点。生成只在开发时执行。矿点仅占位，不决定地面种类。砂岩和山岩都用镐采，耗时和产出相同，山岩要 2 级（青铜）以上的镐。
 
 打开 `?showcase&pose=.46,.85,.54,33,32` 可在开局地图上试摆设备。这个预览免材料，在林缘和矿区之间放了工作台、石炉、青铜锅炉、蒸汽锻锤、研磨机和木箱，存档与普通开局分开。调整试摆位置见 `src/lab.js`。
 

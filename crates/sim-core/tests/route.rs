@@ -28,7 +28,17 @@ const CLAY: u32 = 18 + 64 * 35;
 const COAL: u32 = 46 + 64 * 21;
 const SULFUR: u32 = 50 + 64 * 33;
 const RUBBER: u32 = 13 + 64 * 27;
-const PICK: Option<&str> = Some("base:pickaxe");
+const PICK: Option<&str> = Some("base:flint_pickaxe");
+const AXE: &str = "base:flint_axe";
+// The tool this route makes of each kind a craft asks for: the first it can afford.
+fn tool(kind: &str) -> String {
+    let of = match kind {
+        "base:mortar" => "flint",
+        "base:wire_cutter" | "base:screwdriver" => "steel",
+        _ => "bronze",
+    };
+    format!("base:{of}_{}", &kind[5..])
+}
 // Where a raw material is gathered and with what.
 fn raw(id: &str) -> Option<(u32, Option<&'static str>)> {
     Some(match id {
@@ -37,7 +47,8 @@ fn raw(id: &str) -> Option<(u32, Option<&'static str>)> {
         "base:stone" => (ROCK, PICK),
         "base:ore" => (COPPER, PICK),
         "base:tin_ore" => (TIN, PICK),
-        "base:iron_ore" => (IRON, PICK),
+        // Flint does nothing to iron ore.
+        "base:iron_ore" => (IRON, Some("base:bronze_pickaxe")),
         "base:coal" => (COAL, PICK),
         "base:sulfur" => (SULFUR, PICK),
         "base:resin" => (RUBBER, None),
@@ -55,6 +66,8 @@ const SMELT: [(&str, &str); 4] = [
 struct Game {
     f: Live,
     pack: Value,
+    // The resources as the core holds them, the tools made out of materials included.
+    items: Value,
     kinds: Vec<String>,
     base: u32,
     want: Map<String, i64>,
@@ -80,12 +93,14 @@ impl Game {
         let demo = serde_json::from_str(include_str!("../../../public/mods/demo.json")).unwrap();
         let reg =
             Registry::load(vec![serde_json::from_value(pack.clone()).unwrap(), demo]).unwrap();
+        let items = serde_json::to_value(&reg.resources).unwrap();
         let kinds = reg.machines.keys().cloned().collect();
         let world: Scenario =
             serde_json::from_str(include_str!("../../../public/start.json")).unwrap();
         Game {
             f: Live::new(reg, world, None).unwrap(),
             pack,
+            items,
             kinds,
             base: 0,
             want: Map::new(),
@@ -154,8 +169,8 @@ impl Game {
                 let c = self.find("crafts", &front.unwrap());
                 self.add(&c["outputs"], (before - after) as i64);
                 for t in c["tools"].as_array().into_iter().flatten() {
-                    let t = t.as_str().unwrap();
-                    let full = self.find("resources", t)["tool"]["uses"].as_u64().unwrap();
+                    let t = &tool(t.as_str().unwrap());
+                    let full = self.items[t]["tool"]["uses"].as_u64().unwrap();
                     for _ in after..before {
                         let left = self.worn.entry(t.to_owned()).or_insert(full);
                         *left -= 1;
@@ -198,14 +213,14 @@ impl Game {
     }
     fn logs(&mut self, n: i64) {
         while self.held("base:log") < n {
-            if self.tooled && self.held("base:axe") == 0 {
+            if self.tooled && self.held(AXE) == 0 {
                 if self.held("base:log") == 0 {
                     self.gather(TREE, None, 1)
                 }
-                self.make("base:craft_axe", 1);
+                self.make("base:craft_flint_axe", 1);
                 continue;
             }
-            let axe = (self.held("base:axe") > 0).then_some("base:axe");
+            let axe = (self.held(AXE) > 0).then_some(AXE);
             self.gather(TREE, axe, 1)
         }
     }
@@ -254,7 +269,7 @@ impl Game {
         loop {
             let mut ready = true;
             for t in c["tools"].as_array().into_iter().flatten() {
-                let t = t.as_str().unwrap();
+                let t = &tool(t.as_str().unwrap());
                 if self.uses(t) < n as u64 {
                     self.need(t, self.held(t) + 1);
                     ready = false
@@ -485,8 +500,8 @@ fn from_an_empty_stock_to_the_first_lv_machine() {
     g.place(&[(at(10, 10), "base:bench", 0)]);
     g.run(1);
     assert!(g.has("base:q02_bench"));
-    g.need("base:pickaxe", 1);
-    g.need("base:axe", 1);
+    g.need(PICK.unwrap(), 1);
+    g.need(AXE, 1);
     g.tooled = true;
     g.run(1);
     assert!(g.has("base:q03_tools"));
@@ -505,13 +520,13 @@ fn from_an_empty_stock_to_the_first_lv_machine() {
     g.run(1);
     assert!(g.has("base:q06_bronze"));
     // Parts need tools: the hammer for plates, then file, saw and wrench.
-    g.need("base:hammer", 1);
+    g.need("base:bronze_hammer", 1);
     g.need("base:bronze_plate", 1);
     g.run(1);
     assert!(g.has("base:q07_plate"));
-    g.need("base:file", 1);
-    g.need("base:saw", 1);
-    g.need("base:wrench", 1);
+    g.need("base:bronze_file", 1);
+    g.need("base:bronze_saw", 1);
+    g.need("base:bronze_wrench", 1);
     g.run(1);
     assert!(g.has("base:q08_tools"));
     // The boiler in one order: with only bricks and ingots in the stock, the queue
@@ -619,9 +634,9 @@ fn from_an_empty_stock_to_the_first_lv_machine() {
     g.run(3);
     assert!(g.has("base:q17_steel"));
     // Steel plates come from the forge hammer; the wire cutter and the screwdriver are
-    // the first things made of steel.
-    g.need("base:wire_cutter", 1);
-    g.need("base:screwdriver", 1);
+    // the first tools made of steel.
+    g.need("base:steel_wire_cutter", 1);
+    g.need("base:steel_screwdriver", 1);
     g.run(3);
     assert!(g.has("base:q18_tools"));
     g.need("base:rubber", 4);

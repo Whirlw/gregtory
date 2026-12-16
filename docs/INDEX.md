@@ -68,6 +68,7 @@
 - [ADR-0019：世界的声音按种类合成一份，听者是镜头](decisions/0019-world-sound-by-kind.md)
 - [ADR-0020：世界音效不进仓库，仓库里放剪辑脚本，构建时从环境变量指的文件夹取](decisions/0020-world-sounds-outside-repo.md)
 - [ADR-0021：画面铺满，界面浮在上面；手持栏是库存的前十格](decisions/0021-floating-ui-and-quickbar.md)
+- [ADR-0022：工具按种类和材料展开；工具不对时采集白费](decisions/0022-tool-kinds-and-materials.md)
 
 ## 游戏设计（design/）
 
