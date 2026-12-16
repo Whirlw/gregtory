@@ -1,6 +1,7 @@
 import * as T from 'three'
+import {deep} from './ink.js'
 // 物品栏图标：用同一套模型和材质，在离屏画布上按游戏视角各渲染一张。
-// 按界面像素的分辨率渲染，不做抗锯齿，再描一圈黑色轮廓，与场景里的描边一致。
+// 按界面像素的分辨率渲染，不做抗锯齿，再描一圈自身颜色的深色，与场景里的描边一致。
 export function thumbnails(models){
  const canvas=document.createElement('canvas')
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false})
@@ -25,8 +26,9 @@ export function thumbnails(models){
    target.width=target.height=size
    const ctx=target.getContext('2d')
    for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])ctx.drawImage(canvas,x,y)
-   ctx.globalCompositeOperation='source-in';ctx.fillStyle='#000';ctx.fillRect(0,0,size,size)
-   ctx.globalCompositeOperation='source-over';ctx.drawImage(canvas,0,0)
+   const ring=ctx.getImageData(0,0,size,size),c=ring.data
+   for(let i=0;i<c.length;i+=4)if(c[i+3])c.set([...deep(c[i],c[i+1],c[i+2]),255],i)
+   ctx.putImageData(ring,0,0);ctx.drawImage(canvas,0,0)
   },
   dispose(){renderer.dispose();renderer.forceContextLoss()},
  }
