@@ -22,7 +22,7 @@ import './style.css'
 const $=id=>document.getElementById(id)
 const fail=e=>{$('message').textContent=e.message;throw e}
 const {size,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
-const art=await loadArt(reg.resources,reg.materials).catch(fail)
+const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
@@ -324,7 +324,7 @@ function kitchen(){
   b.onclick=()=>turnTo(id)
   return b
  }))
- // 图标等手持栏画好机器的缩略图再取。
+ // 图标由 catalog 画好再取。
  for(const b of dishes)b.prepend(art.icon(first(b.craft),true))
  $('craftList').append(node('div',[...economy?dishes:[],...kinds.cells]))
  if(!economy){$('craftTitle').textContent=$('make').textContent='建筑';$('line').hidden=$('craftTabs').hidden=true;$('make').hidden=false}
@@ -596,7 +596,7 @@ const grip=bag({
  about:k=>{aimed=k;card()},
 })
 kitchen()
-// 创造模式的物品面板，平时是 null。要在手持栏之后建：机器物品的图标是手持栏画出来的缩略图。
+// 创造模式的物品面板，平时是 null。要在 catalog 之后建：图标是它画的。
 const mint=scenario.creative?conjurer(reg,art.icon,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
 // 开关面板的按钮都在顶上：创造、库存、合成、任务、菜单。库存贴在手持栏上面，其余是能拖的窗口。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow'),wins=windows(settings,keep)

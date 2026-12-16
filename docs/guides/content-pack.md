@@ -12,7 +12,7 @@
 ## 步骤
 
 1. 复制 `public/mods/demo.json`，换成自己的包名。文件名与 `id` 一致，`api` 为 1，`requires` 按包名声明直接依赖与精确版本。把包名加入 `public/pack.json`。默认包 `base` 也经此入口注册。
-2. `resources` 注册资源，`unit` 选 `item` 或 `ml`。可选 `icon` 指定物品图标（`raw_ore`、`crushed`、`purified`、`plate`、`ingot`、`dust`、`gear`、`brick`、`pump`、`motor`、`arm`、`cell`），`tint` 是图标的材料色；不写时固体用粉末、流体用储罐的灰色图标。
+2. `resources` 注册资源，`unit` 选 `item` 或 `ml`。可选 `icon` 指定物品图标的外形（矿物 `raw_ore`、`crushed`、`purified`、`dust`、`gem`、`flint`、`clay`、`resin`，材料和零件 `ingot`、`plate`、`rod`、`bolt`、`gear`、`small_gear`、`wire`、`pipe`，建材和机壳 `brick`、`red_brick`、`firebox`、`hull`、`lv_hull`，组件 `piston`、`motor`、`pump`、`arm`、`board`、`circuit`，流体罐 `cell`），`tint` 是图标的材料色；不写时固体用粉末、流体用储罐。
 3. `machines` 声明外观和 `slots`，每个资源独占一个容量。外观见[添加单格模型](machine-model.md)，端口见下文。
 4. `recipes` 指定 `machine`、`duration_ticks`、`energy_per_tick`、`inputs` 和 `outputs`。数量是正整数。空输入可表示采集；空输出、同一资源同时作输入和输出暂不支持。一台机器可以有几个配方，它会按装进去的原料自己挑（见[模拟核心](../architecture/sim-core.md#多配方的机器)），所以这些配方的槽位都要写进机器的 `slots`。
 5. 在 `public/workshop.json` 的 `nodes` 增加实例，指定唯一 `key`、`cell`、`machine`、`initial` 和可选 `recipe`。M0 用 `links` 连线（`from`、`to`、`resource`、`rate`，可加 `control` 供 `cases` 的 `rates` 覆盖）；M1 用 `fixtures` 摆管道。新机器会自动出现在「建筑」页。
@@ -58,7 +58,7 @@
  "dark":3807760,"tint":13205564,"light":16768148,"tools":["base:axe"]}]
 ```
 
-上面得到「青铜斧」，ID 是 `base:bronze_axe`。材料的 `tools` 列出它能做哪几种。等级取材料的 `level`，采集倍速和耐久取材料的 `speed`、`uses`，再乘种类的 `speed`、`uses` 百分比（不写是 100）。种类的 `icon` 是图标模板：`axe`、`pickaxe`、`shovel`、`mortar`、`hammer`、`file`、`saw`、`wrench`、`wire_cutter`、`screwdriver`。材料的 `dark`、`tint`、`light` 是暗部、中间、亮部三个颜色，`grain` 是颗粒强度，不写是 0。材料 ID 是单独一张表，可以和资源同名。
+上面得到「青铜斧」，ID 是 `base:bronze_axe`。材料的 `tools` 列出它能做哪几种。等级取材料的 `level`，采集倍速和耐久取材料的 `speed`、`uses`，再乘种类的 `speed`、`uses` 百分比（不写是 100）。种类的 `icon` 是图标外形：`axe`、`pickaxe`、`shovel`、`mortar`、`hammer`、`file`、`saw`、`wrench`、`wire_cutter`、`screwdriver`。材料的 `tint` 是工具头的颜色，`light` 是刃口，`dark` 是凹处；`grain` 定表面，不写是光亮的金属，小于 30 是糙铁，30 以上是石头。材料 ID 是单独一张表，可以和资源同名。
 
 配方的 `tools`、任务的 `have` 和 `unlock` 里写种类 ID（`base:axe`），任何材料的都算；写 `base:bronze_axe` 就只认那一种。表里只生成物品，每把工具的手工配方仍要自己写。
 

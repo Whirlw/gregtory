@@ -7,7 +7,7 @@
 
 ## 状态
 
-已生效。实现过程和每一步的取舍记在[材质渲染引擎计划](../design/material-engine.md)。
+已生效。第 4 条里界面的物品图标已改用模型，见 [ADR 0023](0023-item-models.md)。实现过程和每一步的取舍记在[材质渲染引擎计划](../design/material-engine.md)。
 
 ## 背景
 

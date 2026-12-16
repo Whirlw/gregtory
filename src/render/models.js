@@ -437,7 +437,26 @@ vFlat=normalMatrix*flatNormal;
    g.setAttribute('face',new T.Float32BufferAttribute(fc,4))
    finish(g,c,tint.k?{...o,mat:tint}:{...o,tint})
   }
-  return {face,drum,decal,solid}
+  // 轮廓和孔给的是平面部分的边界，倒角向外长，厚度包含上下两道倒角。
+  function prism(points,[lo,hi],mat,o={}){
+   const path=p=>p.map(([x,y])=>new T.Vector2(x,-y)),shape=new T.Shape(path(points))
+   shape.holes=(o.holes??[]).map(p=>new T.Path(path(p)))
+   const k=Math.min(o.bevel??0,(hi-lo)*.49)
+   const g=new T.ExtrudeGeometry(shape,{depth:hi-lo-2*k,bevelEnabled:k>0,bevelSize:k,bevelThickness:k,bevelSegments:1})
+   const {position:p,normal:n,uv}=g.attributes,f=new Float32Array(p.count*4),r=art.uv('flat')
+   const box=new T.Box2().setFromPoints(path(points)),{x:w,y:d}=box.getSize(new T.Vector2())
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    // 两个盖面共用整板坐标，侧壁沿边展开，避免三角剖分的接缝。
+    if(Math.abs(n.getZ(i))>.99)f.set([x-box.min.x,box.max.y-y,w,d],4*i)
+    else f.set([x*n.getY(i)-y*n.getX(i),z+k,-1,hi-lo],4*i)
+    uv.setXY(i,r[0]+r[2]/2,r[1]+r[3]/2)
+   }
+   g.setAttribute('face',new T.BufferAttribute(f,4))
+   g.rotateX(-Math.PI/2).scale(U,U,U)
+   finish(g,{x:-.5,y:(lo+k)*U,z:-.5},{...o,mat})
+  }
+  return {face,drum,decal,solid,prism}
  }
  // make 拿到两个构件表：第一个是机身，按朝向 rot 整体转过去；第二个直接用世界方向（舱室）。
  // 转向绕竖直轴顺时针（俯视），转完平移回去，让占地的西北下角仍在锚点格。

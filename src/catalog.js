@@ -1,5 +1,6 @@
 import {thumbnails} from './render/thumb.js'
 import {pair,SHOT} from './render/art.js'
+import {itemModel} from './render/items.js'
 import {watch,lift,node} from './tip.js'
 // 管道排在最前，设备按生产、流体、仓储、电力的顺序排，自定义模型排在最后。
 const order=['pipe','miner','crusher','washer','press','kiln','assembler','pump','tank','purifier','crate','generator','transformer','station','battery']
@@ -19,18 +20,24 @@ export function catalog(registry,reg,art,models,economy,take,pin){
   const slots=Object.keys(item.slots??{})
   return slots.length?'储存 '+slots.slice(0,5).map(id=>reg.resources[id].name).join('、')+(slots.length>5?' 等 '+slots.length+' 种':''):'展示设施 · 未接入电网'
  }
- // 缩略图按界面像素渲染两种大小，小格子和大格子各一张（SHOT）。只用一件物品造的东西，那件物品没写图标时就用它的缩略图，行内另要 16 的。
+ // 缩略图按界面像素渲染两种大小，小格子和大格子各一张（SHOT），行内另要 16 的。只用一件物品造的东西，那件物品没写图标时就用它的缩略图。
  const thumbs=thumbnails(models),things=[],packed=new Map()
+ const shoot=(item,model,size,pad)=>{const c=document.createElement('canvas');thumbs.draw(item,c,model,size,pad);return c.toDataURL()}
  function thing(id,value,name,text,item,model,cost={},unlock=[]){
-  const shot=size=>{const c=document.createElement('canvas');thumbs.draw(item,c,model,size);return c.toDataURL()},shots=SHOT.map(shot)
+  const shots=SHOT.map(size=>shoot(item,model,size))
   const list=Object.entries(cost),[[r,n]=[]]=list
-  if(list.length===1&&n===1&&!reg.resources[r].icon){art.put(r,shot(16),shots);packed.set(r,id)}
+  if(list.length===1&&n===1&&!reg.resources[r].icon){art.put(r,shoot(item,model,16),shots);packed.set(r,id)}
   things.push({id,value,name,text,price:economy&&list.length&&!packed.has(r)?'造价 '+amounts(cost):'',cost:list,unlock,shots})
  }
  registry.map((m,i)=>[m,i]).slice(1).sort((a,b)=>rank(a[0])-rank(b[0])).forEach(([m,i])=>thing(m.id,i,m.name,detail(m),m,null,m.cost,m.unlock))
  for(const [id,h] of Object.entries(reg.hatches??{})){
   const fluid=h.carries==='fluid'
   thing(id,id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,models.hatch(id),h.cost,h.unlock)
+ }
+ // 其余物品各有自己的小模型，同一套材质和镜头。格子里四周多空 2 个像素，底下放得下耐久条。
+ for(const id in reg.resources)if(!packed.has(id)){
+  const m=itemModel(models,art,reg.resources,id,reg.materials)
+  art.put(id,shoot(null,m,16),SHOT.map(size=>shoot(null,m,size,2)))
  }
  thumbs.dispose()
  const find=id=>things.find(t=>t.id===id)
