@@ -160,8 +160,9 @@ void main(){
  // 发光件：颜色乘当前亮度。暗下去的那一拍（慢闪的暗、火光的低档）泛光收得更多，亮暗才分得开。
  vEmit=vec3(0.);
  if(mat.x>5.5&&mat.x<6.5){float b=level(mat.y,uTick,fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453));vEmit=color*b*smoothstep(.4,1.,b);}
- vec3 o=instanceMatrix[3].xyz;
- float id=o.x+size.x*(o.z+size.y*floor(o.y/pitch+.5))+1.;
+ // 格号按最近的格算：矿块在占地里错开了一点，位置不是整数，直接代进去会错到别的格。
+ vec3 o=floor(instanceMatrix[3].xyz/vec3(1.,pitch,1.)+.5);
+ float id=o.x+size.x*(o.z+size.y*o.y)+1.;
  vId=vec3(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.))/255.;
  #include <begin_vertex>
  #include <project_vertex>
