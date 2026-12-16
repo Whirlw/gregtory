@@ -38,7 +38,7 @@ const tiles={
  i_resin:[I+'sticky_resin'],i_board:[I+'resin_circuit_board'],i_circuit:[I+'basic_electronic_circuit'],i_lv_hull:[C+'voltage/lv/side'],
  // 工具的模板：t_ 开头的是头部和柄，头部是灰度的，界面按工具材料的颜色上色；柄和研钵的碗是原色。
  // 镐、斧、铲的头和所有木柄是自己画的，其余工具头用 GregTechRefreshed 的。
- t_handle:['@handle'],t_axe:['@axe'],t_pickaxe:['@pickaxe'],t_shovel_handle:['@handle_shovel'],t_shovel:['@shovel'],
+ t_handle:['@handle'],t_axe_handle:['@handle_axe'],t_axe:['@axe'],t_pickaxe:['@pickaxe'],t_shovel_handle:['@handle_shovel'],t_shovel:['@shovel'],
  t_hammer_handle:['@handle_hammer'],t_hammer:[T+'hammer'],t_hammer_overlay:[T+'hammer_overlay'],
  t_file_handle:['@handle_file'],t_file:[T+'file'],t_saw_handle:['@handle_saw'],t_saw:[T+'saw'],
  t_screwdriver_handle:['@handle_screwdriver'],t_screwdriver:[T+'screwdriver'],
@@ -65,7 +65,7 @@ const icons={
  gem:[['i_gem',1],['i_gem_secondary',2],['i_gem_overlay',0]],
  wire:[['i_wire',1],['i_wire_secondary',2],['i_wire_overlay',0]],
  resin:[['i_resin',0]],board:[['i_board',0]],circuit:[['i_circuit',0]],lv_hull:[['i_lv_hull',0]],
- axe:[['t_handle',0],['t_axe',3]],pickaxe:[['t_handle',0],['t_pickaxe',3]],shovel:[['t_shovel_handle',0],['t_shovel',3]],
+ axe:[['t_axe_handle',0],['t_axe',3]],pickaxe:[['t_handle',0],['t_pickaxe',3]],shovel:[['t_shovel_handle',0],['t_shovel',3]],
  hammer:[['t_hammer_handle',0],['t_hammer',3],['t_hammer_overlay',0]],
  file:[['t_file_handle',0],['t_file',3]],saw:[['t_saw_handle',0],['t_saw',3]],
  screwdriver:[['t_screwdriver_handle',0],['t_screwdriver',3]],
