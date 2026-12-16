@@ -2,7 +2,6 @@ import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
 import {grid} from '../pixel.js'
 import {LEVEL,BAYER} from './models.js'
-import {DEEP} from './ink.js'
 import {createTraffic} from './traffic.js'
 import {createFrost} from './frost.js'
 import {createGround} from './ground.js'
@@ -146,21 +145,20 @@ void main(){
   return hit?.userData
  }
  // 描边：先把机器和管道画成编号缓冲（每格一个编号，记下是否管道），再逐像素比较上下左右四个邻像素。
- // 邻像素属于另一个更靠前的物体时，这个像素涂成那个物体自身颜色的深色（ink.js），所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
+ // 邻像素属于另一个更靠前的物体时，这个像素涂黑，所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
  // 相连的管段编号不同但表面连续，只在深度跳变时才画线。选中的物体改用彩色描边，与相连管段之间也画。
  // 编号缓冲同时用来拾取：指针下的像素是哪一格就选哪一格。
  // 第二个颜色附件是发光缓冲：发光件写自己的颜色乘亮度，其余写黑，泛光拿它去模糊。和编号同一遍画出来，不多画一遍场景，遮挡也是对的。
- // 第三个颜色附件是零件的底色（不含光照，开方存，暗处不丢精度），描边拿它算线的颜色，线色不随受光和阴影变。
- const ids=new T.WebGLRenderTarget(1,1,{count:3,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
+ const ids=new T.WebGLRenderTarget(1,1,{count:2,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
  const tag=pipe=>new T.ShaderMaterial({
   side:T.DoubleSide,vertexColors:true,
   uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch},uTick:models.tick},
-  vertexShader:`uniform vec2 size;uniform float pitch;uniform float uTick;attribute vec3 mat;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;flat varying vec3 vBase;
+  vertexShader:`uniform vec2 size;uniform float pitch;uniform float uTick;attribute vec3 mat;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;
 `+LEVEL+`
 void main(){
  vUv=uv;
  // 发光件：颜色乘当前亮度。暗下去的那一拍（慢闪的暗、火光的低档）泛光收得更多，亮暗才分得开。
- vEmit=vec3(0.);vBase=sqrt(color);
+ vEmit=vec3(0.);
  if(mat.x>5.5&&mat.x<6.5){float b=level(mat.y,uTick,fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453));vEmit=color*b*smoothstep(.4,1.,b);}
  // 格号按最近的格算：矿块在占地里错开了一点，位置不是整数，直接代进去会错到别的格。
  vec3 o=floor(instanceMatrix[3].xyz/vec3(1.,pitch,1.)+.5);
@@ -169,27 +167,24 @@ void main(){
  #include <begin_vertex>
  #include <project_vertex>
 }`,
-  fragmentShader:`uniform sampler2D map;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;flat varying vec3 vBase;layout(location=1) out highp vec4 gEmit;layout(location=2) out highp vec4 gBase;
+  fragmentShader:`uniform sampler2D map;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;layout(location=1) out highp vec4 gEmit;
 void main(){
  if(texture2D(map,vUv).a<.5)discard;
  gl_FragColor=vec4(vId,${pipe?'.5':'1.'});
  gEmit=vec4(vEmit,1.);
- gBase=vec4(vBase,1.);
 }`,
  })
  const tags=[tag(false),tag(true)]
  const edges=new T.ShaderMaterial({
   depthFunc:T.AlwaysDepth,
-  uniforms:{ids:{value:ids.texture},base:{value:ids.textures[2]},depth:{value:ids.depthTexture},gap:{value:0},sel:{value:0},hue:{value:new T.Color()}},
+  uniforms:{ids:{value:ids.texture},depth:{value:ids.depthTexture},gap:{value:0},sel:{value:0},hue:{value:new T.Color()}},
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`uniform sampler2D ids,base,depth;uniform float gap,sel;uniform vec3 hue;
-`+DEEP+`
+  fragmentShader:`uniform sampler2D ids,depth;uniform float gap,sel;uniform vec3 hue;
 float id(vec4 c){return dot(floor(c.rgb*255.+.5),vec3(1.,256.,65536.));}
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy),top=textureSize(ids,0)-1;
  vec4 a=texelFetch(ids,p,0);
  float da=texelFetch(depth,p,0).r,near=2.,lit=2.;
- vec3 ink=vec3(0.);
  bool fold=false;
  bool own=a.a>0.&&id(a)==sel;
  for(int k=0;k<4;k++){
@@ -202,7 +197,7 @@ void main(){
   // 否则整个斜面都被当成断层盖上一层暗色，镜头转过某个角度又整面消失。
   if(b==a){if(a.a>.75&&da-db-max(0.,texelFetch(depth,clamp(p-o,ivec2(0),top),0).r-da)>gap)fold=true;continue;}
   // 背景旁一律画线；物体之间只画在后面的一侧；两段管道之间还要有明显的深度跳变。
-  if(a.a==0.||db<da&&(a.a>.75||b.a>.75||da-db>gap))if(db<near){near=db;ink=texelFetch(base,q,0).rgb;}
+  if(a.a==0.||db<da&&(a.a>.75||b.a>.75||da-db>gap))near=min(near,db);
   // 选中物体的外缘：与相连管段之间不论前后都画。
   if(!own&&id(b)==sel&&(a.a==0.||db<da||a.a<.75&&b.a<.75))lit=min(lit,min(db,a.a==0.?1.:da));
  }
@@ -210,7 +205,7 @@ void main(){
   if(!fold)discard;
   gl_FragColor=vec4(.03,.04,.07,.42);gl_FragDepth=da;return;
  }
- gl_FragColor=vec4(lit<=1.?hue:deep(ink),1.);
+ gl_FragColor=vec4(lit<=1.?hue:vec3(0.),1.);
  gl_FragDepth=min(near,lit);
 }`,
  })
@@ -292,7 +287,7 @@ void main(){
  })
  const smear=new T.Mesh(new T.PlaneGeometry(2,2),blur(ids.textures[1],false)),bloom=new T.Mesh(smear.geometry,blur(haze.texture,true))
  smear.frustumCulled=bloom.frustumCulled=false;bloom.renderOrder=3
- // 边线最后画，叠红和提亮不盖住描边。
+ // 边线最后画，叠红和提亮不盖住黑线。
  edges.transparent=true
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),edges),shine=new T.Mesh(quad.geometry,glows),red=new T.Mesh(quad.geometry,reds),soot=new T.Mesh(quad.geometry,dims)
  quad.frustumCulled=shine.frustumCulled=red.frustumCulled=soot.frustumCulled=false

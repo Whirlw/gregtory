@@ -1,7 +1,6 @@
 import * as T from 'three'
-import {deep} from './ink.js'
 // 物品栏图标：用同一套模型和材质，在离屏画布上按游戏视角各渲染一张。
-// 按界面像素的分辨率渲染，不做抗锯齿，再描一圈自身颜色的深色，与场景里的描边一致。
+// 按界面像素的分辨率渲染，不做抗锯齿，再描一圈黑色轮廓，与场景里的描边一致。
 // 画布大小固定，每张只画左下角那一块、只从显卡读一次像素，描边在内存里算：开局要连着画几百张，改画布大小和来回拷贝都很慢。
 export function thumbnails(models,most=64){
  const canvas=document.createElement('canvas')
@@ -37,13 +36,12 @@ export function thumbnails(models,most=64){
    gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,raw)
    target.width=target.height=size
    const ctx=target.getContext('2d',{willReadFrequently:true}),out=ctx.createImageData(size,size),c=out.data
-   // 读出来的像素自下而上。空像素挨着机身的（先看下、上，再看右、左）描一圈那个邻居的深色。
+   // 读出来的像素自下而上。空像素挨着机身的涂黑。
    const at=(x,y)=>x<0||y<0||x>=size||y>=size?-1:((size-1-y)*size+x)*4,solid=i=>i>=0&&raw[i+3]>0
    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=at(x,y),o=(y*size+x)*4
     if(solid(i)){c.set(raw.subarray(i,i+4),o);continue}
-    const n=[at(x,y+1),at(x,y-1),at(x+1,y),at(x-1,y)].find(solid)
-    if(n!=null)c.set([...deep(raw[n],raw[n+1],raw[n+2]),255],o)
+    if([at(x,y+1),at(x,y-1),at(x+1,y),at(x-1,y)].some(solid))c[o+3]=255
    }
    ctx.putImageData(out,0,0)
   },
