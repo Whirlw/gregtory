@@ -1,8 +1,11 @@
-// 画布输入。on 提供 click、hover、begin（返回 true 表示当前工具接管拖拽）、drag、end、cancel、anchor、wheel、menu，
-// 以及 camera：镜头手势变化时传 pan、turn、lean 或 null。
+// 滚轮每转过一格返回 1 或 -1，其余时候返回 0：触控板的小步长累计到一格再算。
+export const notch=()=>{let sum=0;return d=>{sum+=d;if(Math.abs(sum)<50)return 0;const s=Math.sign(sum);sum=0;return s}}
+// 画布输入。on 提供 click、hover、begin（返回 true 表示当前工具接管拖拽）、drag、end、cancel、anchor、wheel、menu、middle（中键点一下），
+// held（手里有东西没有）和 turn（手里有东西时滚轮转过一格），以及 camera：镜头手势变化时传 pan、turn、lean 或 null。
 export function bind(canvas,view,on){
  const points=new Map()
- let start,menu,drawing=false,scroll=0,pair
+ const roll=notch()
+ let start,menu,middle,drawing=false,pair
  const stop=()=>{if(drawing){drawing=false;on.cancel()}}
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
@@ -17,6 +20,7 @@ export function bind(canvas,view,on){
   points.size>1?view.glow():view.glow(e.clientX,e.clientY)
   start=points.size===1&&e.button===0?e:null
   menu=points.size===1&&e.button===2?e:null
+  middle=points.size===1&&e.button===1?e:null
  }
  canvas.onpointermove=e=>{
   const p=points.get(e.pointerId)
@@ -26,10 +30,10 @@ export function bind(canvas,view,on){
   if(!p)return on.hover(x,y)
   // 拖拽铺管时再按下右键：在当前位置加一个折点。
   if(drawing&&e.button===2&&e.buttons&2)return on.anchor()
-  const origin=start??menu
+  const origin=start??menu??middle
   if(origin&&Math.hypot(x-origin.clientX,y-origin.clientY)<5)return
   if(start&&points.size===1)drawing=on.begin(start.clientX,start.clientY,start.pointerType)
-  start=menu=null
+  start=menu=middle=null
   if(drawing)return on.drag(x,y)
   if(points.size>1){
    const [a,b]=points.values()
@@ -43,8 +47,9 @@ export function bind(canvas,view,on){
  canvas.onpointerup=e=>{
   if(start&&start.pointerId===e.pointerId)click(e)
   else if(menu&&menu.pointerId===e.pointerId)on.menu()
+  else if(middle&&middle.pointerId===e.pointerId)on.middle()
   else if(drawing){drawing=false;on.end()}
-  start=menu=null;points.delete(e.pointerId);end()
+  start=menu=middle=null;points.delete(e.pointerId);end()
   if(e.pointerType!=='mouse')view.glow()
  }
  // 双指：两指按下后停 300 毫秒再拖是调俯角（上推放平、下拉俯视），这一下只调俯角；
@@ -76,13 +81,13 @@ export function bind(canvas,view,on){
  // 手势结束：抬起任一指都重新开始，剩下的手指再拖时重新判定。
  function end(){clearTimeout(pair?.timer);pair=null;on.camera(null)}
  function click(e){on.click(e.clientX,e.clientY,e.pointerType)}
- canvas.onpointercancel=e=>{points.delete(e.pointerId);end();start=menu=null;stop();view.glow()}
+ canvas.onpointercancel=e=>{points.delete(e.pointerId);end();start=menu=middle=null;stop();view.glow()}
  canvas.onpointerleave=()=>{on.hover();view.glow()}
  canvas.onwheel=e=>{
   e.preventDefault()
-  if(!drawing)return view.move(e.clientX,e.clientY,0,0,Math.exp(-e.deltaY*.0013))
-  // 铺管途中滚轮换层，触控板的小步长累计到一格再触发。
-  scroll+=e.deltaY
-  if(Math.abs(scroll)>=50){on.wheel(scroll<0?1:-1);scroll=0}
+  // 铺管途中滚轮换层；手里有东西时换手持栏的格子；空着手或按住 Ctrl 是缩放。
+  if(drawing){const s=roll(e.deltaY);if(s)on.wheel(-s)}
+  else if(!e.ctrlKey&&on.held()){const s=roll(e.deltaY);if(s)on.turn(s)}
+  else view.move(e.clientX,e.clientY,0,0,Math.exp(-e.deltaY*.0013))
  }
 }

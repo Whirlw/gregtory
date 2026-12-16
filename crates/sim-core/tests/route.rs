@@ -632,7 +632,7 @@ fn from_an_empty_stock_to_the_first_lv_machine() {
     g.run(3);
     assert!(g.has("base:q20_cable"));
     // LV shows up with the first LV hull, not before: neither the machines' recipes nor
-    // the tank, which is built straight from plates and pipes.
+    // the tank itself.
     g.need("base:circuit", 1);
     g.need("base:motor", 1);
     g.run(3);

@@ -55,13 +55,15 @@ export async function loadArt(resources){
   }
   return urls.get(id)
  }
- // 界面里的 16×16 资源图标。
- function icon(id){
-  const img=document.createElement('img')
-  img.className='icon';img.alt='';img.src=url(id)
+ // 图集里没有图的物品（做成物品的机器）由调用方给画好的图，按边长分几张。
+ const shots=new Map(),put=(id,set)=>shots.set(id,set)
+ // 界面里的资源图标。room 是格子里放得下的边长：16 行内用，26 小格子，44 大格子。
+ // 贴图只有 16×16，大格子里放大一倍；机器的缩略图每种大小各画了一张，原样放。
+ function icon(id,room=16){
+  const img=document.createElement('img'),set=shots.get(id)
+  img.className=set&&room>16?'shot':room>=32?'icon twice':'icon'
+  img.alt='';img.draggable=false;img.src=set?.[room]??url(id)
   return img
  }
- // 图集里没有图的物品（做成物品的机器）由调用方给一张画好的图。
- const put=(id,image)=>urls.set(id,image.toDataURL())
  return {texture,uv,canvas,layers,icon,url,put}
 }

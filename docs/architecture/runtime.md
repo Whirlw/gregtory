@@ -55,7 +55,7 @@
 - 有库存时 `undo` 返回 `history`。
 - `{"op":"craft","craft":"base:craft_axe","count":5}` 把手工合成排进队列，不写 `count` 是 1；`{"op":"cancel","at":0}` 取消队列里的第几个订单。两者都返回 `{"crafting":true,"stock":{…},"tools":{…},"queue":[…],"wait":null}`，不推进版本。状态响应也带 `queue` 和 `wait`：`queue` 的每项是 `{"craft":"…","count":3,"left":40}`，`left` 是当前这件还剩几个 tick；还有料要等前面的订单做出来时多一项 `owed`，是每种原料还欠几件。一次 `craft` 可能排进好几个订单：缺的中间产物排在前面。
 - `{"op":"gather","index":1860,"tool":"base:axe"}` 开始采一个资源点，空手时不写 `tool`。返回 `{"gathering":{"cell":1860,"tool":"base:axe","time":20,"left":20}}`，不推进版本。状态响应也带 `gathering`，没在采时为 null。采完的那次 `step` 响应多一项 `harvest`：`{"spot":"base:tree","cell":1860}`，用坏了工具时加 `broke`，这一份作废时加 `error`（`full` 或 `tool`）。
-- 状态响应和 `snapshot` 多一项 `seen`：进过工厂库存的物品 ID 列表，客户端据此决定物品栏和合成面板显示什么。还多一项 `quests`：完成了的任务 ID 列表。
+- 状态响应和 `snapshot` 多一项 `seen`：进过工厂库存的物品 ID 列表，客户端据此决定合成窗口显示什么。还多一项 `quests`：完成了的任务 ID 列表。
 - `{"op":"deliver","quest":"mod:gate"}` 交付一个任务，返回和 `craft` 一样的回执，多一项 `quests`。不推进版本。
 - `snapshot`（含 `init` 的结果）多一项 `spots`：每个资源点的 `[格, 资源点 ID]`。资源点不会变，局部更新里没有这一项。
 - `{"op":"take","index":21,"resource":"base:plate","amount":5}` 把机器里的物品取到工厂库存，`put` 反过来。`index` 可以是任意占地格。不写 `amount` 表示能搬多少搬多少。返回 `{"moved":5,"anchor":0,"stock":{…}}`，`moved` 可以是 0。不推进版本，不进撤销历史。

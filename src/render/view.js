@@ -309,7 +309,8 @@ void main(){
  }
  // 选中物体的描边色：物品管道橙、流体管道蓝、机器绿。
  const hues={item:0xff9a2e,fluid:0x3fa9ff,machine:0x4fe36a}
- let lit=-1,aim=null
+ // shown 是上次告诉界面的那一格，变了才再说。
+ let lit=-1,shown=-1,aim=null
  // 阴影图要不要重画。投影的只有区块里的机器和管道（地面、阴影板、虚影都不投影），所以只看三件事：
  // 投影的网格换了没有（区块重建换成新对象、层的显隐都会让列表变），阴影相机挪了没有（update 里比），
  // 画布换了尺寸或 WebGL 上下文恢复。指针扫过、选中、转镜头都不重画。
@@ -390,6 +391,7 @@ void main(){
   renderer.autoClear=true
   meter?.done(info.calls,info.triangles)
   stats(info.calls)
+  if(lit!==shown)state.pointed?.(shown=lit)
   schedule(list)
   traffic.layout(z=>z<=layer||state.above,unit)
   frost.take()
@@ -530,6 +532,12 @@ void main(){
    if(p){[angle,tilt,zoom,cx,cy]=p;resize()}
    return [angle,tilt,zoom,cx,cy,width,height]
   },
+  // 小地图用：画面四个角落在当前层平面上的格坐标（左上、右上、右下、左下），和把镜头中心挪到某一格。
+  frame(){
+   const r=canvas.getBoundingClientRect()
+   return [[r.left,r.top],[r.right,r.top],[r.right,r.bottom],[r.left,r.bottom]].map(([x,y])=>{const p=project(x,y);return [p.x,p.z]})
+  },
+  go(x,y){cx=T.MathUtils.clamp(x,0,w-1);cy=T.MathUtils.clamp(y,0,h-1);update()},
   // 听声音的位置：镜头中心的格坐标、看的高度（层）、转角，和画面横向半边放得下几格。
   ear:()=>[cx,cy,focus,angle,camera.right],
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}

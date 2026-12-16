@@ -1,6 +1,6 @@
 /* 像素界面：尺寸都以界面像素为单位，整页由 body 上的 scale(--zoom) 放大，1 个界面像素是整数个物理像素（见 src/pixel.js），和画布共用一张网格。
-   观感是像素版的 Fluent：中性深灰分三层（底、面板、控件），靠明度差分层；1px 细描边，按钮上边亮一级；控件切 1 像素角，面板和对话框切台阶角；强调色只给选中项、开着的开关和主按钮。顶栏、底栏和浮在画面上的面板底色半透明，底下垫着按界面像素模糊过的画面（像素版 Mica / Acrylic）。
-   布局取 4px 的整数倍，行高取偶数，元素只靠边排，不做居中，保证文字和边线都落在网格上。不用 CSS 圆角、模糊和渐变。 */
+   观感是像素版的 Fluent：中性深灰分三层（底、面板、控件），靠明度差分层；1px 细描边，按钮上边亮一级；控件切 1 像素角，面板和对话框切台阶角；强调色只给选中项、开着的开关和主按钮。画面铺满整个窗口，所有面板都浮在上面，底色半透明，底下垫着按界面像素模糊过的画面（像素版 Mica / Acrylic）。
+   布局取 4px 的整数倍，行高取偶数，元素靠边排；底下的物品栏和顶上的信息框居中，宽度固定、位置向下取整，保证文字和边线都落在网格上。不用 CSS 圆角、模糊和渐变。 */
 @font-face{font-family:'Fusion Pixel';src:url('/fonts/fusion-pixel-12px.woff2') format('woff2');font-display:block}
 :root{--zoom:2;--w:640;--h:360;--ink:#0b0e17;--base:#1c1f26;--layer:#282c34;--card:#2f333c;--ctl:#353a45;--ctlh:#3e4450;--ctlp:#2c3039;--line:#3f4551;--lineh:#555c6b;
  --text:#fff;--t2:#c5c9d2;--dim:#8a909d;--acc:#60cdff;--acch:#7ad6ff;--accp:#4bb0de;--onacc:#06202c;--cyan:var(--acc);--amber:#ffc53d;--green:#6ccb5f;--red:#ff99a4;
@@ -8,8 +8,13 @@
  --cut:polygon(1px 0,calc(100% - 1px) 0,calc(100% - 1px) 1px,100% 1px,100% calc(100% - 1px),calc(100% - 1px) calc(100% - 1px),calc(100% - 1px) 100%,1px 100%,1px calc(100% - 1px),0 calc(100% - 1px),0 1px,1px 1px);
  /* 面板的角：两级台阶 */
  --round:polygon(0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px));
+ /* 库存贴在物品栏上面时，两块合成一块：上面那块只切上角，下面那块只切下角 */
+ --head:polygon(0 2px,1px 2px,1px 1px,2px 1px,2px 0,calc(100% - 2px) 0,calc(100% - 2px) 1px,calc(100% - 1px) 1px,calc(100% - 1px) 2px,100% 2px,100% 100%,0 100%);
+ --foot:polygon(0 0,100% 0,100% calc(100% - 2px),calc(100% - 1px) calc(100% - 2px),calc(100% - 1px) calc(100% - 1px),calc(100% - 2px) calc(100% - 1px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 1px),1px calc(100% - 1px),1px calc(100% - 2px),0 calc(100% - 2px));
+ /* 物品栏和库存的格子边长、十格连边的宽度 */
+ --cell:28px;--bar:306px;
  --d:linear-gradient(var(--line),var(--line));
- /* 压在材质层（src/render/frost.js）上面的半透明底色：Mica 给顶栏和底栏，Acrylic 给浮在画面上的面板 */
+ /* 压在材质层（src/render/frost.js）上面的半透明底色：两个颜色也写在 frost.js 里，这里的只在第一帧之前用 */
  --mica:#1c1f26b0;--acrylic:#282c349c}
 *{box-sizing:border-box}
 /* 声明页面本来就是深色：手机浏览器的强制深色会把深色描边反成浅色，声明后它不再改颜色。 */
@@ -20,26 +25,32 @@ strong,b{font-weight:normal}
 small{font-size:12px;color:var(--dim)}
 p{margin:0}
 .icon{width:16px;height:16px;image-rendering:pixelated;flex:none}
+/* 大格子里图标放大一倍；机器缩略图按原大小放 */
+.icon.twice{width:32px;height:32px}
+.icon svg{display:block;width:100%;height:100%}
+.shot{display:block;image-rendering:pixelated;flex:none}
+.pane{position:absolute;left:0;top:0;z-index:-1;pointer-events:none}
 [hidden],output:empty{display:none!important}
 
 /* 面板：1px 描边沿两级台阶角走，四个内角各补一个描边色的点。 */
-aside,article,output,#tip,#levelTip,#gesture{border:1px solid var(--line);clip-path:var(--round);background-color:var(--acrylic);background-origin:border-box;background-repeat:no-repeat;
+.glass,.mica{position:relative;border:1px solid var(--line);clip-path:var(--round);background-color:var(--acrylic);background-origin:border-box;background-repeat:no-repeat;
  background-image:var(--d),var(--d),var(--d),var(--d);background-size:1px 1px;background-position:1px 1px,right 1px top 1px,1px calc(100% - 1px),right 1px bottom 1px}
+.mica{background-color:var(--mica)}
 /* 按钮：控件面加细描边，上边亮一级。面板里的按钮和关闭按钮平时只有字，悬停才浮出控件面。悬停样式只给有鼠标的设备，触屏点过以后不会留在悬停态。 */
 button{height:24px;line-height:22px;padding:0 7px;border:1px solid;border-color:var(--lineh) var(--line) var(--line);border-radius:0;clip-path:var(--cut);background:var(--ctl);color:var(--text);cursor:pointer;white-space:nowrap;text-align:left;flex:none}
-:is(aside,form) button,#closeDevice{background:none;border-color:transparent}
+:is(aside,form) button,.win>.row:first-of-type button{background:none;border-color:transparent}
 button:active{background:var(--ctlp);color:var(--t2)}
 [aria-pressed=true],#apply{background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
-:is([aria-pressed=true],#apply):active{background:var(--accp);color:var(--onacc)}
+[aria-pressed=true]:active,#apply:active{background:var(--accp);color:var(--onacc)}
 button:disabled{background:var(--ctlp);border-color:var(--line);color:var(--dim);cursor:default}
 :is(aside,form) button:disabled{background:none;border-color:transparent}
 button:focus-visible{outline:1px solid var(--text);outline-offset:-3px}
 @media(hover:hover){
  button:not(:disabled,[aria-pressed=true]):hover{background:var(--ctlh)}
  :is(aside,form) button:not(:disabled,[aria-pressed=true]):hover{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line)}
- :is([aria-pressed=true],#apply):hover{background:var(--acch)}
+ [aria-pressed=true]:hover,#apply:hover{background:var(--acch)}
  /* 关闭按钮照窗口标题栏：悬停变红。 */
- :is(form button,#closeDevice):hover{background:#c42b1c;border-color:#c42b1c;color:var(--text)}
+ :is(form button,.win>.row:first-of-type button):hover{background:#c42b1c;border-color:#c42b1c;color:var(--text)}
 }
 /* 输入框和下拉框：底边比其他三边亮，聚焦时底边换成强调色。 */
 select,input{height:24px;padding:0 7px;border:1px solid;border-color:var(--line) var(--line) var(--dim);border-radius:0;clip-path:var(--cut);background-color:var(--ctl);color:var(--text);appearance:none}
@@ -49,43 +60,29 @@ select{padding-right:20px;background-image:linear-gradient(var(--t2),var(--t2)),
 ::-webkit-scrollbar-track{background:none}
 ::-webkit-scrollbar-thumb{background:var(--lineh)}
 
-header{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:4px;padding:4px 8px 3px;background:var(--mica);border-bottom:1px solid var(--line);flex:none}
-header>*{height:24px;white-space:nowrap}
-header>:is(strong,span,small){line-height:24px}
-header strong{margin-right:4px}
-#tracked{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px;line-height:22px;border:1px solid var(--line);clip-path:var(--cut);background:var(--ctlp);color:var(--green)}
-#tracked:empty{display:none}
-#time{color:var(--acc);padding:0 4px}
-/* 版本号和绘制次数只占剩下的地方，放不下就截短，不把顶栏挤成两行。 */
-#revision,#calls{min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis}
-#revision{margin-left:auto;flex:1000 1 0}
-#calls{flex:1 1 0}
-main{flex:1;position:relative;min-height:0;overflow:hidden}
+main{flex:1;position:relative;min-height:0;overflow:hidden;user-select:none}
 canvas{display:block;image-rendering:pixelated}
 #map{width:100%;height:100%;touch-action:none}
-/* 材质层夹在场景和界面之间。 */
-#frost{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
-
-#ui{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;pointer-events:none}
-#top{flex:1;min-height:0;position:relative}
-aside,article,output,#dock{pointer-events:auto}
-aside{padding:3px;display:grid;gap:4px}
-#levels{position:absolute;top:8px;right:8px;grid-template-columns:40px}
+#ui{position:absolute;inset:0;z-index:2;pointer-events:none}
+.glass,.mica{pointer-events:auto}
+/* 左上角：按钮条，下面是模式按钮和手边的工具。 */
+header{position:absolute!important;left:8px;top:8px;display:flex;gap:4px;padding:3px}
+#modes{position:absolute;left:8px;top:44px;display:flex;gap:4px}
+#modes:not(:has(>:not([hidden],.pane))){display:none}
+aside{padding:3px}
+#levels{position:absolute;bottom:8px;right:8px;display:grid;gap:2px;grid-template-columns:40px}
 /* 模式按钮：一个大按钮，Tab 或点击在修改、建造、破坏之间循环，图标和底色跟着变。 */
 #tool{height:32px;display:flex;align-items:flex-start;gap:4px;padding:7px 7px 0;line-height:16px}
 #tool svg{display:block}
-#tool[hidden]~hr{display:none}
 #tool kbd{color:inherit}
 #tool[data-solo] kbd{display:none}
-/* 有库存的场景：模式按钮常驻，下面竖着一列工具栏，不再有撤销。 */
-.kit hr,.kit #undo{display:none}
-#tools{display:grid;gap:2px;justify-content:start}
-#tools .cell i{bottom:auto;top:0}
+/* 模式按钮右边是旋转和撤销。有库存的场景里模式按钮常驻，没有撤销。 */
+#modes button{height:32px}
+#modes>button:not(#tool){padding-top:4px}
+.kit #undo{display:none}
 #tool[data-mode=link],#tool[data-mode=modify]{background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
 #tool[data-mode=build],#tool[data-mode=gather]{background:var(--green);border-color:#8fdc84 var(--green) #57a84c;color:#0a2606}
 #tool[data-mode=destroy]{background:var(--red);border-color:#ffb8c0 var(--red) #d97a85;color:#3a0a10}
-/* 左侧：三种模式，旁边是设备面板。 */
-#left{position:absolute;inset:8px 64px 8px 8px;display:flex;gap:4px;align-items:flex-start;pointer-events:none}
 kbd{font:inherit;color:var(--dim);margin-left:4px}
 [aria-pressed=true] kbd{color:inherit}
 /* 层级栏：眼睛、上升、当前层图标、下降。图标按 40px 栏宽算好内边距，落在整像素上。 */
@@ -104,9 +101,11 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 #levelTip kbd{margin:0;padding:0 4px;border:1px solid var(--lineh);line-height:14px;color:var(--t2)}
 #levelTip span{display:block;color:var(--dim)}
 #levelTip em{font-style:normal;color:var(--text)}
-/* 镜头手势图标：拖动镜头时贴在地图右下角，平移浅蓝、旋转缩放绿、俯角琥珀。 */
-#gesture{position:absolute;right:8px;bottom:8px;width:24px;height:24px;padding:3px;pointer-events:none}
+/* 左下角的拖动盘：平时是浅蓝的平移箭头，旋转缩放时换成绿色圆环，调俯角时换成琥珀色夹角。 */
+#gesture{position:absolute;left:8px;bottom:8px;width:40px;height:40px;padding:3px;cursor:grab;touch-action:none}
+#gesture span{pointer-events:none}
 #gesture svg{display:block}
+#gesture[data-on]{border-color:var(--acc);cursor:grabbing}
 /* 正在采的资源点头顶的进度条，位置由 main.js 按格子的坐标换算成界面像素设。 */
 #reap{position:absolute;width:16px;height:2px;padding:2px;margin:-24px 0 0 -10px;background:#0b0e17;border:1px solid var(--line);pointer-events:none}
 #reap u{display:block;height:2px;background:var(--green)}
@@ -116,9 +115,27 @@ kbd{font:inherit;color:var(--dim);margin-left:4px}
 hr{width:100%;height:1px;margin:0;border:0;background:var(--line)}
 
 article{padding:7px}
-#device{flex:0 1 176px;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
+/* 浮着的窗口：标题行不滚，内容自己滚。默认位置照这里，拖过的由 windows.js 写在元素上。 */
+.win{position:absolute;z-index:3;display:flex;flex-direction:column;gap:4px;--x:56px}
+:where(.win){max-height:calc(var(--h)*1px - 152px)}
+.win>*{flex:none}
+.big .win>.row:first-of-type{cursor:move;touch-action:none}
+.win,#stock{overflow:hidden}
+/* 默认位置写在 :where 里，小屏的规则才盖得过。设备面板不盖住物品栏。 */
+:where(#device){right:var(--x);top:144px;max-height:calc(var(--h)*1px - 220px)}
+#device{width:196px}
+#device>#deviceBody{flex:0 1 auto;min-height:0;overflow:auto;display:grid;gap:4px}
+#info{display:block}
+:where(#craft){right:var(--x);top:144px}
+#craft{width:260px}
+:where(#mint,#menu){left:8px;top:88px;max-height:calc(var(--h)*1px - 144px)}
+:is(#mint,#menu){width:196px}
+:where(#quest){left:8px;top:round(down,calc(var(--h)*.3px),1px);max-height:calc(var(--h)*.7px - 60px)}
+#quest{width:176px}
 .row{display:flex;gap:4px;justify-content:space-between}
-.row strong{line-height:24px}
+.row strong{flex:1;line-height:24px}
+#files{justify-content:start}
+#files button{padding:0 11px}
 #state{color:var(--green)}
 progress{display:block;width:100%;height:4px;appearance:none;border:0;background:var(--line)}
 progress::-webkit-progress-bar{background:var(--line)}
@@ -127,22 +144,36 @@ progress::-moz-progress-bar{background:var(--acc)}
 #inventory,#portList{display:grid;gap:2px}
 #inventory>div,#portList>div{display:flex;align-items:flex-start;gap:4px;padding:2px 4px;background:var(--card);clip-path:var(--cut);font-variant-numeric:tabular-nums}
 #inventory span,#portList span{margin-left:auto;color:var(--t2);text-align:right}
-/* 库存面板：工厂自己的物品，一格一堆，自动排好，不能拖。设备面板里每种物品后面跟「取」「放」两个小按钮，和库存互相搬。 */
-#stock{flex:none;max-height:100%;overflow:auto;display:grid;gap:4px}
-#stockList{display:grid;grid-template-columns:repeat(6,28px);gap:2px}
-.narrow #stockList{grid-template-columns:repeat(4,28px)}
-#stockNote,#queueNote,#mintNote{color:var(--dim);line-height:12px}
+/* 库存：工厂自己的物品，一格一堆，自动排好，不能拖。贴在物品栏上面，一样宽、一样大的格子，合成一块。 */
+#stock{padding:7px 7px 6px;clip-path:var(--head);margin-bottom:-5px;border-bottom:0}
+#stockList{display:grid;grid-template-columns:repeat(10,var(--cell));gap:2px}
+#stock:not([hidden])+#dock{clip-path:var(--foot)}
+#queueNote{color:var(--dim);line-height:12px}
+/* 右上角：信息栏和小地图。信息栏左边是名目，右边是数；带 ?debug 时多两行读数。 */
+#corner{position:absolute;right:8px;top:8px;display:flex;gap:4px;align-items:flex-start}
+#facts{width:148px;padding:3px 7px}
+#facts p{display:flex;line-height:14px;white-space:nowrap}
+#facts p>span{flex:1;color:var(--dim);overflow:hidden}
+#facts b{color:var(--t2);font-variant-numeric:tabular-nums}
+#facts #time{color:var(--acc)}
+#facts #soil{color:var(--green)}
+#facts #tracked{color:var(--amber)}
+#facts small{line-height:14px;overflow:hidden;text-overflow:ellipsis}
+html:not(.debug) #facts .probe{display:none}
+#mini{border-width:1px;cursor:pointer;touch-action:none}
+#mini>canvas:not(.pane){display:block}
+#mini i{position:absolute;font-style:normal;width:12px;height:12px;line-height:12px;color:var(--text);text-shadow:1px 0 0 var(--ink),-1px 0 0 var(--ink),0 1px 0 var(--ink),0 -1px 0 var(--ink);pointer-events:none}
+#mini i:nth-of-type(1){left:calc(50% - 6px);top:2px}
+#mini i:nth-of-type(2){right:2px;top:calc(50% - 6px)}
+#mini i:nth-of-type(3){left:calc(50% - 6px);bottom:2px}
+#mini i:nth-of-type(4){left:2px;top:calc(50% - 6px)}
 /* 创造物品栏：上面选点一下拿多少，下面是全部物品，只有列表滚动。格子右下角是库存里有几件。 */
-#mint{flex:none;max-height:100%;display:flex;flex-direction:column;gap:4px}
-#mint>*{flex:none}
 #mintModes{display:flex;gap:2px}
 #mintFind{width:100%}
-#mint>#mintList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(8,28px);gap:2px}
-.narrow #mint>#mintList{grid-template-columns:repeat(6,28px)}
+#mint>#mintList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,28px);gap:2px}
 #mintList p{grid-column:1/-1;margin:4px 0 0;color:var(--dim);line-height:12px}
 #mintList p:first-child{margin-top:0}
-/* 声音面板：四条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
-#sound{flex:none;display:grid;gap:4px}
+/* 菜单里的四条音量。滑块是一条细槽加一块竖条，尺寸都落在像素网格上。 */
 #soundRows{display:grid;gap:4px}
 #soundRows label{display:flex;gap:8px;line-height:16px}
 #soundRows label span{width:24px;text-align:right;color:var(--t2);font-variant-numeric:tabular-nums}
@@ -151,26 +182,23 @@ progress::-moz-progress-bar{background:var(--acc)}
 #soundRows input::-webkit-slider-thumb{appearance:none;width:4px;height:12px;background:var(--acc)}
 #soundRows input::-moz-range-thumb{width:4px;height:12px;border:0;border-radius:0;background:var(--acc)}
 #soundTrack{line-height:12px}
-#openSound{width:24px;padding:0 0 0 6px}
-#openSound svg{display:block}
-/* 手工合成面板：上面一排是排着队的订单，第一格下面的条是这一件的进度，点格子取消；下面是配方列表，每行右边的小按钮一次排五件。 */
-#craft{flex:0 1 auto;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px}
-#queue{display:flex;flex-wrap:wrap;gap:2px;min-height:28px}
-#craftList{display:grid;gap:2px}
-#craftList>div{display:flex;gap:2px}
-#craftList>p{margin:4px 0 0;color:var(--dim);line-height:12px}
-#craftList>p:first-child{margin-top:0}
-.craft{flex:1;min-width:0;height:auto;min-height:28px;display:flex;gap:4px;align-items:center;padding:2px 4px;background:var(--card);border-color:var(--line);white-space:normal}
-.craft b{display:block;font-weight:inherit}
-.craft small{display:block;color:var(--dim);line-height:12px}
-.craft[data-short] .icon{opacity:.4}
-.craft[data-short] b{color:var(--dim)}
-#craftList>div>button+button{height:auto;background:var(--card);border-color:var(--line);color:var(--t2)}
+/* 合成窗口：上面一排是排着队的订单，第一格下面的条是这一件的进度，点格子取消；中间是分类页签，图标在上字在下；下面是配方或建筑的格子，名字和用料在说明框里。
+   列表高度固定六行，换页签时窗口不跳。 */
+#line{display:flex;gap:4px;align-items:flex-start;min-height:28px}
+#queue{display:flex;flex-wrap:wrap;gap:2px}
+#queue:empty{display:none}
+#queueNote{flex:1;padding:8px 0}
+#craftTabs{display:flex;gap:1px}
+#craftTabs button{flex:1;height:40px;padding:4px 0 0;text-align:center;line-height:14px;background:var(--ctlp);border-color:var(--line);color:var(--t2)}
+#craftTabs button svg{display:block;margin:0 auto;width:16px;height:16px}
+#craftTabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
+#craft>#craftList{flex:0 1 178px;min-height:58px;overflow:auto}
+#craftList>div{display:grid;grid-template-columns:repeat(8,28px);gap:2px}
+.cell[data-short] :is(.icon,.shot){opacity:.4}
 /* 任务面板：开着的任务一张卡，名字、说明和逐条目标，达成的目标变绿；要交付的任务卡底下有「交付」按钮。 */
-#quest{flex:0 1 192px;min-width:0;max-height:100%;overflow:auto;display:grid;gap:4px;align-content:start}
-#questList{display:grid;gap:4px}
+#quest>#questList{flex:0 1 auto;min-height:0;overflow:auto;display:grid;gap:4px}
 .quest{display:grid;gap:2px;padding:4px;background:var(--card);clip-path:var(--cut)}
-.quest small{color:var(--dim);line-height:12px}
+.quest small{color:var(--dim);line-height:14px}
 .quest ul{margin:0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
 .quest li{color:var(--t2)}
 .quest li[data-met]{color:var(--green)}
@@ -179,11 +207,11 @@ progress::-moz-progress-bar{background:var(--acc)}
 .cell u.held{background:var(--amber)}
 .cell{position:relative;width:28px;height:28px;padding:0;background:var(--card);border-color:var(--line)}
 .cell:disabled{background:var(--ctlp)}
-.cell .icon{position:absolute;left:2px;top:2px;pointer-events:none}
-.icon svg{display:block}
+.cell .icon,.slot .icon{position:absolute;left:5px;top:4px;pointer-events:none}
+.cell .shot,.slot .shot{position:absolute;left:0;top:0;pointer-events:none}
 /* 工具格底下的耐久条，剩四分之一时变红。 */
-.cell u{position:absolute;left:2px;bottom:2px;height:2px;background:var(--green);pointer-events:none}
-.cell u[data-low]{background:var(--red)}
+:is(.cell,.slot) u{position:absolute;left:2px;bottom:2px;height:2px;background:var(--green);pointer-events:none}
+:is(.cell,.slot) u[data-low]{background:var(--red)}
 .cell[aria-pressed=true]{background:var(--ctl);border-color:var(--acc)}
 .cell i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 #inventory button{height:16px;line-height:14px;padding:0 3px}
@@ -192,26 +220,33 @@ progress::-moz-progress-bar{background:var(--acc)}
 #inventory span+button{margin-left:auto}
 #faces{color:var(--dim)}
 
-/* 底部物品栏：上排是状态，下排是格子。照任务栏的做法：格子平时没有底和边，悬停才浮出一块控件面，选中的格子底下压一条强调色短线。 */
-nav{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-output{margin-left:8px;padding:1px 7px;color:var(--amber)}
-#draft{margin-left:8px;padding:3px 7px}
+/* 底部中间：十格手持栏，上面依次是库存、信息框（小屏）、铺管读数和提示。格子平时没有底和边，悬停才浮出一块控件面，选中的格子底下压一条强调色短线。 */
+nav{position:absolute;bottom:8px;left:round(down,calc((var(--w)*1px - var(--bar))/2),1px);width:var(--bar);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+#toast{padding:1px 7px;color:var(--amber);z-index:900}
+#toast:has(output:empty){display:none}
+#draft{padding:3px 7px}
 #draft p{color:var(--dim)}
-#dock{position:relative;align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:3px 8px 4px;background:var(--mica);border-top:1px solid var(--line)}
-#slots{display:flex;gap:2px;flex-wrap:wrap}
-#status{min-width:0;display:flex;gap:12px;height:16px;line-height:16px;overflow:hidden;white-space:nowrap}
-#info{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-#status small{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.slot{position:relative;width:32px;height:32px;padding:0;background:none;border-color:transparent}
-.slot canvas{position:absolute;left:0;top:0;width:30px;height:30px;pointer-events:none}
-.slot .icon{position:absolute;right:-1px;bottom:-1px;pointer-events:none}
-/* 有造价的格子右下角标库存够造几个，一个都造不起时缩略图变暗、数字变红 */
-.slot i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--t2);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
-.slot[data-short] canvas{opacity:.4}
-.slot[data-short] i{color:var(--red)}
+#stock,#dock{align-self:stretch}
+#dock{padding:3px}
+#slots{display:grid;grid-template-columns:repeat(10,var(--cell));gap:2px}
+#stock{padding:3px}
+/* 顶部中间的信息框：指着或拿着的是什么。小屏排在手持栏上面。 */
+#card{padding:3px 7px;max-width:100%}
+#card>:is(b,span,small){display:block}
+#card span{color:var(--t2);white-space:pre-line}
+#card :is(span,small):empty{display:none}
+/* 操作提示只在词组之间折行。 */
+#card small{word-break:keep-all;overflow-wrap:anywhere;line-height:14px}
+.slot{position:relative;width:var(--cell);height:var(--cell);padding:0;background:none;border-color:transparent;touch-action:none}
+#stockList .cell{width:var(--cell);height:var(--cell);touch-action:none}
+/* 空着的格子凹下去一点，看得出能往里放东西。 */
+.slot[data-void]{background:#0b0e1740}
+.slot i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot kbd{position:absolute;left:2px;top:0;margin:0;line-height:12px;color:var(--dim);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot[aria-pressed=true]{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line);color:var(--text)}
-.slot[aria-pressed=true]::after{content:'';position:absolute;left:9px;bottom:1px;width:12px;height:2px;background:var(--acc)}
+.slot[aria-pressed=true]::after{content:'';position:absolute;left:calc(50% - 6px);bottom:1px;width:12px;height:2px;background:var(--acc)}
+/* 耐久条让出选中短线的位置。 */
+.slot u{bottom:4px}
 .slot[aria-pressed=true] kbd{color:var(--text)}
 @media(hover:hover){
  .slot:not([aria-pressed=true]):hover{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line)}
@@ -219,11 +254,23 @@ output{margin-left:8px;padding:1px 7px;color:var(--amber)}
 }
 /* 触屏没有数字键，格子上不标键位。 */
 @media(pointer:coarse){.slot kbd{display:none}}
-#tip{position:absolute;bottom:calc(100% + 4px);z-index:6;padding:3px 7px;max-width:216px;pointer-events:none}
-#tip b{display:block}
+/* 格子旁边的说明框，内容见 tip.js：名字、说明、用料（缺的变红）、做不了的原因；触屏时里面有按钮。 */
+#tip{position:absolute;z-index:1000;padding:3px 7px;width:max-content;max-width:200px;pointer-events:none}
+#tip[data-touch]{pointer-events:auto}
+#tip>div:not(.pane){display:grid;gap:2px}
 #tip span{color:var(--t2)}
+#tip small{line-height:14px}
+#tip em{font-style:normal;color:var(--amber)}
+#tip ul{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+#tip li{display:flex;gap:4px;color:var(--t2)}
+#tip li span{margin-left:auto;padding-left:12px;font-variant-numeric:tabular-nums}
+#tip li[data-short] span{color:var(--red)}
+#tip .row{padding:2px 0;justify-content:start}
+/* 拎着往物品栏里拖的东西。 */
+#carry{position:absolute;z-index:1001;pointer-events:none}
+.carrying,.carrying *{cursor:grabbing!important}
 /* 连接圆盘：像素圆画在 64×64 的画布上，文字压在扇区中心。 */
-#disc{position:absolute;width:64px;height:64px;pointer-events:auto;touch-action:none}
+#disc{position:absolute;z-index:950;width:64px;height:64px;pointer-events:auto;touch-action:none}
 #disc canvas{width:64px;height:64px}
 #disc span{position:absolute;width:12px;line-height:12px;pointer-events:none}
 #disc span.on{color:var(--onacc)}
@@ -262,15 +309,31 @@ details[open] summary{margin-bottom:4px}
 #portList>div{padding:4px 8px}
 #apply{justify-self:end;margin-top:16px}
 
-/* 界面像素宽度（--w，见 src/pixel.js）不足 600 或 480 时逐级收起次要信息。 */
-.compact :is(#revision,#calls){display:none}
-.narrow header{padding:4px 4px 3px}
-.narrow :is(header strong,#revision,#calls,#status small){display:none}
-/* 沙盒车间的顶栏多一个实验按钮，窄屏让出运行时间，保持一行。 */
-.narrow #openLab:not([hidden])~#time{display:none}
-.narrow #levels{top:4px;right:4px}
-.narrow #gesture{right:4px;bottom:4px}
-.narrow #left{inset:4px 56px 4px 4px}
-.narrow :is(output,#draft){margin-left:4px}
-.narrow #dock{padding:3px 4px 4px}
+/* 大屏（.big，见 src/pixel.js）：48 像素的格子，图标和数字放大一倍，信息框挪到顶部中间。 */
+.big{--cell:48px;--bar:514px}
+.big :is(#stock,#dock){padding:7px}
+.big #stock{margin-bottom:-13px;padding-bottom:8px}
+.big :is(#stockList .cell,.slot)>i{font-size:24px;line-height:24px;right:1px;bottom:-1px;text-shadow:2px 2px 0 var(--ink)}
+.big :is(#stockList,#slots) .icon{left:4px;top:3px}
+.big :is(#stockList .cell,.slot) .shot{left:1px;top:1px}
+.big :is(#stockList,#slots) u{left:2px;bottom:2px;height:4px}
+.big #slots u{bottom:4px}
+.big #card{position:fixed;top:8px;left:round(down,calc((var(--w)*1px - 208px)/2),1px);width:208px}
+
+/* 界面像素宽度（--w）不足 800、600 或 480 时逐级收起次要信息。 */
+html:not(.big) .win{top:88px;max-height:calc(var(--h)*1px - 144px)}
+/* 右边的窗口会压到画面中间点中的东西，设备面板改放左边。 */
+html:not(.big) #device{left:8px;right:auto}
+.compact #facts{display:none}
+.narrow header{left:4px;top:4px;gap:2px;padding:3px}
+.narrow header button{padding:0 5px}
+.narrow #corner{right:4px;top:40px}
+.narrow #modes{left:4px;top:40px}
+.narrow nav{bottom:4px}
+.narrow #levels{right:4px;bottom:44px}
+.narrow #gesture{left:4px;bottom:44px}
+/* 窄屏的窗口占满左边，露出右边的层级栏；提示和信息框也让开它和拖动盘。 */
+html.narrow :is(.win,#device){left:4px;right:auto;top:80px;max-height:calc(var(--h)*1px - 128px)}
+.narrow nav>:is(#toast,#draft,#card){margin:0 48px}
+.narrow #card small{display:none}
 .narrow td{padding:2px 4px 1px;min-width:40px}

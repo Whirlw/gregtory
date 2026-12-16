@@ -525,6 +525,78 @@
       "layer": "machine"
     },
     {
+      "id": "base:bench_item",
+      "name": "工作台",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:furnace_item",
+      "name": "石炉",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:well_item",
+      "name": "水井",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:fluid_pipe_item",
+      "name": "流体管道",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:item_pipe_item",
+      "name": "物品管道",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:tank_item",
+      "name": "清水箱",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:plates_item",
+      "name": "铜板仓",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:bricks_item",
+      "name": "建材仓",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:item_in_item",
+      "name": "输入总线",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:item_out_item",
+      "name": "输出总线",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:fluid_in_item",
+      "name": "输入仓",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
+      "id": "base:fluid_out_item",
+      "name": "输出仓",
+      "unit": "item",
+      "layer": "machine"
+    },
+    {
       "id": "base:axe",
       "name": "斧",
       "unit": "item",
@@ -640,7 +712,7 @@
       "mode": "in",
       "rate": 16,
       "cost": {
-        "base:steel_plate": 1
+        "base:item_in_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -653,7 +725,7 @@
       "mode": "out",
       "rate": 16,
       "cost": {
-        "base:steel_plate": 1
+        "base:item_out_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -666,7 +738,7 @@
       "mode": "in",
       "rate": 5000,
       "cost": {
-        "base:steel_plate": 1
+        "base:fluid_in_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -679,7 +751,7 @@
       "mode": "out",
       "rate": 5000,
       "cost": {
-        "base:steel_plate": 1
+        "base:fluid_out_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -886,8 +958,7 @@
         }
       ],
       "cost": {
-        "base:steel_plate": 2,
-        "base:plank": 4
+        "base:plates_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -947,8 +1018,7 @@
         }
       ],
       "cost": {
-        "base:steel_plate": 4,
-        "base:bronze_pipe": 2
+        "base:tank_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -1057,8 +1127,7 @@
         }
       ],
       "cost": {
-        "base:steel_plate": 2,
-        "base:plank": 4
+        "base:bricks_item": 1
       },
       "unlock": [
         "base:lv_hull"
@@ -1190,7 +1259,7 @@
         "rate": 4000
       },
       "cost": {
-        "base:bronze_pipe": 1
+        "base:fluid_pipe_item": 1
       }
     },
     {
@@ -1203,7 +1272,7 @@
         "rate": 8
       },
       "cost": {
-        "base:bronze_pipe": 1
+        "base:item_pipe_item": 1
       }
     },
     {
@@ -1217,7 +1286,7 @@
       ],
       "slots": {},
       "cost": {
-        "base:log": 4
+        "base:bench_item": 1
       },
       "parts": [
         {
@@ -1405,7 +1474,7 @@
         2
       ],
       "cost": {
-        "base:stone": 8
+        "base:furnace_item": 1
       },
       "slots": {
         "base:ore": 16,
@@ -1554,8 +1623,7 @@
         2
       ],
       "cost": {
-        "base:stone": 6,
-        "base:log": 2
+        "base:well_item": 1
       },
       "slots": {
         "base:water": 4000
@@ -4740,6 +4808,192 @@
       "unlock": [
         "base:lv_hull"
       ]
+    },
+    {
+      "id": "base:craft_bench",
+      "time": 60,
+      "inputs": {
+        "base:log": 4
+      },
+      "outputs": {
+        "base:bench_item": 1
+      }
+    },
+    {
+      "id": "base:craft_furnace",
+      "time": 80,
+      "inputs": {
+        "base:stone": 8
+      },
+      "outputs": {
+        "base:furnace_item": 1
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_well",
+      "time": 80,
+      "inputs": {
+        "base:stone": 6,
+        "base:log": 2
+      },
+      "outputs": {
+        "base:well_item": 1
+      },
+      "station": "base:bench"
+    },
+    {
+      "id": "base:craft_fluid_pipe",
+      "time": 40,
+      "inputs": {
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:fluid_pipe_item": 4
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_item_pipe",
+      "time": 40,
+      "inputs": {
+        "base:bronze_pipe": 4
+      },
+      "outputs": {
+        "base:item_pipe_item": 4
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ]
+    },
+    {
+      "id": "base:craft_tank",
+      "time": 100,
+      "inputs": {
+        "base:steel_plate": 4,
+        "base:bronze_pipe": 2
+      },
+      "outputs": {
+        "base:tank_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_plates",
+      "time": 100,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:plank": 4
+      },
+      "outputs": {
+        "base:plates_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_bricks",
+      "time": 100,
+      "inputs": {
+        "base:steel_plate": 2,
+        "base:plank": 4
+      },
+      "outputs": {
+        "base:bricks_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:hammer",
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_item_in",
+      "time": 40,
+      "inputs": {
+        "base:steel_plate": 1
+      },
+      "outputs": {
+        "base:item_in_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_item_out",
+      "time": 40,
+      "inputs": {
+        "base:steel_plate": 1
+      },
+      "outputs": {
+        "base:item_out_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_fluid_in",
+      "time": 40,
+      "inputs": {
+        "base:steel_plate": 1
+      },
+      "outputs": {
+        "base:fluid_in_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
+    },
+    {
+      "id": "base:craft_fluid_out",
+      "time": 40,
+      "inputs": {
+        "base:steel_plate": 1
+      },
+      "outputs": {
+        "base:fluid_out_item": 1
+      },
+      "station": "base:bench",
+      "tools": [
+        "base:wrench"
+      ],
+      "unlock": [
+        "base:lv_hull"
+      ]
     }
   ],
   "spots": [
@@ -6506,7 +6760,7 @@
     {
       "id": "base:q02_bench",
       "name": "工作台",
-      "text": "在下面的物品栏里选工作台，放到地图上。工具、零件和机器都在它上面做。",
+      "text": "打开「合成」的「建筑」页，用 4 根原木做一个工作台。做好的进底下的手持栏，选中它放到地图上。工具、零件和机器都在它上面做。",
       "after": [
         "base:q01_wood"
       ],
@@ -6517,7 +6771,7 @@
     {
       "id": "base:q03_tools",
       "name": "镐和斧",
-      "text": "空手在砾石滩捡燧石，打开「合成」做一把镐、一把斧。在库存里点一下工具，它就进了左边的工具栏。",
+      "text": "空手在砾石滩捡燧石，打开「合成」做一把镐、一把斧。做好的工具先进底下那一排，按数字键或点一下就拿在手里。",
       "after": [
         "base:q02_bench"
       ],
@@ -6542,7 +6796,7 @@
     {
       "id": "base:q05_furnace",
       "name": "石炉",
-      "text": "用石料造一台石炉。",
+      "text": "用 8 块石料在工作台上做一台石炉，放到地图上。",
       "after": [
         "base:q04_ore"
       ],
@@ -6589,7 +6843,7 @@
     {
       "id": "base:q09_steam",
       "name": "蒸汽",
-      "text": "在黏土坑挖黏土，放进石炉烧成砖。4 块砖和 2 块青铜板砌一个炉膛，再加板和管装成青铜锅炉。放一口水井，铺流体管道把井的东面接到锅炉的西面，往锅炉里放原木。",
+      "text": "在黏土坑挖黏土，放进石炉烧成砖。4 块砖和 2 块青铜板砌一个炉膛，再加板和管装成青铜锅炉。做一口水井放下，青铜管用扳手装成流体管道，把井的东面接到锅炉的西面，往锅炉里放原木。",
       "after": [
         "base:q08_tools"
       ],
@@ -6748,7 +7002,7 @@
     {
       "id": "base:q23_hull",
       "name": "低压机壳",
-      "text": "8 块钢板加 2 根线缆铆成低压机壳。做出第一个，低压电的设备就出现在合成面板和物品栏里。",
+      "text": "8 块钢板加 2 根线缆铆成低压机壳。做出第一个，低压电的设备就出现在合成窗口里。",
       "after": [
         "base:q20_cable"
       ],

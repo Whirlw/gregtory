@@ -61,16 +61,18 @@ export function open(view,models,registry,query){
  // 默认镜头：和游戏打开时同样的转角和俯角，缩到整片试样都在面板左边。
  // 十九列以后缩到 0.3（1920 宽的桌面浏览器上整片连同粉碎机都在面板左边）。
  if(!query.has('pose'))view.pose([.32,Math.atan2(.79,.613),.3,X+names.length*STEP/2+9.5,Y+shapes.length*STEP/2-2])
- // 测试场景里没意义的界面收起来：产线实验、运行控制、存读档、模式按钮和物品栏。层级栏和转向、复位留着，只动镜头。
- for(const id of ['openLab','pause','speed','tracked','time','save','load','openSound','motion','flows','modes'])$(id).hidden=true
- // 物品栏只是看不见，也不占地方：调试读数按它的位置算高度，所以不能 display:none。
- Object.assign($('dock').style,{visibility:'hidden',position:'absolute',left:0,right:0,bottom:0})
+ // 测试场景里没意义的界面收起来：产线实验、运行控制、存读档、模式按钮和手持栏。层级栏和转向、复位留着，只动镜头。
+ for(const id of ['motion','flows','modes','corner','gesture','pause','speed','make','openMenu'])$(id).hidden=true
+ document.querySelector('header').hidden=true
+ // 手持栏只是看不见，也不占地方：调试读数按它的位置算高度，所以不能 display:none。
+ $('dock').style.visibility='hidden'
  $('revision').textContent='材质测试场景'
- // 数字键在游戏里选物品栏，这里没有物品栏。
+ // 数字键在游戏里选手持栏，这里没有手持栏。
  const keys=window.onkeydown
  window.onkeydown=e=>/^[0-9]$/.test(e.key)||keys(e)
  const style=document.head.appendChild(document.createElement('style'))
- style.textContent=`#swatch{position:absolute;top:8px;right:64px;width:200px;max-height:calc(100% - 16px);overflow:auto;display:grid;gap:4px;align-content:start}
+ style.textContent=`#swatch{position:absolute;top:8px;right:56px;width:200px;max-height:calc(100% - 16px);overflow:auto;display:grid;gap:4px;align-content:start}
+#swatch{z-index:5}
 #swatch .row strong{line-height:20px}
 #swatch .flags{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 #swatch .flags button{padding:0 4px}
@@ -84,7 +86,7 @@ export function open(view,models,registry,query){
 #swatchBody{display:grid;gap:4px}
 .narrow #swatch{top:4px;right:56px;width:184px}`
  const el=(tag,parent,text='',o={})=>parent.appendChild(Object.assign(document.createElement(tag),{textContent:text},o))
- const panel=el('article',$('top'),'',{id:'swatch'}),head=el('div',panel,'',{className:'row'})
+ const panel=el('article',$('ui'),'',{id:'swatch',className:'glass'}),head=el('div',panel,'',{className:'row'})
  el('strong',head,'材质测试')
  const fold=el('button',head,'收起'),body=el('div',panel,'',{id:'swatchBody'})
  // 手机竖屏放不下：默认收起，只剩标题一行，展开后面板自己滚动。

@@ -8,60 +8,62 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1c1f26">
 <link rel="preload" href="/fonts/fusion-pixel-12px.woff2" as="font" type="font/woff2" crossorigin>
-<header><strong>格雷工厂</strong><button id="openLab" disabled>产线实验</button><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><b id="tracked"></b><span id="time">00:00</span><button id="save">保存</button><button id="load">读档</button><button id="openSound" aria-pressed="false" aria-label="声音"></button><small id="revision">载入核心…</small><small id="calls"></small></header>
 <main>
  <canvas id="map"></canvas>
  <div id="reap" hidden><u></u></div>
  <div id="ui">
-  <div id="top">
-   <div id="left">
-    <aside id="modes"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><div id="tools" hidden></div><hr><button id="undo" disabled>撤销</button></aside>
-    <article id="device" hidden>
-     <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
-     <p id="state"></p><progress id="progress" max="1"></progress>
-     <div id="inventory"></div><div id="faces"></div>
-     <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
-    </article>
-    <article id="mint" hidden>
-     <div class="row"><strong>创造物品栏</strong><button id="closeMint" aria-label="收起创造物品栏">×</button></div>
-     <div id="mintModes"></div>
-     <input id="mintFind" type="search" placeholder="按名字找" aria-label="按名字找物品" autocomplete="off">
-     <div id="mintList"></div><small id="mintNote"></small>
-    </article>
-    <article id="sound" hidden>
-     <div class="row"><strong>声音</strong><button id="closeSound" aria-label="收起声音">×</button></div>
-     <div id="soundRows"></div>
-     <small id="soundTrack"></small>
-     <div class="row"><button id="soundOff" aria-pressed="false">静音<kbd>M</kbd></button><button id="soundNext" hidden>换一首</button></div>
-    </article>
-    <article id="stock" hidden>
-     <div class="row"><strong>库存</strong><button id="closeStock" aria-label="收起库存">×</button></div>
-     <div id="stockList"></div><small id="stockNote"></small>
-    </article>
-    <article id="craft" hidden>
-     <div class="row"><strong>手工合成</strong><button id="closeCraft" aria-label="收起合成">×</button></div>
-     <div id="queue"></div><small id="queueNote"></small>
-     <div id="craftList"></div>
-    </article>
-    <article id="quest" hidden>
-     <div class="row"><strong>任务</strong><button id="closeQuest" aria-label="收起任务">×</button></div>
-     <div id="questList"></div><small id="questNote"></small>
-    </article>
-   </div>
-   <aside id="levels"><button id="above" aria-pressed="false" aria-label="切换层级可见性"></button><button id="up" aria-label="上升一层"></button><b id="level" role="img"></b><button id="down" aria-label="下降一层"></button><hr><button id="rotate">转向</button><button id="home">复位</button><button id="motion" aria-pressed="true">动画</button><button id="flows" aria-pressed="false">物流</button></aside>
-   <div id="gesture" hidden></div>
-   <div id="levelTip" hidden><div class="row"><b></b><kbd></kbd></div><span></span></div>
+  <header class="mica"><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><button id="openMenu" aria-pressed="false">菜单</button></header>
+  <aside id="modes" class="glass"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><button id="undo" disabled>撤销</button></aside>
+  <article id="quest" class="glass win" hidden>
+   <div class="row"><strong>任务</strong><button id="closeQuest" aria-label="收起任务">×</button></div>
+   <div id="questList"></div><small id="questNote"></small>
+  </article>
+  <div id="corner">
+   <article id="facts" class="glass"><p><span>时间</span><b id="time">00:00</b></p><p><span>世界</span><b id="place"></b></p><p><span>地面</span><b id="soil">—</b></p><p><span>坐标</span><b id="coords">—</b></p><p><span>建成</span><b id="census"></b></p><p><span id="holdName">库存</span><b id="tracked">—</b></p><p class="probe"><small id="revision">载入核心…</small></p><p class="probe"><small id="calls"></small></p></article>
+   <div id="mini" class="glass" aria-label="小地图" role="img"><canvas></canvas><i></i><i></i><i></i><i></i></div>
   </div>
+  <aside id="levels" class="glass"><button id="above" aria-pressed="false" aria-label="切换层级可见性"></button><button id="up" aria-label="上升一层"></button><b id="level" role="img"></b><button id="down" aria-label="下降一层"></button><hr><button id="rotate">转向</button><button id="home">复位</button><button id="motion" aria-pressed="true">动画</button><button id="flows" aria-pressed="false">物流</button></aside>
+  <div id="gesture" class="glass" data-kind="pan" role="button" aria-label="按住拖动镜头"><span></span></div>
   <nav>
-   <output id="message"></output>
-   <article id="draft" hidden><b id="summary"></b><p></p></article>
-   <div id="dock">
-    <div id="status"><span id="info"></span><small id="hint"></small></div>
-    <div id="slots"></div>
-    <div id="tip" hidden></div>
-   </div>
+   <div id="toast" class="glass"><output id="message"></output></div>
+   <article id="draft" class="glass" hidden><b id="summary"></b><p></p></article>
+   <article id="card" class="glass" hidden><b></b><span></span><small id="hint"></small></article>
+   <article id="stock" class="mica" aria-label="库存" hidden><div id="stockList"></div></article>
+   <div id="dock" class="mica"><div id="slots"></div></div>
   </nav>
+  <article id="mint" class="glass win" hidden>
+   <div class="row"><strong>创造物品栏</strong><button id="closeMint" aria-label="收起创造物品栏">×</button></div>
+   <div id="mintModes"></div>
+   <input id="mintFind" type="search" placeholder="按名字找" aria-label="按名字找物品" autocomplete="off">
+   <div id="mintList"></div>
+  </article>
+  <article id="craft" class="glass win" hidden>
+   <div class="row"><strong id="craftTitle">手工合成</strong><button id="closeCraft" aria-label="收起合成">×</button></div>
+   <div id="line"><div id="queue"></div><small id="queueNote"></small></div>
+   <div id="craftTabs"></div>
+   <div id="craftList"></div>
+  </article>
+  <article id="device" class="glass win" hidden>
+   <div class="row"><strong id="title"></strong><button id="closeDevice" aria-label="收起面板">×</button></div>
+   <div id="deviceBody">
+    <small id="info"></small>
+    <p id="state"></p><progress id="progress" max="1"></progress>
+    <div id="inventory"></div><div id="faces"></div>
+    <div class="row"><button id="ports">六面端口</button><button id="stop">本批后停机</button></div>
+   </div>
+  </article>
+  <article id="menu" class="glass win" hidden>
+   <div class="row"><strong>格雷工厂</strong><button id="closeMenu" aria-label="收起菜单">×</button></div>
+   <div class="row" id="files"><button id="save">保存</button><button id="load">读档</button><button id="openLab" disabled>产线实验</button></div>
+   <hr>
+   <div id="soundRows"></div>
+   <small id="soundTrack"></small>
+   <div class="row"><button id="soundOff" aria-pressed="false">静音<kbd>M</kbd></button><button id="soundNext" hidden>换一首</button></div>
+  </article>
+  <div id="levelTip" class="glass" hidden><div class="row"><b></b><kbd></kbd></div><span></span></div>
+  <div id="tip" class="glass" hidden><div></div></div>
   <div id="disc" hidden><canvas width="64" height="64"></canvas></div>
+  <div id="carry" hidden></div>
  </div>
 </main>
 <dialog id="config">

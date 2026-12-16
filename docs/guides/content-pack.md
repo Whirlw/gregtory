@@ -3,7 +3,7 @@
 > 目的：从模板写一个数据包，加资源、机器、配方和场景实例。
 > 适用读者：内容作者。
 > 前置条件：会改 JSON；能启动开发服务。
-> 最后更新：2026-12-15
+> 最后更新：2026-12-16
 
 ## 概述
 
@@ -15,7 +15,7 @@
 2. `resources` 注册资源，`unit` 选 `item` 或 `ml`。可选 `icon` 指定物品图标（`raw_ore`、`crushed`、`purified`、`plate`、`ingot`、`dust`、`gear`、`brick`、`pump`、`motor`、`arm`、`cell`），`tint` 是图标的材料色；不写时固体用粉末、流体用储罐的灰色图标。
 3. `machines` 声明外观和 `slots`，每个资源独占一个容量。外观见[添加单格模型](machine-model.md)，端口见下文。
 4. `recipes` 指定 `machine`、`duration_ticks`、`energy_per_tick`、`inputs` 和 `outputs`。数量是正整数。空输入可表示采集；空输出、同一资源同时作输入和输出暂不支持。一台机器可以有几个配方，它会按装进去的原料自己挑（见[模拟核心](../architecture/sim-core.md#多配方的机器)），所以这些配方的槽位都要写进机器的 `slots`。
-5. 在 `public/workshop.json` 的 `nodes` 增加实例，指定唯一 `key`、`cell`、`machine`、`initial` 和可选 `recipe`。M0 用 `links` 连线（`from`、`to`、`resource`、`rate`，可加 `control` 供 `cases` 的 `rates` 覆盖）；M1 用 `fixtures` 摆管道。新机器会自动加入物品栏。
+5. 在 `public/workshop.json` 的 `nodes` 增加实例，指定唯一 `key`、`cell`、`machine`、`initial` 和可选 `recipe`。M0 用 `links` 连线（`from`、`to`、`resource`、`rate`，可加 `control` 供 `cases` 的 `rates` 覆盖）；M1 用 `fixtures` 摆管道。新机器会自动出现在「建筑」页。
 6. 开发服务刷新页面即读取新 JSON。已构建的版本读 `dist/` 里的副本，更新 `public/` 后重新 `npm run build`，不用重编 Rust。
 
 ## 命名与加载
@@ -50,9 +50,9 @@
 
 工具是带 `"tool":{"works":["machine"],"uses":128}` 的以件计资源：`works` 列出它能拆的类型，`uses` 是能用几次。工具不能写 `stack`。工具可写 `"speed":3`，表示采集比空手快几倍，不写是 1。机器和管道可写 `"class":"wood"` 指定自己的类型，不写是 `machine`；类型是小写字母、数字、`_`、`-` 组成的名字，目前约定 `wood`（斧）、`stone`（镐）、`machine`（扳手）。工具的 `icon` 填 `src/icons.js` 的 `tools` 表里的名字，有 `wrench`、`axe`、`pickaxe`、`hammer`、`mortar`、`file`、`saw`。`works` 可以是空数组，表示这把工具只在合成时用。
 
-以件计的资源可写 `"layer"`，说明它在配方体系里是哪一层：`material`（材料）、`part`（零件）、`component`（组件）或 `machine`（做成物品的机器）。合成面板按它分组。产出里有零件的手工配方必须写 `tools`，否则加载失败（[ADR-0013](../decisions/0013-four-layer-recipes-and-guide-only-quests.md)）。
+以件计的资源可写 `"layer"`，说明它在配方体系里是哪一层：`material`（材料）、`part`（零件）、`component`（组件）或 `machine`（做成物品的机器）。合成窗口按它分页，`machine` 那一页叫「建筑」。产出里有零件的手工配方必须写 `tools`，否则加载失败（[ADR-0013](../decisions/0013-four-layer-recipes-and-guide-only-quests.md)）。
 
-机器的造价可以只写一件物品，比如 `"cost":{"base:boiler_item":1}`，再用一条手工配方把这件物品装出来。这件物品不写 `icon` 时，界面用机器的缩略图当它的图标。
+机器、管道和舱室的造价最好只写一件物品，比如 `"cost":{"base:boiler_item":1}`，再用一条手工配方把这件物品做出来，默认包都这么写。这件物品不写 `icon` 时，界面用它摆出来的缩略图当图标，玩家在手持栏里选中它就能摆。造价直接写材料也可以，但这样的东西进不了手持栏，只列在「建筑」页的最后，点一下拿在手里。
 
 数据包顶层的 `crafts` 是手工配方：
 
@@ -70,7 +70,7 @@
 数据包顶层的 `quests` 是带库存的世界里引导玩家的任务：
 
 ```json
-{"id":"base:q05_furnace","name":"石炉","text":"用石料造一台石炉。","after":["base:q04_ore"],
+{"id":"base:q05_furnace","name":"石炉","text":"用 8 块石料在工作台上做一台石炉，放到地图上。","after":["base:q04_ore"],
  "build":{"base:furnace":1}}
 ```
 

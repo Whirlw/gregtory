@@ -288,7 +288,7 @@
   "nodes": [],
   "links": [],
   "cases": [],
-  "slots": 48,
+  "slots": 60,
   "floor": {
     "legend": {
       ".": "base:floor_grass",

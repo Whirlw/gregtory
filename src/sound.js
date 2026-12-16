@@ -1,4 +1,3 @@
-import * as icons from './icons.js'
 const $=id=>document.getElementById(id),base='/audio/'
 // 声音：提示音（cue）、背景音乐和世界的声音（bed，机器和野外），各走一条音量，再一起过总音量。哪个提示放哪个文件、多大声写在 public/audio/audio.json。
 // level 是存在本机设置里的音量（0 到 100）和开关，改了就调 keep() 存下来。
@@ -125,12 +124,12 @@ export function createSound(level,keep){
  }
  $('soundNext').onclick=()=>{track=null;due=0;play()}
  function show(){
-  $('openSound').innerHTML=level.on?icons.sound:icons.mute
   $('soundOff').setAttribute('aria-pressed',!level.on)
  }
  function toggle(){
   level.on=!level.on;keep();mix();show();play()
   if(level.on)cue('on');else fresh=true
+  return level.on
  }
  $('soundOff').onclick=toggle
  show();tell()
