@@ -209,9 +209,9 @@ html:not(.debug) #facts .probe{display:none}
 .cell u.held{background:var(--amber)}
 .cell{position:relative;width:var(--cell);height:var(--cell);padding:0;background:var(--card);border-color:var(--line)}
 .cell:disabled{background:var(--ctlp)}
-:is(.cell,.slot) .icon{position:absolute;left:var(--pad);top:calc(var(--pad) - 1px);pointer-events:none}
+:is(.cell,.slot) .icon{position:absolute;left:var(--pad);top:var(--pad);pointer-events:none}
 :is(.cell,.slot) .shot{position:absolute;left:var(--inset);top:var(--inset);pointer-events:none}
-/* 工具格底下的耐久条，剩四分之一时变红。 */
+/* 工具格底下的耐久条，剩四分之一时变红。图标在格子正中，底下留的 3 像素正好放它，不压图标。 */
 :is(.cell,.slot) u{position:absolute;left:2px;bottom:1px;width:calc(var(--n)*var(--step));height:2px;background:var(--green);pointer-events:none}
 :is(.cell,.slot) u[data-low]{background:var(--red)}
 .cell[aria-pressed=true]{background:var(--ctl);border-color:var(--acc)}
@@ -246,9 +246,8 @@ nav{position:absolute;bottom:8px;left:round(down,calc((var(--w)*1px - var(--bar)
 .slot i{position:absolute;right:1px;bottom:0;font-style:normal;line-height:12px;color:var(--text);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot kbd{position:absolute;left:2px;top:0;margin:0;line-height:12px;color:var(--dim);text-shadow:1px 1px 0 var(--ink);pointer-events:none}
 .slot[aria-pressed=true]{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line);color:var(--text)}
-.slot[aria-pressed=true]::after{content:'';position:absolute;left:calc(50% - 6px);bottom:0;width:12px;height:2px;background:var(--acc)}
-/* 耐久条让出选中短线的位置。 */
-.slot u{bottom:3px}
+/* 选中的短线压在格子的下边线上，不盖住耐久条。 */
+.slot[aria-pressed=true]::after{content:'';position:absolute;left:calc(50% - 6px);bottom:-1px;width:12px;height:2px;background:var(--acc)}
 .slot[aria-pressed=true] kbd{color:var(--text)}
 @media(hover:hover){
  .slot:not([aria-pressed=true]):hover{background:var(--ctl);border-color:var(--lineh) var(--line) var(--line)}
@@ -321,11 +320,9 @@ details[open] summary{margin-bottom:4px}
 .big #mint{width:268px}
 .big :is(#stock,#dock){padding:7px}
 .big #stock{margin-bottom:-13px;padding-bottom:8px}
-.big :is(.cell,.slot) .icon{top:1px;width:32px;height:32px}
+.big :is(.cell,.slot) .icon{width:32px;height:32px}
 .big #carry .icon{width:32px;height:32px}
-.big :is(.cell,.slot) u{left:1px;bottom:2px;height:3px}
-/* 选中的短线压在格子的下边线上，让出耐久条。 */
-.big .slot[aria-pressed=true]::after{bottom:-1px}
+.big :is(.cell,.slot) u{left:1px}
 .big #card{position:fixed;top:8px;left:round(down,calc((var(--w)*1px - 208px)/2),1px);width:208px}
 
 /* 界面像素宽度（--w）不足 800、600 或 480 时逐级收起次要信息。 */

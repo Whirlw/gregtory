@@ -5,23 +5,24 @@ import {deep} from './ink.js'
 export function thumbnails(models){
  const canvas=document.createElement('canvas')
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false})
- const scene=new T.Scene(),camera=new T.OrthographicCamera(-.78,.78,.78,-.78,.1,20),mesh=new T.Mesh(undefined,models.material)
- const light=new T.DirectionalLight(0xfff4e0,2.3),center=new T.Vector3(0,.46,0)
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(),mesh=new T.Mesh(undefined,models.material)
+ const light=new T.DirectionalLight(0xfff4e0,2.3),v=new T.Vector3()
  light.position.set(-4,8,3)
  scene.add(mesh,light,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
- camera.position.set(Math.sin(.6)*.613,.79,Math.cos(.6)*.613).multiplyScalar(6).add(center)
- camera.lookAt(center)
+ camera.position.set(Math.sin(.6)*.613,.79,Math.cos(.6)*.613);camera.lookAt(0,0,0);camera.updateMatrixWorld()
  return {
   // model 不给时画 item 的模型；舱室没有机器定义，直接给模型。size 是边长，一个像素对一个界面像素。
   draw(item,target,model,size){
    if(canvas.width!==size)renderer.setSize(size,size,false)
    mesh.geometry=(model??models.tile(item,{links:item.type==='pipe'?5:0})).geometry
-   // 多格机器按占地缩小，整台放进同一格图标里。
-   const [w,d,h]=item?.size??[1,1,1],s=Math.max(w,d,h)
-   center.set((w-1)/2,.46*(1+(h-1)*1.16),(d-1)/2)
-   camera.left=camera.bottom=-.78*s;camera.right=camera.top=.78*s;camera.far=20*s
-   camera.position.set(Math.sin(.6)*.613,.79,Math.cos(.6)*.613).multiplyScalar(6*s).add(center)
-   camera.lookAt(center);camera.updateProjectionMatrix()
+   // 取景框对准模型在镜头里的正中，高矮不同的机器在格子里才都居中。
+   const at=mesh.geometry.attributes.position,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0]
+   for(let i=0;i<at.count;i++)v.fromBufferAttribute(at,i).applyMatrix4(camera.matrixWorldInverse).toArray().forEach((n,k)=>{lo[k]=Math.min(lo[k],n);hi[k]=Math.max(hi[k],n)})
+   const x=(lo[0]+hi[0])/2,y=(lo[1]+hi[1])/2
+   // 多格机器按占地缩小，整台放进同一格图标里；还装不下的再缩一点，四边留一个像素给描边。
+   const r=Math.max(.78*Math.max(...item?.size??[1]),Math.max(hi[0]-lo[0],hi[1]-lo[1])/2*size/(size-2))
+   camera.left=x-r;camera.right=x+r;camera.bottom=y-r;camera.top=y+r;camera.near=-hi[2]-1;camera.far=1-lo[2]
+   camera.updateProjectionMatrix()
    renderer.render(scene,camera)
    target.width=target.height=size
    const ctx=target.getContext('2d')
