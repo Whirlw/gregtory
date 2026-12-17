@@ -32,7 +32,7 @@ export function createLink({remote,stream,space,registry,reg,sandbox}){
   // 排在第一的订单和正在采的这一份，进度由这边按 Tick 往下数；Tick 不走它们就不动。
   const queue=player.queue.map((o,k)=>k||player.wait?o:{...o,left:Math.max(1,o.left-(tick-from))})
   const spot=picking&&index(picking.origin)
-  report({tick,still:still&&state.speed>0,speed:state.speed,pace:state.pace,able:!!state.writing&&!state.fault,...sandbox?{}:{stock:player.stock,tools:player.tools,queue,wait:player.wait,seen:player.seen,quests:player.quests},
+  report({tick,undo:state.undo,still:still&&state.speed>0,speed:state.speed,pace:state.pace,able:!!state.writing&&!state.fault,...sandbox?{}:{stock:player.stock,tools:player.tools,queue,wait:player.wait,seen:player.seen,quests:player.quests},
    gathering:picking&&spot>=0?{...picking,cell:spot,item:reg.spots[picking.spot],left:Math.max(0,picking.left-(tick-began))}:null,
    ...facts(),index:aim?index(aim.at):-1,...extra},going()?state.speed:0)
  }

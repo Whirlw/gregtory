@@ -16,9 +16,9 @@ async function experiment(args){
   })
  }finally{worker.terminate()}
 }
-export async function loadLab(){
+export async function loadLab(entry,params){
  // 默认进开局地图，带 world=名字 读 public/名字.json。workshop 是不扣料的沙盒车间，材质试样（lab）也摆在它上面。
- const query=new URLSearchParams(location.search)
+ const query=entry==='legacy'?params:new URLSearchParams()
  const world=query.get('world')??(query.has('lab')?'workshop':'start')
  if(!/^[a-z0-9_-]+$/.test(world))throw Error('invalid world '+world)
  const [ids,scenario]=await Promise.all([read('/pack.json'),read('/'+world+'.json')])

@@ -1,8 +1,9 @@
 import {node} from '../tip.js'
-import {ask,say} from './ask.js'
+import {ask,say,sayList} from './ask.js'
 import {ago,forget,modes,played,size,titleOf} from './book.js'
+import {directory,lockList,resume} from './lobby.js'
 import {SCENARIOS,setupOf} from './scene.js'
-import {download,whole} from './rescue.js'
+import {confirmUpgrade,download,upgradeWorld,whole} from './rescue.js'
 import {candidate} from '../runtime/store/worlds.js'
 import {NAME} from '../runtime/store/codec.js'
 // 世界列表：新建、打开、改名、导出、删除、导入。选好了兑现成 {world,name} 或 {world,name,setup}（新建）。
@@ -13,6 +14,7 @@ export function chooseWorld(remote,{packs,trouble}){
  let mode='normal',busy=false,over=false,round=0
  const tell=text=>{$('worldsState').textContent=text??''}
  box.hidden=false;tell(trouble)
+ lockList(true)
  for(const b of $('newModes').children)b.onclick=()=>{
   mode=b.value;$('newHint').textContent=hints[mode]
   for(const o of $('newModes').children)o.setAttribute('aria-pressed',o===b)
@@ -28,18 +30,47 @@ export function chooseWorld(remote,{packs,trouble}){
    try{await f()}catch(e){if(e.code!=='cancelled')tell(say(e))}
    finally{busy=false;if(!over)box.removeAttribute('data-busy')}
   }
-  function card(w){
+  function card(w,recent){
    let title=titleOf(w.name)
    const name=node('b',title),about=node('small'),row=node('div','','row')
-   const facts=[modes[w.mode]??'',w.tick!=null&&played(w.tick),w.time!=null&&ago(w.time),w.bookmarks.length&&w.bookmarks.length+' 个恢复点'].filter(Boolean)
+   const facts=[w.upgrade&&'需要升级',w.copy&&'已有升级副本',modes[w.mode]??'',w.tick!=null&&played(w.tick),w.time!=null&&ago(w.time),w.bookmarks.length&&w.bookmarks.length+' 个恢复点'].filter(Boolean)
    const write=more=>{about.textContent=[...facts,more].filter(Boolean).join(' · ')}
    write()
    const button=(text,f,look)=>{const b=node('button',text,look);b.onclick=act(f);row.append(b);return b}
    const ready=w.state==='ready'
-   button('打开',async()=>finish({world:w.world,name:title}),'main').disabled=!ready&&!w.damaged
+   const open=async()=>{
+    if(w.upgrade){
+     tell('正在检查「'+title+'」…')
+     try{
+      const world=await upgradeWorld(remote,w.world,{},packs,title)
+      if(world)return finish({world,name:title})
+      if(world===null)return
+     }catch(e){
+      // 字节或原规则校验没过，交给正常打开流程找能恢复到哪里。
+      if(e.items||e.code==='record'&&e.key==='world'&&['content','version','generator','params','scenario'].includes(e.why)){
+       await ask({title:'打不开「'+title+'」',text:say(e),buttons:[['知道了','ok','main']]})
+       return
+      }
+      if(e.code!=='damaged'&&e.code!=='record')throw e
+     }finally{tell('')}
+    }
+    finish({world:w.world,name:title})
+   }
+   button('打开',open,'main').disabled=!ready&&!w.damaged
+   const copy=w===recent&&resume(w,title,act(open))
+   if(w.upgrade&&w.bookmarks.length)button('恢复点',async()=>{
+    const b=await ask({title:'从恢复点升级',buttons:[['取消',null],...w.bookmarks.map(b=>[b.name,b])]})
+    if(!b)return
+    const world=await upgradeWorld(remote,w.world,{name:b.name},packs,b.name)
+    if(world)finish({world,name:title})
+   })
    button('改名',async()=>{
     const r=await ask({title:'改名',input:title,buttons:[['取消',null],['好','ok','main']]})
-    if(r?.[1])name.textContent=title=(await remote.call('label',{world:w.world,change:{name:r[1]}})).name
+    if(r?.[1]){
+     name.textContent=title=(await remote.call('label',{world:w.world,change:{name:r[1]}})).name
+     if(copy)copy.textContent=title
+     if(w.upgrade)await refresh()
+    }
    })
    button('导出',async()=>{
     const r=await remote.call('export',{world:w.world},{progress:n=>tell('正在导出 '+size(n))})
@@ -54,18 +85,27 @@ export function chooseWorld(remote,{packs,trouble}){
      if(await ask({title:'别的窗口正开着它',text:'删掉以后，那个窗口会停下，没存上的也没有了。不能恢复。',buttons:[['取消',null],['仍然删除','yes','bad']]})!=='yes')return
      await remote.call('remove',{world:w.world,force:true})
     }
-    forget(w.world);await refresh();tell('已删除')
+    forget(w.world);tell('已删除');await refresh()
    },'bad')
    const el=node('div',[name,about,...w.damaged?[node('em','存档有损坏，打开时会帮你找回还好的部分')]:[],row],'world')
    el.dataset.world=w.world
    return {el,write,world:w.world}
   }
   async function refresh(){
-   const mine=++round,worlds=(await remote.call('list')).filter(w=>w.state!=='creating')
+   const mine=++round
+   let rows
+   try{rows=await directory(remote,packs)}
+   catch(e){
+    if(mine!==round)return
+    lockList(true);list.replaceChildren()
+    $('retryWorlds').hidden=false;tell(sayList(e))
+    return
+   }
    if(mine!==round)return
-   worlds.sort((a,b)=>Number(b.time??0)-Number(a.time??0))
-   const cards=worlds.map(card)
-   list.replaceChildren(...cards.length?cards.map(c=>c.el):[node('small','还没有世界，在下面新建一个。')])
+   $('resume').hidden=true
+   const cards=rows.worlds.map(w=>card(w,rows.recent))
+   lockList(false)
+   list.replaceChildren(...cards.length?cards.map(c=>c.el):[node('small','还没有世界，在下面新建一个。旧存档在「旧游戏与存档」里。')])
    const room=await navigator.storage?.estimate?.().catch(()=>null)
    $('worldsRoom').textContent=room?.usage?'这个网站一共占了 '+size(room.usage):''
    // 占多少要把数据翻一遍，列表先出来，一个一个补上。
@@ -90,13 +130,20 @@ export function chooseWorld(remote,{packs,trouble}){
    tell('正在读「'+file.name+'」…')
    // 文件里带着世界的名字，早先导出的没有，就用文件名。
    const name=file.name.replace(/\.gregtory$/,'').replace(/ \d{8}-\d{4}( \(\d+\))?$/,'').slice(0,NAME).toWellFormed().trim()||'导入的世界'
-   try{await remote.call('import',{file,name,packs,scenarios:SCENARIOS},{progress:n=>tell('正在导入 '+Math.floor(n*100)+'%')})}
+   try{
+    const take=confirm=>remote.call('import',{file,name,packs,scenarios:SCENARIOS,confirm},{progress:n=>tell('正在导入 '+Math.floor(n*100)+'%')})
+    const plan=await take()
+    if(plan.upgrade){
+     const confirm=await confirmUpgrade(packs,plan,plan.about.label?.name??name,'原文件留着不动。')
+     if(!confirm)return tell('')
+     const made=await take(confirm)
+     if(made.existing){tell('这份文件已经升级过了，副本在世界列表里。');return refresh()}
+    }
+   }
    catch(e){if(e.code==='limit')throw Error('这个文件太大，导入不了');throw e}
-   await refresh();tell('已导入，列在最上面')
+   tell('已导入，列在最上面');await refresh()
   })
-  // 回到来的时候那个场景。
-  $('leaveWorlds').onclick=()=>{const back=new URLSearchParams(location.search).get('back')??'';location.href=location.pathname+(back.startsWith('?')?back:'')}
   list.replaceChildren(node('small','正在读取…'))
-  refresh().catch(e=>{list.replaceChildren();tell(say(e))})
+  refresh()
  })
 }

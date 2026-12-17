@@ -1,6 +1,8 @@
 // 开放世界端到端：真实的 WASM 世界接上存储。node 里用内存后端，逐个断点杀掉再重开；再用本机 Chrome 的真实
 // IndexedDB 和两个真实的 Worker 跑一遍没有故障的。自己构建 WASM，不碰 public/core.wasm。
 // node scripts/open.js [node|browser]，不写就都跑。node 的每一组也能单独跑，参数是它的函数名，如 journey。
+import assert from 'node:assert/strict'
+import {Shelf} from '../src/runtime/backup.js'
 import {execFile} from 'node:child_process'
 import {networkInterfaces} from 'node:os'
 import {fileURLToPath} from 'node:url'
@@ -12,10 +14,79 @@ import {Air,chunks,collect,fails,ok,random,same} from './store-kit.js'
 import {ALL,ALLOC,DB,PAGES,after,isTx,num,opened,state,stop,writes} from './store-window.js'
 import {tidy} from './store-keep.js'
 import {SCENE,act,factory,feed,onward,setup,yard} from './open-kit.js'
-import {NATIVE,bare,core,create,game,next,packs,pass,plain,reopen,trace,until,wasm} from './open-window.js'
+import {NATIVE,read,json,bare,core,create,game,next,packs,pass,plain,reopen,trace,until,wasm} from './open-window.js'
 const only=process.argv[2]
 // 停下和接管在 open-faults.js，留档、导入导出和玩法命令在 open-backup.js，和最久的几组各开一个进程同时跑。
 const others=only&&only!=='node'?[]:[['open-faults.js'],['open-backup.js'],['open.js','swept'],['open.js','journey']].map(([f,...args])=>new Promise(done=>execFile(process.execPath,[fileURLToPath(new URL(f,import.meta.url)),...args],{maxBuffer:1<<24,env:{...process.env,OPEN_BUILT:'1'}},(error,out,err)=>done({f:[f,...args].join(' '),error,text:(out+err).trimEnd()}))))
+async function upgrade(){
+ const sample=name=>Buffer.from(read('crates/sim-core/tests/data/open/'+name+'-1.jsonl').toString().replaceAll('\r\n','\n'))
+ const text=sample('release'),world='first',label={name:'旧港',places:[{at:[-2,4,1],name:'北岸'}]}
+ const packs=json('crates/sim-core/src/open/releases.json')[0].packs
+ packs[0].recipes[0].duration_ticks++
+ const opts={world,packs,scenario:'start',slots:60},disk=new Disk(),s=opened(disk),shelf=new Shelf({core,store:s})
+ await s.plant(world,{tick:'45',count:'4',chunks:()=>[new Uint8Array(text)],label})
+ await s.open(world,{write:true});await s.bookmark('开工');await s.release()
+ const before=disk.dump(DB),copy=d=>Object.fromEntries(Object.entries(d.dump(DB)).map(([k,v])=>[k,v.filter(([a])=>a[0]===world)]))
+ const g=game(disk)
+ await fails(g.open(world,opts),'record','未升级前不动写权');g.kill()
+ const c=core()
+ c.feed(text);const report=c.call('upgrade',opts)
+ c.call('dump')
+ assert.deepEqual(Buffer.from(c.dump(1<<20)),sample('upgrade'),'原生与 WASM 升级结果逐字节相同')
+ const future=core()
+ future.feed(Buffer.from(text.toString().replace('"rules":1','"rules":2')))
+ const refused=await fails(Promise.resolve().then(()=>future.call('upgrade',opts)),'record','不认识的新规则')
+ same(refused.why,'version','未知版本只读拒绝')
+ same([report.batches,report.lost],[1,{}],'停下旧批次')
+ const log=s.window.client.points,at=log.length,page=p=>p.kind==='read'&&p.store==='blobs'&&p.key
+ same((await shelf.list(packs))[0].upgrade,true,'旧世界标记')
+ ok(!log.slice(at).some(page),'有目录提示的世界不额外读快照页')
+ const old=disk.copy()
+ old.damage(DB,'heads',[world,3])
+ const previous=opened(old)
+ same((await new Shelf({core,store:previous}).list(packs))[0].upgrade,true,'没有目录提示也认得旧世界')
+ ok(previous.window.client.points.some(page),'旧世界从快照查内容包')
+ stop(previous)
+ const info=await survey({core,store:s,...opts,paths:(await s.diagnose(world)).paths})
+ same(info.upgrade,report,'诊断给出变化')
+ const resized=structuredClone(packs)
+ resized[0].machines[0].size=[3,3,4]
+ const error=await fails(shelf.upgrade({...opts,packs:resized}),'record','占地改变必须有声明')
+ same(error.items,{'machines/base:miner':1},'没有声明时列出机型和使用处数')
+ const plan=await shelf.upgrade({...opts,from:{name:'开工'}}),args={...opts,confirm:plan.token}
+ same(plan.upgrade,report,'旧恢复点同样升级')
+ await fails(shelf.upgrade({...args,confirm:'过期'}),'moved','过期确认不能发布')
+ assert.deepEqual(disk.dump(DB),before)
+ const {file}=await shelf.export(world),config={packs,scenarios:{start:{slots:60}}},take=await shelf.import(file,config)
+ same(take.upgrade,report,'导入预览')
+ const imported=await shelf.import(file,{...config,confirm:take.token})
+ same(await s.label(imported.world),label,'导入带名字和地点')
+ const frozen=disk.copy()
+ stop(s)
+ // 占好 ID 后、发布事务前后进程消失。重试两次，也只有一个可玩的副本。
+ for(const [kind,n] of [['ack',1],['commit',2],['ack',2]]){
+  const d=frozen.copy(),a=opened(d),trial=new Shelf({core,store:a})
+  await a.label(world)
+  const f=a.window.client.fault({on:isTx(ALL,kind),n,how:'kill'})
+  await trial.upgrade(args).catch(()=>{})
+  ok(f.point,'升级要断在 '+kind+n);stop(a)
+  const b=opened(d),again=new Shelf({core,store:b})
+  const made=await again.upgrade(args)
+  same((await again.upgrade(args)).world,made.world,'重试没有第二份')
+  const listed=await again.list(packs)
+  same(listed.length,3,'只有原世界、导入和升级副本')
+  same(listed.find(w=>w.world===world).copy,made.world,'标出已有副本，不把文件导入当成副本')
+  ok(!listed.find(w=>w.world===made.world).upgrade,'副本已经是当前内容包')
+  same(await b.label(made.world),label,'升级带名字和地点')
+  assert.deepEqual(copy(d),before)
+  const game2=game(d)
+  ok((await game2.open(made.world,opts)).writing,'副本可以继续玩')
+  game2.step(60);await game2.save();await game2.close()
+  same((await again.list(packs)).find(w=>w.world===world).copy,made.world,'副本有了新进度也认得')
+  stop(b)
+ }
+ console.log('升级副本：原生与 WASM 一致，原世界不变，恢复点、文件和中断重试通过')
+}
 async function same_trace(){
  const g=await plain(trace.steps)
  same(g.digest(),NATIVE,'WASM 和原生的摘要')
@@ -946,8 +1017,8 @@ self.clearInterval=t=>{clear(t);if(on.delete(t))c.postMessage({timers:on.size})}
   console.log(`Chrome，闲置的工厂放着 ${seconds} 秒：写事务 0 个，定时器停着（走到静止写了 ${writes} 个）；添料以后从原来的 Tick 接着走了 ${ticks} Tick`)
  }finally{await chrome?.close();for(const s of servers){s.closeAllConnections();s.close()}}
 }
-const alone={same_trace,breaks,swept,running,journey,kept,cadence,laden,resting,hidden,closing,shelled,refused}
+const alone={upgrade,same_trace,breaks,swept,running,journey,kept,cadence,laden,resting,hidden,closing,shelled,refused}
 if(only&&only!=='node'&&only!=='browser'){ok(Object.hasOwn(alone,only),'没有这一组：'+only);await alone[only]()}
-else if(only!=='browser')for(const f of [same_trace,breaks,running,kept,cadence,laden,resting,hidden,closing,shelled,refused])await f()
+else if(only!=='browser')for(const f of [upgrade,same_trace,breaks,running,kept,cadence,laden,resting,hidden,closing,shelled,refused])await f()
 for(const p of others){const {f,error,text}=await p;console.log(text);ok(!error,f+' 没有通过')}
 if(!only||only==='browser')await browser()

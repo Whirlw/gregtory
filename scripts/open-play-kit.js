@@ -1,5 +1,6 @@
 // 试玩测试（open-play.js）共用的手：开页面、点格子、采集、合成、盖东西，和冒充存储出事。
 import {AsyncLocalStorage} from 'node:async_hooks'
+import {iconsReady} from './icons-ready.js'
 import assert from 'node:assert/strict'
 export const OUT='target/open-play/'
 export const sleep=ms=>new Promise(go=>setTimeout(go,ms))
@@ -33,7 +34,7 @@ export async function open(context,query='worlds=',{tag,early=0}={}){
   })
  }
  page.jam=what=>page.evaluate(([tag,what])=>{new BroadcastChannel(tag).postMessage(what)},[tag,what])
- await page.goto(host.base+'?'+query)
+ await page.goto(host.base+(query?'?'+query:''))
  return page
 }
 export const fresh=async(options={})=>{
@@ -47,6 +48,7 @@ export const settled=async page=>{
  await page.evaluate(()=>new Promise(done=>{wild.view.draw();requestAnimationFrame(()=>requestAnimationFrame(done))}))
 }
 export async function create(page,name,mode,seed='42'){
+ await page.locator('#createWorld:enabled').waitFor()
  await page.fill('#newName',name);await page.fill('#newSeed',seed)
  await page.getByRole('button',{name:mode,exact:true}).click()
  await page.getByRole('button',{name:'新建世界'}).click()
@@ -57,12 +59,12 @@ export const ask=(page,op,args)=>page.evaluate(([op,args])=>wild.remote.call('qu
 export const inspect=(page,[x,y,z=0])=>ask(page,'inspect',{at:{x,y,z}})
 export const stock=async(page,id)=>(await player(page)).stock['base:'+id]??0
 export const look=async(page,x,y,zoom=.5)=>{await page.evaluate(([x,y,z])=>wild.view.pose([.32,.91,z,x,y]),[x,y,zoom]);await settled(page)}
-// 点哪个像素能点中这一格。how 是 cell（当前层的平面）或 any（看得见的东西，格号是它的锚点或资源点的原点）。
+// 点哪个像素能点中这一格。how 是 cell（拉管）、build（建造平面）或 any（看得见的东西，格号是它的锚点或资源点的原点）。
 export async function pixel(page,[x,y,z=0],how='any'){
  for(let n=0;n<20;n++){
   const at=await page.evaluate(([x,y,z,how])=>{
    const {view}=wild,{chunks}=view,i=chunks.index(x,y,z),map=document.getElementById('map'),[cx,cy]=view.screen(i)
-   const hit=(a,b)=>{if(document.elementFromPoint(a,b)!==map)return false;if(how==='cell')return view.cell(a,b)===i;const j=view.pick(a,b,'any');return j>=0&&(chunks.origin(j)??chunks.root(j))===i}
+   const hit=(a,b)=>{if(document.elementFromPoint(a,b)!==map)return false;if(how==='cell')return view.cell(a,b)===i;if(how==='build')return view.pick(a,b)===i;const j=view.pick(a,b,'any');return j>=0&&(chunks.origin(j)??chunks.root(j))===i}
    for(let r=0;r<90;r+=4)for(let k=0;k<(r?16:1);k++){const a=Math.round(cx+r*Math.cos(k*Math.PI/8)),b=Math.round(cy+r*Math.sin(k*Math.PI/8));if(hit(a,b))return [a,b]}
   },[x,y,z,how])
   if(at)return at
@@ -147,7 +149,10 @@ export async function feed(page,at,name){
  await page.locator('#device').waitFor()
  await page.locator('#inventory button[aria-label="从库存放入 '+name+'"]').click()
 }
-export const shot=(page,name)=>page.screenshot({path:OUT+name+'.png'})
+export async function shot(page,name){
+ await iconsReady(page)
+ return page.screenshot({path:OUT+name+'.png'})
+}
 export const leave=async page=>{if(!await page.locator('#menu').isVisible())await page.click('#openMenu');await page.click('#leave');await page.locator('#worldList').filter({hasNotText:'正在读取'}).filter({hasText:/./}).waitFor()}
 export const card=(page,name)=>page.locator('.world').filter({has:page.locator('b',{hasText:new RegExp('^'+name+'$')})})
 export const go=async(page,x,y)=>{

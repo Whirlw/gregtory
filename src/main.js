@@ -21,21 +21,45 @@ import * as icons from './icons.js'
 import './style.css'
 
 const $=id=>document.getElementById(id)
-const fail=e=>{$('message').textContent=e.message;throw e}
-const query=new URLSearchParams(location.search)
-// 带 ?worlds 时先挑一个开放世界，挑好之前只显示世界列表。
-if(query.has('worlds'))document.documentElement.classList.add('lobby')
-const {size:box,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
-const art=await loadArt(reg.resources).catch(fail)
-const models=createModels(art,reg.resources,reg.hatches)
+const query=new URLSearchParams(location.search),entry=window.entry,home=document.documentElement.dataset.defaultEntry
+const forever=new Promise(()=>{})
+if(entry==='saves'){
+ const {chooseLegacy}=await import('./legacy.js')
+ chooseLegacy(query)
+ await forever
+}
+if(home==='worlds'){
+ $('openWorlds').textContent='开放世界'
+ $('worldsNote').textContent='和旧游戏分开存'
+}
+if(entry==='worlds'){
+ const back=query.get('back')
+ // 只接受本站旧游戏的查询串。空串是从默认开局过来的。
+ const from=back===''||back?.startsWith('?')&&!back.includes('#')&&window.resolveEntry(new URLSearchParams(back),'legacy')==='legacy'
+ $('leaveWorlds').hidden=!from
+ if(from)$('leaveWorlds').onclick=()=>{location.href=location.pathname+(back||(home==='legacy'?'':'?legacy'))}
+ $('oldGames').onclick=()=>{location.href=location.pathname+'?'+new URLSearchParams({legacy:'saves',...from?{back}:{}})}
+ $('retryWorlds').onclick=()=>location.reload()
+}
+function fail(e){
+ if(entry!=='worlds'){$('message').textContent=e.message;throw e}
+ $('worlds').hidden=false
+ $('worldsState').textContent='开放世界启动失败。'+e.message
+ $('retryWorlds').hidden=false
+ $('newWorld').inert=$('createWorld').disabled=$('importWorld').disabled=true
+ $('worldList').replaceChildren();$('resume').hidden=true
+ return forever
+}
+const {size:box,registry,packs,scenario,reg,world}=await loadLab(entry,query).catch(fail)
+const {art,models}=await loadArt(reg.resources).then(art=>({art,models:createModels(art,reg.resources,reg.hatches)})).catch(fail)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
-const lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
+const lab=entry==='legacy'&&query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
 // 带 ?open 时是开放世界画面的试验页（src/render/trial.js），不接模拟，也不建下面这套游戏界面。
-if(query.has('open')){await import('./render/trial.js').then(m=>m.open({registry,reg,art,models,query})).catch(fail);await new Promise(()=>{})}
+if(entry==='open'){await import('./render/trial.js').then(m=>m.open({registry,reg,art,models,query})).catch(fail);await forever}
 // 开放世界（src/open/）和固定地图共用下面这一整套界面，不一样的地方都写成 wild 有没有。wild 给出画面的数据源、收发命令的一层和存档的界面，
 // 固定地图里是 null。三种模式对应场景的两个开关：沙盒没有库存，创造能随意拿取。
-const wild=query.has('worlds')?await import('./open/enter.js').then(m=>m.enter({registry,reg,packs,query})).catch(e=>{document.documentElement.classList.remove('lobby');fail(e)}):null
+const wild=entry==='worlds'?await import('./open/enter.js').then(m=>m.enter({registry,reg,packs,query})).catch(fail):null
 if(wild?.mode==='sandbox')delete scenario.stock
 if(wild?.mode==='creative')scenario.creative=true
 const size=wild?.space??box,height=wild?.space.n??box[2]
@@ -335,7 +359,7 @@ function kitchen(){
   b.onclick=()=>turnTo(id)
   return b
  }))
- // 图标由 catalog 画好再取。
+ // 先按 catalog 登记的尺寸占位。
  for(const b of dishes)b.prepend(art.icon(first(b.craft),true))
  $('craftList').append(node('div',[...economy?dishes:[],...kinds.cells]))
  if(!economy){$('craftTitle').textContent=$('make').textContent='建筑';$('line').hidden=$('craftTabs').hidden=true;$('make').hidden=false}
@@ -410,7 +434,8 @@ const post=lab?()=>false:(wild?.link.connect??connect)(data=>{
  if(ready&&!loading)edited=true
  // 开放世界的回执：画面和库存的变化另走视口那条路。
  if(data.wild){
-  $('message').textContent=''
+  // 采集刚开始时的工具提示要留到玩家看得见。
+  if(data.op!=='gather')$('message').textContent=''
   if(data.broke)notify(reg.resources[data.broke].name+'用坏了','broke')
   if(data.moved===0&&['take','put'].includes(data.op))notify('一件也没搬动')
   return
@@ -447,7 +472,7 @@ const post=lab?()=>false:(wild?.link.connect??connect)(data=>{
  $('undo').disabled=!data.undo
  $('message').textContent=''
  if(data.broke)notify(reg.resources[data.broke].name+'用坏了','broke')
- ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
+ ready=true;sync();plan.refresh();disc.refresh();ghost();marks();kinds.start()
  // 工位建了或拆了，配方能不能做跟着变。
  listed='';recipes()
 },err=>(loading=false,doing=after=null,notify)(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
@@ -608,7 +633,7 @@ const grip=bag({
  about:k=>{aimed=k;card()},
 })
 kitchen()
-// 创造模式的物品面板，平时是 null。要在 catalog 之后建：图标是它画的。
+// 创造模式的物品面板，平时是 null。要在 catalog 登记图标之后建。
 const mint=scenario.creative?conjurer(reg,art.icon,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
 // 开关面板的按钮都在顶上：创造、库存、合成、任务、菜单。库存贴在手持栏上面，其余是能拖的窗口。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow'),wins=windows(settings,keep)
@@ -683,7 +708,7 @@ function setSpeed(){
 }
 // 去开放世界：这里没存的先问一声。回来时要回到这个场景，网址参数一起带过去。
 $('openWorlds').onclick=async()=>{
- const go=()=>{location.href=location.pathname+'?'+new URLSearchParams({worlds:'',...location.search&&{back:location.search}})}
+ const go=()=>{location.href=location.pathname+'?'+new URLSearchParams({worlds:'',back:location.search})}
  if(!edited&&(based===null||ticked<=based+100))return go()
  const {ask}=await import('./open/ask.js')
  const r=await ask({title:'还有没保存的进度',text:'去开放世界要离开这里，没保存的建造和生产进度就没有了。',buttons:[['取消',null],['直接过去','go','bad'],['保存并过去','save','main']]})
@@ -699,7 +724,7 @@ $('speed').onclick=()=>{speed=speed===1?5:speed===5?20:1;$('speed').textContent=
 let drive=()=>{}
 if(wild){
  let now={speed:0,pace:1}
- drive=s=>{now=s;$('pause').textContent=s.speed?'暂停':'继续';$('speed').textContent=s.pace+'×';$('pause').disabled=$('speed').disabled=!s.able}
+ drive=s=>{now=s;$('undo').disabled=!s.able||!s.undo;$('pause').textContent=s.speed?'暂停':'继续';$('speed').textContent=s.pace+'×';$('pause').disabled=$('speed').disabled=!s.able}
  $('pause').onclick=()=>{sound.cue(now.speed?'pause':'resume');send({op:'speed',speed:now.speed?0:now.pace})}
  $('speed').onclick=()=>send({op:'speed',pace:now.pace===1?5:now.pace===5?20:1})
 }
@@ -762,7 +787,7 @@ window.onkeydown=e=>{
  if(document.querySelector('dialog[open],main[inert]')||e.target.matches?.('input,select'))return
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
- else if(e.ctrlKey||e.metaKey){if(key==='z'&&!economy){e.preventDefault();$('undo').click()}}
+ else if(e.ctrlKey||e.metaKey){if(key==='z'&&!economy){e.preventDefault();if(wild)send({op:'undo'});else $('undo').click()}}
  // Esc 先放下手里的东西，空着手就收起最上面的窗口，最后收起库存。
  else if(key==='escape'){
   const w=wins.front()
@@ -882,12 +907,13 @@ function settle(){
  const changed=()=>{due=0;mini.patch();census();plan.refresh();disc.refresh();ghost();marks();listed='';recipes();sync()}
  for(const id of ['save','load','openLab','openWorlds'])$(id).hidden=true
  $('files').hidden=true;$('wildFiles').hidden=$('mark').hidden=false
- $('undo').disabled=false
+ document.documentElement.classList.add('wild')
+ $('revision').textContent=wild.label
  if(economy)grip.load()
  state.layer=Math.min(height-1,wild.layer)
  const jump=(x,y,z)=>{afar();if(z!==undefined)layer(z);view.go(x,y)}
  wild.ready(view,{jump,notify,flip,changed:()=>{due||=setTimeout(changed,80)}})
- ready=true;sync()
+ ready=true;sync();kinds.start(()=>wild.stream.waiting)
 }
 // 测试场景的代码按需加载，平时不请求。
 if(lab)import('./swatch.js').then(m=>m.open(view,models,registry,query)).catch(fail)

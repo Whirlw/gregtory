@@ -18,7 +18,8 @@
  --mica:#1c1f26b0;--acrylic:#282c349c}
 *{box-sizing:border-box}
 /* 声明页面本来就是深色：手机浏览器的强制深色会把深色描边反成浅色，声明后它不再改颜色。 */
-html{background:var(--ink);overflow:hidden;color-scheme:dark}
+/* 不许双击放大：安卓的浏览器把连点两下按钮当成双击，整页会放大、推歪，后面点哪儿都不对。 */
+html{background:var(--ink);overflow:hidden;color-scheme:dark;touch-action:manipulation}
 body{margin:0;color:var(--text);font:12px/16px 'Fusion Pixel',monospace;display:flex;flex-direction:column;width:calc(var(--w)*1px);height:calc(var(--h)*1px);transform:scale(var(--zoom));transform-origin:0 0;-webkit-font-smoothing:none}
 button,select,input,table{font:inherit;color:inherit}
 strong,b{font-weight:normal}
@@ -318,6 +319,8 @@ details[open] summary{margin-bottom:4px}
 /* 大屏（.big，见 src/pixel.js）：40 像素的格子，图标放大一倍，数字不放大，免得盖住图标；信息框挪到顶部中间。所有格子一样大，同一件物品在哪儿都一样大。 */
 .big{--cell:40px;--inset:1px;--step:6px;--bar:434px}
 .big #craft{width:314px}
+/* 开放世界的建筑面板给底部手持栏留出 72 像素。 */
+.big.wild #craft{max-height:calc(var(--h)*1px - 216px)}
 .big #craft>#craftList{flex-basis:208px}
 .big #mint{width:268px}
 .big :is(#stock,#dock){padding:7px}
@@ -357,17 +360,27 @@ button.bad:not(:disabled){color:var(--red)}
 #wildFiles{justify-content:start}
 #openWorlds{background:none;border-color:transparent;color:var(--dim);justify-self:start;align-self:start}
 /* 世界列表：打开世界之前只有它。 */
-.lobby #ui>:not(#worlds){display:none!important}
+.lobby #ui>:not(#worlds,#legacy){display:none!important}
 .lobby #map{visibility:hidden}
-#worlds{position:absolute;left:round(down,calc((var(--w)*1px - min(var(--w)*1px - 16px,440px))/2),1px);top:8px;width:min(calc(var(--w)*1px - 16px),440px);max-height:calc(var(--h)*1px - 16px);padding:11px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
-#worlds>*{flex:none}
-#worlds>.row:first-of-type small{line-height:24px}
-#worldsState{color:var(--amber)}
+:is(#worlds,#legacy){position:absolute;left:round(down,calc((var(--w)*1px - min(var(--w)*1px - 16px,440px))/2),1px);top:8px;width:min(calc(var(--w)*1px - 16px),440px);max-height:calc(var(--h)*1px - 16px);padding:11px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+:is(#worlds,#legacy)>*{flex:none}
+#worlds strong{white-space:nowrap}
+#worlds>.row:first-child{align-items:center}
+#resume{display:flex;gap:8px;align-items:center;padding:8px;background:var(--card)}
+#resume>div{flex:1;min-width:0}
+#resume b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#retryWorlds{align-self:start}
+#oldList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#oldList .row{align-items:center;flex-wrap:wrap}
+#oldList button{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#worldsState{color:var(--amber);overflow-wrap:anywhere}
 #worldsState:empty{display:none}
-#worlds>#worldList{flex:0 1 auto;min-height:48px;overflow:auto;display:grid;gap:4px}
-#worlds[data-busy] :is(#worldList,#newWorld){opacity:.4;pointer-events:none}
+#worlds>#worldList{flex:0 1 auto;min-height:48px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#worlds>#worldList:empty{display:none}
+#worlds[data-busy] :is(#resume,#worldList,#newWorld){opacity:.4;pointer-events:none}
 .world{display:grid;gap:2px;padding:4px 8px;background:var(--card);clip-path:var(--cut)}
 .world>b{overflow:hidden;text-overflow:ellipsis}
+#worldList .world>b{white-space:nowrap}
 .world small{line-height:14px}
 .world em{font-style:normal;color:var(--red);line-height:14px}
 .world .row{justify-content:start;margin-top:2px}
@@ -376,6 +389,9 @@ button.bad:not(:disabled){color:var(--red)}
 #worldsRoom{flex:1;line-height:24px;text-align:center}
 #ask{--dw:min(272px,calc(var(--w)*1px - 16px))}
 #askBody{display:grid;gap:4px}
+#ask[data-scroll]{grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;overflow-wrap:anywhere}
+#ask[data-scroll] #askTitle{max-height:64px;overflow:auto}
+#ask[data-scroll] #askBody{min-height:0;overflow:auto;align-content:start}
 #askBody input{width:100%}
 #askButtons{justify-content:end;flex-wrap:wrap;margin-top:8px}
 

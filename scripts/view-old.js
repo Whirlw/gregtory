@@ -5,6 +5,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {decode,encode} from './png.js'
+import {iconsReady} from './icons-ready.js'
 const pose=(a,t,z,x,y)=>'pose='+[a,t,z,x,y].join()
 const REST=Math.atan2(.79,.613)
 // [名字, 网址参数, 键盘和指针操作]。pose 依次是转角、俯角、缩放、镜头中心。
@@ -15,7 +16,8 @@ const pick=async(p,name)=>{
  await p.click('#closeCraft')
 }
 export const scenes=[
- ['start-home',''],
+ ['icons','creative'],
+ ['start-home','world=start'],
  ...[[.32,REST,1,20,20],[.32,REST,.5,40,24],[.32,REST,.2,32,32],[1.7,.62,.5,30,40],[-2.2,1.4,.6,12,50],[3.9,REST,.75,55,10],[.32,REST,.5,0,0],[.32,.6,.2,60,60]].map((a,k)=>['start-pose'+k,pose(...a)]),
  ['start-up',pose(.32,REST,.5,40,24),p=>tap(p,'e','e','e','e')],
  ['start-above',pose(.9,REST,.4,40,24),p=>tap(p,'e','v')],
@@ -56,15 +58,32 @@ export async function shoot(browser,dir,only){
    const page=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:'reduce'})
    page.on('pageerror',e=>console.error(name,e.message))
    page.setDefaultTimeout(8000)
+   // 也收下没有放进界面的 16 像素小图。绘制顺序会变，按解码后的 RGBA 排序。
+   if(name==='icons')await page.addInitScript(()=>{
+    const p=HTMLCanvasElement.prototype,save=p.toDataURL
+    window.pictures=[]
+    p.toDataURL=function(...args){
+     const src=save.apply(this,args)
+     if(this.width===this.height&&[16,22,36].includes(this.width))pictures.push(src)
+     return src
+    }
+   })
    await page.goto(server.resolvedUrls.local[0]+'?'+query)
    if(name!=='lab'){await page.locator('#revision').filter({hasText:'v0 ·'}).waitFor({state:'attached'});await page.click('#pause')}
    await act?.(page)
+   if(name==='icons')await iconsReady(page)
    await page.waitForTimeout(400)
    await page.addStyleTag({content:'#ui{visibility:hidden}'})
    await page.waitForTimeout(100)
    out[name]={map:decode(await page.screenshot()),calls:await page.locator('#calls').textContent(),
     mini:await page.evaluate(()=>{const c=document.querySelector('#mini canvas');return c.width?[...c.getContext('2d').getImageData(0,0,c.width,c.height).data].join():''}),
     draft:await page.evaluate(()=>[...document.querySelectorAll('#summary,#draft p,#card,#census')].map(e=>e.textContent).join('|'))}
+   if(name==='icons'){
+    const pixels=src=>Buffer.from(decode(Buffer.from(src.split(',')[1],'base64')).data).toString('base64')
+    const all=await page.evaluate(()=>pictures),cells=await page.locator('#mintList .shot img,#craftList .shot img').evaluateAll(list=>list.map(i=>i.src))
+    assert.ok(all.length&&cells.length,'应该画出物品和机器图标')
+    out[name].icons=JSON.stringify([all.map(pixels).sort(),cells.map(pixels)])
+   }
    await page.close()
   }
  }finally{server.httpServer.close()}
@@ -77,6 +96,7 @@ export async function old(before,after='dist',only){
   const a=await shoot(browser,before,only),b=await shoot(browser,after,only),bad=[]
   for(const name in a){
    const n=differ(a[name].map,b[name].map),same=['mini','draft'].every(k=>a[name][k]===b[name][k])
+   assert.ok(a[name].icons===b[name].icons,'物品或机器图标像素不同')
    console.log(name.padEnd(14),n?'差 '+n+' 像素':'相同',same?'':'小地图或文字不同',a[name].calls+' → '+b[name].calls)
    if(n||!same){
     bad.push(name);mkdirSync('target/view',{recursive:true})

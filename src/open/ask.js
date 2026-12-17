@@ -5,11 +5,12 @@ const $=id=>document.getElementById(id)
 // 只有一个对话框，一次问一件。前一件还没答，后一件就排着，谁也不会被悄悄关掉。
 let last=Promise.resolve()
 export const ask=question=>last=last.then(()=>show(question))
-const show=({title,text,input,buttons})=>new Promise(done=>{
+const show=({title,text,input,buttons,scroll=false})=>new Promise(done=>{
  const box=$('ask'),field=input!==undefined&&Object.assign(document.createElement('input'),{value:input,maxLength:40,autocomplete:'off'})
  let value=null
  if(field)field.setAttribute('aria-label','名字')
  const end=v=>{value=v;box.close()}
+ box.toggleAttribute('data-scroll',scroll)
  $('askTitle').textContent=title
  $('askBody').replaceChildren(...[text].flat().filter(Boolean).map(t=>node('p',t)),...field?[field]:[])
  $('askButtons').replaceChildren(...buttons.map(([name,v,look])=>{
@@ -19,6 +20,7 @@ const show=({title,text,input,buttons})=>new Promise(done=>{
  // close 事件是关掉之后才来的，等它来了再接着问下一件，不然会被下一件当成自己的。
  box.onclose=()=>{box.onclose=null;done(value===null||!field?value:[value,field.value.trim()])}
  box.showModal()
+ $('askBody').scrollTop=0
  if(field){field.focus();field.select()}
 })
 // 存盘、打开、导入出的错说成玩家看得懂的话。没列的是程序自己的错，把原因带上好报告。
@@ -37,10 +39,20 @@ const words={
  moved:'别的窗口一直在改这个世界，再试一次。',stopped:'别的窗口一直在改这个世界，再试一次。',
  readonly:'这里只能看，不能改。',lost:'这个世界在另一个窗口里接着玩了。',unsaved:'太久没有存上，工厂先停住了。',
 }
+// 还没读到目录，报的是启动时的错。
+export function sayList(e){
+ if(e.code==='crash')return words.crash
+ const why=e.code==='blocked'||e.code==='quota'?words[e.code]:e.code==='worker'?'存档程序没有回应。':'请检查浏览器的存储权限。'
+ return '无法打开本机存档。'+why
+}
 const passing='暂时存不进去，正在自动重试。'
 for(const k of ['abort','closed','unknown','worker'])words[k]=passing
-const versions={scenario:'开局场景',generator:'地形生成方式',content:'内容包',version:'游戏规则',file:'文件格式'}
+const versions={scenario:'开局场景',generator:'地形生成方式',params:'地形参数',content:'内容包',version:'游戏规则',file:'文件格式'}
 export function say(e){
+ if(e.code==='record'&&!e.items&&e.key==='world'&&versions[e.why])return say({...e,code:'incompatible'})
+ if(e.items)return '这些内容缺少转换说明，或按新规则放不下。'+Object.entries(e.items).map(([k,n])=>k.split('/').at(-1)+'（'+n+' 处）').join('、')
+ if(e.code==='incompatible'&&e.why==='content')return '不认识这个世界的内容包版本，可能比游戏更新。请用对应的版本打开。'
+ if(e.code==='incompatible'&&e.why==='version')return '不认识这个存档或规则版本，可能需要更新游戏。'
  if(e.code==='incompatible')return '它用的'+(versions[e.why]??'版本')+'和这个版本的游戏不同，要用对应的版本才能打开。'
  return words[e.code]??'出错了：'+(e.message||e.code)
 }

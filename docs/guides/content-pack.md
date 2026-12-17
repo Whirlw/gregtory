@@ -3,11 +3,11 @@
 > 目的：从模板写一个数据包，加资源、机器、配方和场景实例。
 > 适用读者：内容作者。
 > 前置条件：会改 JSON；能启动开发服务。
-> 最后更新：2026-12-16
+> 最后更新：2026-12-17
 
 ## 概述
 
-数据包是纯数据，没有运行时脚本、补丁系统或存档迁移。`public/pack.json` 列出启用的包，`public/mods/<id>.json` 是包本体：`base` 是默认内容，`demo` 是编写模板。场景在 `public/workshop.json`。
+数据包是纯数据，没有运行时脚本或补丁系统。开放世界的转换表随核心一起发布。`public/pack.json` 列出启用的包，`public/mods/<id>.json` 是包本体：`base` 是默认内容，`demo` 是编写模板。场景在 `public/workshop.json`。
 
 ## 步骤
 
@@ -23,6 +23,31 @@
 - 所有定义用 `包名:本地名`，限小写英文、数字、`-` 和 `_`。只能引用本包或直接依赖中的定义。
 - 注册顺序按依赖和 ID 决定，加载顺序不影响结果。
 - 重复 ID、错误单位、槽位不足或无效模型会中止加载。
+
+## 发布开放世界内容
+
+只改名字、颜色等外观，规则指纹和包版本不变就不用加级。先保留旧定义，再改包。只在安装目录改 JSON 能试最后一步的数值变化。正式发布要更新 `crates/sim-core/src/open/releases.json`，重新构建 WASM。
+
+1. 这个数组按发布时间从早到晚排。每一项的 `packs` 是那次发布的整套 JSON，按 `public/pack.json` 取 `public/mods/<id>.json` 的内容。不要改前面的包。注册后按 ID 排序，逐包比 ID、版本和规则摘要。不要重复发布完全相同的指纹组。
+2. 在上一次发布那一项里填通向这次的 `changes`。只改数值或新增定义用空对象。键写「表名/旧 ID」。值写新 ID 表示替换，原 ID 表示同名重建，`null` 表示明确移除。机型换名要同步改配方里的 `machine`。变动占地、地面要求、端口、舱位、管道介质或删槽要声明机型。手装舱室改变方向或介质要声明舱室。旧 ID 仍在用而没有声明，升级会列出使用处数。
+3. 拆分机型可另填 `split`，按机器选中的旧配方分流，无配方用空串。没列的走普通映射。每台机器只去一个新机型。保留的配方须能在目标机上运行。移除已选配方要单列声明。资源保持单位和工具属性，生成器用的自然物和地板保留原 ID。以下是旧一级中的字段示例。
+
+```json
+{
+  "changes": {
+    "machines/demo:box": "demo:bin",
+    "machines/demo:press": "demo:press",
+    "recipes/demo:obsolete": null
+  },
+  "split": {
+    "demo:press": {"demo:roll": "demo:roller"}
+  }
+}
+```
+
+4. 追加新一级 `{"packs":[…],"changes":{}}`。用新包建一个 `start` 世界，放机器并开工，保留一份完整条目流到 `crates/sim-core/tests/data/open/release-N.jsonl`，N 是从 1 起的数组位置。用 `scripts/open-window.js` 的 `core()`，调用 `new`、`place`、`step` 后 `c.call('dump')`，连续取 `c.dump(256<<10).slice()` 到空片，按顺序拼好写入。每行是 `[键,["1","0"],值]`，按键排序，末行也带 LF。不要用压缩过的导出文件，也不要覆盖旧样档。
+5. `upgrade-1.jsonl` 是首份样档把采矿时长改成 41 Tick 后的预期结果，原生和 WASM 都逐字节对照。发布第二级时，把这组试改换成从第一级到实际新版本的转换。保留旧样档，另存升级结果，更新 `open_upgrade.rs` 和 `scripts/open.js` 的目标包、样档名和对账断言。以后每次发布都要在两端用同一个目标和预期结果。
+6. 跑 `node scripts/core.js test -p sim-core --test open_upgrade`。它核对发布末级和当前包，检查相邻版本的删除、占地、端口和介质是否有声明，逐份按原规则载入，再升到最新。给每个特殊声明补一个会用到它的用例。再跑 `node scripts/open.js upgrade` 和[界面测试](../operations/testing.md#提交前跑什么)。转换时的退款、损失和重置规则见[开放世界核心](../architecture/open-world.md#内容升级)。
 
 ## 世界的高度
 

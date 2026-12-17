@@ -178,6 +178,7 @@ struct MachineRecord {
     energy: U,
     hatches: Vec<HatchRecord>,
     machine: String,
+    paid: Option<Map<String, u32>>,
     ports: Vec<PortRecord>,
     recipe: Option<String>,
     rot: u8,
@@ -190,6 +191,7 @@ struct HatchRecord {
     at: Size,
     face: u8,
     hatch: String,
+    paid: Option<Map<String, u32>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -238,6 +240,7 @@ struct TubeRecord {
     i: u8,
     links: u8,
     pipe: String,
+    paid: Option<Map<String, u32>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -674,6 +677,28 @@ impl Content {
         stock.iter().map(slots).sum()
     }
 }
+fn paid(
+    state: &mut State,
+    key: (Pos, u8),
+    price: &super::content::Amounts,
+    paid: Option<Map<String, u32>>,
+) -> Result<(), &'static str> {
+    if let Some(items) = paid {
+        let mut amounts = vec![];
+        for (id, n) in items {
+            let r = state.content.resource(&id).ok_or("unknown")?;
+            if n == 0 || !price.iter().any(|&(k, max)| k == r && n <= max) {
+                return Err("paid");
+            }
+            amounts.push((r, n))
+        }
+        if state.world().mode == Mode::Sandbox || amounts == *price {
+            return Err("paid");
+        }
+        state.paid.insert(key, amounts);
+    }
+    Ok(())
+}
 fn machine_from<T: Terrain + ?Sized>(
     state: &mut State,
     id: Id,
@@ -698,6 +723,7 @@ fn machine_from<T: Terrain + ?Sized>(
         return Err("occupied");
     }
     grounded(&c, &Now(terrain, state.land()), kind, &cells, missing)?;
+    paid(state, (r.anchor, 6), &def.price.cost, r.paid)?;
     let mut m = Machine::new(&c, kind, r.anchor, r.rot);
     m.recipe = match &r.recipe {
         Some(id) => Some(c.recipe(id).ok_or("unknown")?),
@@ -725,6 +751,7 @@ fn machine_from<T: Terrain + ?Sized>(
     for h in r.hatches {
         let at = outer(h.at, h.face).ok_or("socket")?;
         let hatch = c.hatch(&h.hatch).ok_or("unknown")?;
+        paid(state, at, &c.hatches[hatch as usize].price.cost, h.paid)?;
         if !m.allows(&c, at, hatch) {
             return Err("socket");
         }
@@ -787,6 +814,12 @@ fn pipes_from<T: Terrain + ?Sized>(
             credit: t.credit.0,
         };
         state.set_tube(at, Some(tube));
+        paid(
+            state,
+            (at, 6),
+            &c.machines[kind as usize].price.cost,
+            t.paid,
+        )?;
     }
     Ok(())
 }

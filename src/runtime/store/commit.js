@@ -1,6 +1,6 @@
 // 写者：创建世界、取得和释放写权、把一批变化写页、封口、发布，结果未知时先查头。状态机见提交协议第 5、6 节。
 // 每个写事务都在事务里重读两份头并核对代次，事务外记住的头只用来报告，不作依据。
-import {CommitError,STORES,ZERO,canonical,checkStage,encode,initDigest,isSeq,isU,judgeHeads,nextSeq,nextU,parse,readEntry,refOf,same,samePage,stampBatch,stampHead,stampLabel,stampStage} from './codec.js'
+import {CommitError,STORES,ZERO,canonical,checkStage,encode,initDigest,isSeq,isU,judgeHeads,nextSeq,nextU,parse,readEntry,refOf,same,samePage,stampBatch,stampHead,stampHint,stampLabel,stampStage} from './codec.js'
 import {Lines,Pages,Tree,bad,concat} from './tree.js'
 import {Reader,readWorld,remains} from './restore.js'
 // 一个写事务最多带多少载荷。整批不超过它时，写页、封口、发布合成一个事务。
@@ -17,7 +17,7 @@ export function writeHeads(t,head){
  const h=stampHead(head)
  for(const i of [0,1])t.put('heads',[h.world,i],h)
  // 删掉的世界不留名字和地点。
- if(h.state==='retired')t.delete('heads',[h.world,2])
+ if(h.state==='retired')for(const i of [2,3])t.delete('heads',[h.world,i])
  return h
 }
 export const writeLabel=(t,world,label)=>t.put('heads',[world,2],stampLabel(world,label))
@@ -84,7 +84,8 @@ class Job{
  // 封口后的身份 {request,batch,prev,prevHash,seq,tick,count,digest,top}。
  sealed=null
  entry=null
- constructor(stage){
+ constructor(stage,origin){
+  this.origin=origin
   this.stage=stage
   this.init=isInit(stage)
   this.split=stage.written>0||stage.state==='sealed'
@@ -95,9 +96,10 @@ class Job{
   for(const line of this.#lines.push(chunk)){
    const {key,value}=this.tree.line(this.stage.kind==='import'?adopt(line,this.stage.world):line)
    if(key==='world'){
-    const {fault,...about}=value?readWorld(value,this.stage.world,this.stage.tick):{fault:'不能删除 world 记录'}
+    const {fault,packs,...about}=value?readWorld(value,this.stage.world,this.stage.tick):{fault:'不能删除 world 记录'}
     if(fault)throw bad(fault)
     this.#about=about
+    if(this.init&&Array.isArray(packs))this.hint=stampHint(this.stage.world,packs,this.origin)
    }
    if(key==='player')this.#player=!!value
   }
@@ -179,7 +181,7 @@ export class Writer{
   return this.head=head
  }
  // 申请批次。同一个 request 再来一次得到同一个作业，从头重发条目流即可续传；那个作业放弃之后才会得到新的。
- async begin({request,prev=null,prevHash=null,tick,count,adopt=false}){
+ async begin({request,prev=null,prevHash=null,tick,count,adopt=false,origin}){
   if(![request,tick,count].every(isU)||prev!==null&&!isSeq(prev))throw bad('批次参数不合格式')
   this.#job=null
   const stage=await again(()=>this.write(['heads','staging'],async(t,head)=>{
@@ -196,7 +198,7 @@ export class Writer{
    writeHeads(t,{...head,high})
    return putStage(t,newStage({world:this.world,job:high,epoch:this.epoch,request,kind:init?adopt?'import':'init':'batch',prev,prevHash,seq:init?ZERO:nextSeq(prev),tick,count}),true)
   }))
-  this.#job=new Job(stage)
+  this.#job=new Job(stage,origin)
   return {batch:stage.job,seq:stage.seq,written:stage.written}
  }
  get #current(){
@@ -297,6 +299,7 @@ export class Writer{
     if(s.state!=='sealed'||s.digest!==id.digest||!same(s.top,id.top))throw new CommitError('broken','作业没有封口')
     await whole(t,this.world,s.job,j.pages.refs.length,s.written,id.top)
    }
+   if(j.hint)t.put('heads',[this.world,3],j.hint)
    if(j.entry)t.add('journal',[this.world,id.seq],j.entry)
    const next=writeHeads(t,{...head,seq:id.seq,tick:id.tick,batch:id.batch,digest:id.digest,...j.about,time:String(this.now()),...j.init&&{state:'ready',root:id.top,previous:null}})
    t.delete('staging',[this.world,s.job])

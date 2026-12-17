@@ -142,6 +142,15 @@ export function judgeHeads(world,rows){
  return {head:good[0]??null,faults}
 }
 
+// 目录提示跟 S0 一起写。它不参与提交校验，坏了按没有处理。
+export const packKey=packs=>hash(canonical(packs))
+export const upgradeSource=(source,label)=>hash(canonical([source,label]))
+const isHint=shape({world:isText,packs:isHash,origin:maybe(isHash),check:isHash})
+export const stampHint=(world,packs,origin=null)=>stamp({world,packs:packKey(packs),origin},'check')
+export function readHint(world,h){
+ try{return isHint(h)&&h.world===world&&digestOf(h,'check')===h.check?h:null}catch{return null}
+}
+
 // 名签：玩家给世界起的名字和记下的地点，在 heads 仓库里另占一行 [世界,2]，不在两份头里，也不进世界的摘要。
 // 不进头，是因为头每次提交都重写，而且改它要有写权；名签随时能改，别的窗口开着这个世界也一样。它坏了就当没有，世界照样打得开。
 export const NAME=200,PLACES=200

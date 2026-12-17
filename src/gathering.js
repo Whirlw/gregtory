@@ -60,7 +60,6 @@ export function gathering(view,art,sound){
   clear()
   const s=view.chunks.spots.get(p.cell)??p.item,cue=s?.class==='wood'?p.tool?'chop':'pull':s?.hand?'dig':'mine'
   job=p;bar.hidden=false;anchor(p.cell,s)
-  const swing=p.tool?art.swing(p.tool):art.fist
   let last
   frame=0
   function tick(){
@@ -68,6 +67,7 @@ export function gathering(view,art,sound){
     if(last===job.left)return
     last=job.left;sound.cue(cue)
    }
+   const swing=p.tool?art.swing(p.tool):art.fist?.()
    canvas.hidden=!on||(!swing&&frame>=5)
    if(!canvas.hidden){
     ctx.clearRect(0,0,canvas.width,canvas.height)

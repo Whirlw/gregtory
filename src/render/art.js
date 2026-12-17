@@ -7,14 +7,14 @@ export const hasTile=name=>index.has(name)
 // 格子里图标的边长：小格子、大格子，都是一个像素对一个界面像素，和文字、边框一样粗。
 // 两张都放进格子里，由样式按 .big 显示其中一张。
 export const SHOT=[22,36]
-function picture(cls,src){
+function picture(cls,fill){
  const i=document.createElement('img')
- i.className=cls;i.alt='';i.draggable=false;i.src=src
+ i.className=cls;i.alt='';i.draggable=false;fill(i)
  return i
 }
 export function pair(set){
  const s=document.createElement('span')
- s.className='shot';s.append(...set.map(src=>picture('',src)))
+ s.className='shot';s.append(...set.map(fill=>picture('',fill)))
  return s
 }
 export async function loadArt(resources){
@@ -45,8 +45,8 @@ export async function loadArt(resources){
   const dark=((tint>>16&255)*.62<<16)|((tint>>8&255)*.62<<8)|(tint&255)*.62
   return (icons[r.icon]??icons[r.unit==='ml'?'cell':'dust']).map(([name,mode])=>[name,mode===1?tint:mode===2?dark:0xffffff])
  }
- // 界面里的物品图标由 catalog.js 用小模型画好交进来：行内用的 16 像素那张，和格子用的一对。cell 为真是放在格子里的。
+ // 界面里的物品图标由 catalog.js 登记，画好后原地补上：行内用的 16 像素那张，和格子用的一对。cell 为真是放在格子里的。
  const shots=new Map(),put=(id,small,set,swing)=>shots.set(id,{small,set,swing})
  const icon=(id,cell)=>cell?pair(shots.get(id).set):picture('icon',shots.get(id).small)
- return {texture,uv,drawn,layers,icon,put,swing:id=>shots.get(id)?.swing}
+ return {texture,uv,drawn,layers,icon,put,swing:id=>shots.get(id)?.swing?.()}
 }

@@ -235,6 +235,16 @@ impl State {
         o.raw("}");
         true
     }
+    fn write_paid(&self, o: &mut Out, at: (Pos, u8)) {
+        if let Some(cost) = self.paid.get(&at) {
+            o.raw(",\"paid\":");
+            o.map(
+                cost.iter()
+                    .map(|&(r, n)| (self.content.resources[r as usize].id.as_str(), n as u64)),
+                Out::num,
+            )
+        }
+    }
     fn write_machine(&self, id: Id, o: &mut Out) -> Option<()> {
         let c = &self.content;
         let m = self.machines().get(&id)?;
@@ -267,10 +277,12 @@ impl State {
             o.num(face as u64);
             o.raw(",\"hatch\":");
             o.id(&c.hatches[hatch as usize].id);
+            self.write_paid(o, (at, face));
             o.raw("}")
         });
         o.raw(",\"machine\":");
         o.id(&def.id);
+        self.write_paid(o, (m.anchor, 6));
         o.raw(",\"ports\":");
         o.list(&m.ends, |o, (&(at, face), e)| {
             within(o, at);
@@ -320,6 +332,7 @@ impl State {
             o.num(i as u64);
             o.raw(",\"links\":");
             o.num(t.links as u64);
+            self.write_paid(o, (page.cell(i).unwrap(), 6));
             o.raw(",\"pipe\":");
             o.id(&self.content.machines[t.kind as usize].id);
             o.raw("}")

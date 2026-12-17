@@ -88,7 +88,7 @@ WASM 中途出错停下时，世界可能只改了一半。`Game` 以 `crash` �
 | `compact`、`collect`、`pause` | —；—；`on` | 马上压实、马上回收、让后台维护停一停 |
 | `records` | `world,from` | 和 `load` 同样的回应，读任意边界 |
 | `branch` | `world,from,to` | 搬成新世界，返回它的 S0 |
-| `list`、`remove`、`tidy` | —；`world,force`；— | 世界目录、删除、收拾没删完和没建完的 |
+| `list`、`remove`、`tidy` | 可选的包指纹列表；`world,force`；— | 世界目录、删除、收拾没删完和没建完的 |
 | `diagnose` | `world` | 诊断结果，见[损坏](#损坏) |
 
 `from` 是 `{job}`（导出）、`{name}`（书签）、`{seq}`、`{root,seq}`（诊断给出的边界）或者 `{}`（最近的提交）。
@@ -295,13 +295,23 @@ WASM 中途出错停下时，世界可能只改了一半。`Game` 以 `crash` �
 
 `type` 是 `head`、`conflict`、`headless`、`final`、`journal`、`chain`、`manifest`、`index`、`root`、`span`、`data`、`record`、`staging`。没有发布的作业描述坏了不影响状态。
 
-诊断只看字节。记录合不合规则由 `survey` 回答：它把 `paths` 或 `choices` 拿给一个新的 WASM 世界试载，不合规矩就折半找到第一批出问题的，停在它前面。版本或内容包不符是 `incompatible`，记录本身没有坏。
+诊断只看字节。记录合不合规则由 `survey` 回答：它把 `paths` 或 `choices` 拿给一个新的 WASM 世界试载，不合规矩就折半找到第一批出问题的，停在它前面。能转换的边界另带 `upgrade` 预览。无法转换的版本或内容包是 `incompatible`，记录本身没有坏。
 
-恢复副本就是 `branch(world,reach)`：先完整核对一遍，再占新 ID、写成新世界。原来的库不改一个字节，也不会被自动删除。
+同版恢复副本用 `branch(world,reach)`：先完整核对一遍，再占新 ID、写成新世界。原来的库不改一个字节，也不会被自动删除。
+
+## 内容升级副本
+
+`Game.open` 先只读载入，成功后才申请写权。申请期间提交有变化就再载入。世界列表用 `list({packs})` 传入当前内容包。`Shelf` 用 WASM 算一次包指纹列表，存储 Worker 扫头时一并读出[目录提示](open-world-commit.md#heads)。旧世界缺少提示或提示校验失败时，每轮最多并行查八个快照，沿索引最右侧读 `world`，不回写。打开时照常核对整条链。
+
+包指纹不同就返回 `upgrade:true`。原世界的 ID、提交序号、摘要和名签与当前版本某个副本的来源相符时，还返回副本 ID `copy`。原卡片同时显示「需要升级」和「已有升级副本」。继续按钮和卡片共用打开动作，都要预览和确认。进了可写的副本才把继续记录换成副本 ID。
+
+`survey`、`Shelf.upgrade` 和文件导入都用临时 WASM 世界的 `upgrade` 命令。版本相同就照常载入。旧包见[转换规则](open-world.md#内容升级)。没有声明的使用处数在 `items`。恢复点用 `from:{name}`，损坏恢复用 `from:{root,seq}`，都直接从选中的边界转换。
+
+第一次返回 `{upgrade,token}`。确认时带回 `confirm:token`，重新核对来源、转换后世界摘要、变化清单和名签。来源是原世界 ID、提交序号和摘要，文件用解压后条目流的摘要。确认码不符就报 `moved`。通过后从 WASM 的 `dump` 分片写入 `plant`，让存储层改 ID、重排修订、原子发布 S0。副本 ID 用确认码和从零开始的序号。撞到已发布的副本就返回它，仍在建的报忙，中断的由 `tidy` 收走，已作废的 ID 跳过。重试不会替换已经玩过的进度。
 
 ## 世界目录和搬家
 
-`list()` 扫一遍头，按场景、模式、最近保存的时间排。坏了的世界也在里面，`damaged` 为真，字段可能缺。列的时候顺手收拾删到一半的和没建完的世界。
+`list(packs)` 扫一遍头，按场景、模式、最近保存的时间排。坏了的世界也在里面，`damaged` 为真，字段可能缺。列的时候顺手收拾删到一半的和没建完的世界。
 
 世界的名字和记住的地点在[名签](open-world-commit.md#heads)里，跟着世界走：`list` 带 `name`，`branch` 抄一份过去，导出写进文件，导入读回来。名签坏了或者没有，`name` 是空的，界面显示「没有名字的世界」。
 
@@ -344,9 +354,9 @@ WASM 中途出错停下时，世界可能只改了一半。`Game` 以 `crash` �
 
 1. 看文件大小和末尾的描述，场景不认识就拒绝。
 2. 从头读一遍，核对摘要和限额，同时喂给一个临时的 WASM 世界，读完试载。正在玩的世界不受影响。
-3. 通过之后再读第二遍，边核对边用 `plant` 写成一个新 ID 的世界，最后一步才出现在目录里。两遍之间文件变了，第二遍会发现。
+3. 需要升级的文件先预览，确认后再读文件转换，走[升级副本](#内容升级副本)。同版文件通过之后再读第二遍，边核对边用 `plant` 写成一个新 ID 的世界，最后一步才出现在目录里。两遍之间文件变了，第二遍会发现。
 
-读两遍是因为摘要要读到最后才知道对不对，而在那之前不该往库里写，也不该把整个文件留在内存里。新世界和原来的世界除了 ID 和记录的修订，逐字节相同。
+读两遍是因为摘要要读到最后才知道对不对，而在那之前不该往库里写，也不该把整个文件留在内存里。同版导入的新世界和原来的世界除了 ID 和记录的修订，逐字节相同。
 
 | 限额 | 数值 |
 | --- | --- |
@@ -399,8 +409,9 @@ WASM 中途出错停下时，世界可能只改了一半。`Game` 以 `crash` �
 | `unexport` | `job` | 解除一个没结束的导出，`job` 来自 `about` 的 `exports` |
 | `backup` | — | 该不该提醒导出的依据，见下 |
 | `peek` | `file` | 只看描述，不核对全文 |
-| `import` | `file,packs,scenarios,name` | `name` 在文件里没有名字时用。`scenarios` 是这个版本认识的场景 `{场景 ID:{slots,land}}`。返回 `{world,seq,tick,about}`。途中有 `{id,progress}`，从 0 到 1 |
-| `list`、`remove` | —；`world,force` | 世界目录、删除。`remove` 不能恢复，先问玩家 |
+| `upgrade` | `world,from,packs,scenario,slots,land,confirm` | 预览或确认升级，见[内容升级副本](#内容升级副本) |
+| `import` | `file,packs,scenarios,name,confirm` | `name` 在文件里没有名字时用。`scenarios` 是这个版本认识的场景 `{场景 ID:{slots,land}}`。返回 `{world,seq,tick,about}`。途中有 `{id,progress}`，从 0 到 1 |
+| `list`、`remove` | `packs` 可省略；`world,force` | 世界目录传入内容包才带升级提示。`remove` 不能恢复，先问玩家 |
 | `measure` | `world` | 这个世界的日志和页一共多少字节。要把数据翻一遍，列表先显示出来再一个个补 |
 | `diagnose`、`survey` | `world`；`world,paths,packs,scenario,slots,land` | 查哪里坏了、能恢复到哪里，见[损坏](#损坏) |
 
@@ -414,6 +425,7 @@ WASM 中途出错停下时，世界可能只改了一半。`Game` 以 `crash` �
 | `asleep`、`closing` | 页面藏着、正在存最后一次 |
 | `still` | 世界静止，`speed` 不是 0 时 Tick 也不走。下一条有用的命令之后从原来的 Tick 继续 |
 | `writing` | 为假就是只读 |
+| `undo` | 沙盒有撤销历史。只在内存里，重新打开后为假。撤销时仍要检查设备库存和运行状态 |
 | `saved` | 最近确认存好的 `{seq,tick}` |
 | `pending` | 正在存或者有变化等着存。停下以后，最后一批的下落查清了就是假 |
 | `unsaved` | 内存里有库里没有的东西。**有没有一段没存上只看它**，在离开、关页、被接管时都一样。停下以后一直为真，说明这部分只剩从内存导出一条路 |

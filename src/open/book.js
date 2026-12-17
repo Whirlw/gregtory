@@ -2,6 +2,11 @@
 // 模式、名字和地点跟着世界存在 IndexedDB 里，见 runtime/store/codec.js 的名签。
 // 每次现读现写：两个窗口可能同时改不同的世界。旧游戏的键（factory.local.v1 开头的）一律不碰。
 const KEY='factory.open.v1',BAR='factory.open.v1.'
+// 只记最后一次能写的世界。名字、模式和保存时间都从目录现查。
+const LAST='factory.open.last.v1'
+export function last(){try{return localStorage.getItem(LAST)}catch{return null}}
+export function rememberLast(world){try{localStorage.setItem(LAST,world)}catch{}}
+export function clearLast(world){try{if(last()===world)localStorage.removeItem(LAST)}catch{}}
 const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
 const read=()=>{try{const all=JSON.parse(localStorage.getItem(KEY));return isMap(all)?all:{}}catch{return {}}}
 const put=all=>{try{localStorage.setItem(KEY,JSON.stringify(all))}catch{}}
@@ -17,6 +22,7 @@ export function jot(world,change){const all=read();all[world]={...isMap(all[worl
 // 手持栏和库存的排法，一个世界一份，bag.js 在后面接 .bar。
 export const barOf=world=>BAR+world
 export function forget(world){
+ clearLast(world)
  const all=read()
  delete all[world];put(all)
  try{localStorage.removeItem(barOf(world)+'.bar')}catch{}

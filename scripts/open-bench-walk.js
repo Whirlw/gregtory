@@ -15,7 +15,7 @@ export async function walk(b,{url,out,say}){
  const spot=(box,text)=>ev(([box,text])=>{
   for(const e of document.querySelectorAll(box)){
    const r=e.getBoundingClientRect(),name=e.getAttribute('aria-label')??''
-   if(!r.width||e.disabled||text&&!name.startsWith(text)&&!e.textContent.trim().startsWith(text))continue
+   if(!r.width||e.disabled||e.closest('[inert]')||text&&!name.startsWith(text)&&!e.textContent.trim().startsWith(text))continue
    e.scrollIntoView({block:'nearest'});const q=e.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]
   }
  },[box,text])
@@ -51,7 +51,7 @@ export async function walk(b,{url,out,say}){
   if(bad.length)notes.push(what+' 出屏：'+bad.slice(0,4).join('；'))
  }
  const notes=[],shot=async name=>writeFileSync(out+'phone-'+name+'.png',await tab.shot())
- const step=async(name,f)=>{const t=performance.now();let r;try{r=await f()}catch(e){await shot('没做成').catch(()=>{});throw Error(name+'：'+e.message)}say(`  ${name}：好${r?'，'+r:''}（${((performance.now()-t)/1000).toFixed(1)} 秒）`)}
+ const step=async(name,f)=>{const t=performance.now();let r;try{r=await f();assert.equal(await ev(()=>visualViewport.scale),1,'整页被浏览器放大了')}catch(e){await shot('没做成').catch(()=>{});throw Error(name+'：'+e.message)}say(`  ${name}：好${r?'，'+r:''}（${((performance.now()-t)/1000).toFixed(1)} 秒）`)}
  const create=async(name,mode)=>{
   await tab.goto(url+'/?worlds=');await until(()=>visible('newName'),'世界列表')
   await ev(name=>{for(const [id,v] of [['newName',name],['newSeed','42']]){const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}},name)

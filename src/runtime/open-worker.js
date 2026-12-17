@@ -37,7 +37,8 @@ const ops={
  export:({world,name,from=name===undefined?{}:{name},...options},more)=>world===undefined?game.export({name,...sink(options),...more}):shelved().export(world,{from,...sink(options),...more}),
  peek:({file})=>peek(file),
  import:({file,...options},more)=>shelved().import(file,{...options,...more}),
- list:()=>shelved().list(),
+ list:({packs})=>shelved().list(packs),
+ upgrade:options=>shelved().upgrade(options),
  measure:({world})=>shelved().measure(world),
  remove:({world,force})=>shelved().remove(world,{force}),
  diagnose:({world})=>shelved().diagnose(world),
@@ -104,7 +105,7 @@ async function run({id,op,args}){
   // 命令已经回应过了，取包出的错不归它：另起一步，没人接住就到页面的 onerror。
   queueMicrotask(look)
  }catch(e){
-  const {message,code,reason,missing,key,why,place,published,about}=e
-  self.postMessage({id,error:{message,code:code??reason??'crash',missing,key,why,place,published,about}})
+  const {message,code,reason,missing,key,why,place,published,about,items}=e
+  self.postMessage({id,error:{message,code:code??reason??'crash',missing,key,why,place,published,about,items}})
  }finally{controls.delete(id)}
 }

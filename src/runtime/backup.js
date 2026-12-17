@@ -1,12 +1,13 @@
 // 导出和导入的流程，还有不用先打开世界的那些事（目录、诊断、分支）。文件格式在 file.js，数据库在 store/，
 // 规则一侧只通过 core() 给的临时 WASM 世界试载，碰不到正在玩的那个。
-import {CommitError,blank,relabel} from './store/codec.js'
+import {hash,Hasher} from './store/hash.js'
+import {CommitError,blank,canonical,relabel,upgradeSource} from './store/codec.js'
 import {candidate} from './store/worlds.js'
 import {LIMITS,pack,peek,unpack} from './file.js'
 // 换了快照、存储 Worker 没了、被接管，都从头再写一份。
 const TRIES=6,AGAIN=['moved','stopped','gone','worker','unknown','closed','blocked','abort','lost']
 // 记录没坏，是规则、内容包、场景或生成器对不上。
-export const VERSIONS=['version','content','scenario','generator']
+export const VERSIONS=['version','content','scenario','generator','params']
 const PART=4<<20
 
 // 文件写到哪里。open() 从头开始写一份，返回 {write(字节),done(),drop()}：done 兑现成这份文件，drop 丢掉写了一半的。
@@ -76,20 +77,52 @@ export const dump=(core,{rest,...options})=>write(async chunk=>{
  return {seq:null,tick,count}
 },options)
 
+// 预览和确认都从同一边界试载。确认码也用来找发布后丢了回执的副本，不能覆盖玩家后来玩的进度。
+// 作废的 ID 不复用。相同输入的并发创建争同一个 ID，只有赢家能发布。
+async function upgraded(store,c,report,source,label,confirm,signal){
+ const token=hash(canonical([source,c.call('digest'),report,label]))
+ if(!confirm)return {upgrade:report,token}
+ if(confirm!==token)throw new CommitError('moved')
+ const prefix='u'+token+'-',origin=source.length===3?upgradeSource(source,label):null
+ const chunks=function*(){
+  c.call('dump')
+  for(let b;(b=c.dump(256<<10)).length;){stopped(signal);yield b.slice()}
+ }
+ const {tick,count}=c.call('dump')
+ for(let i=0;;i++){
+  stopped(signal)
+  const world=prefix+i
+  try{return await store.plant(world,{tick,count,chunks,label,upgrade:true,origin})}
+  catch(e){
+   if(e.code!=='taken')throw e
+   // 上次中断在发布之前，清掉还没做完又没人写的。还在写就让玩家稍后再来。
+   await store.tidy()
+   const old=(await store.list()).find(w=>w.world===world)
+   if(!old)continue
+   if(old.damaged)throw new CommitError('damaged')
+   if(old.state!=='ready')throw new CommitError('busy')
+   return {world,seq:old.seq,tick:old.tick,existing:true}
+  }
+ }
+}
 // 从文件建一个新世界。先从头读一遍，核对摘要、在临时的 WASM 世界里试载；都通过了再读第二遍，边核对边写进库，最后一步才出现在目录里。
 // packs 同 open，scenarios 是认识的场景 {场景 ID:{slots,land}}。名签用文件里的，里面没有名字就叫 name。返回 {world,seq,tick,about}，原有的世界都不动，之后用 open 打开。
-export async function take(store,core,file,{packs,scenarios,name,limits=LIMITS,signal,progress=()=>{}}){
+export async function take(store,core,file,{packs,scenarios,name,confirm,limits=LIMITS,signal,progress=()=>{}}){
  const about=await peek(file,limits),{scenario}=about.world,total=file.size*2,label=relabel(about.label??blank(),about.label?.name?{}:{name})
  const refuse=(why,message)=>{throw new CommitError('incompatible',message,{why,about})}
  if(!Object.hasOwn(scenarios,scenario))refuse('scenario','不认识的场景 '+scenario)
  const pass=async function*(before){for await(const b of unpack(file,about,{limits,seen:at=>progress((before+at)/total)})){stopped(signal);yield b}}
  {
-  const c=core()
-  for await(const b of pass(0))c.feed(b)
-  try{c.call('load',{packs,scenario,...scenarios[scenario]})}
+  const c=core(),sum=new Hasher()
+  for await(const b of pass(0)){c.feed(b);sum.update(b)}
+  try{
+   const report=c.call('upgrade',{packs,scenario,...scenarios[scenario]})
+   if(confirm&&!report)throw new CommitError('moved')
+   if(report)return {...await upgraded(store,c,report,['file',sum.finish()],label,confirm,signal),about}
+  }
   catch(e){
    if(!e.code)throw new CommitError('crash','试载时规则一侧停下了：'+e.message)
-   if(e.code==='record'&&e.key==='world'&&VERSIONS.includes(e.why))refuse(e.why,'版本不符：'+e.why)
+   if(e.code==='record'&&e.key==='world'&&VERSIONS.includes(e.why))throw new CommitError('incompatible','版本不符',{why:e.why,items:e.items,about})
    // 只是地形还没载入，记录本身没有问题。
    if(!(e.code==='record'&&e.missing?.length))throw e
   }
@@ -106,7 +139,20 @@ export class Shelf{
  #core
  #busy=false
  constructor({store,core}){this.#store=store;this.#core=core}
- list(){return this.#store.list()}
+ list(packs){return this.#store.list(packs&&this.#core().call('packs',{packs}))}
+ async upgrade({world,from={},packs,scenario,slots,land,confirm}){
+  if(this.#busy)throw new CommitError('busy')
+  this.#busy=true
+  try{
+   const c=this.#core(),store=this.#store
+   const {seq,digest}=await store.records(world,from,b=>c.feed(b))
+   const report=c.call('upgrade',{packs,scenario,slots,land})
+   if(confirm&&!report)throw new CommitError('moved')
+   if(!report)return null
+   const label=await store.label(world)
+   return await upgraded(store,c,report,[world,seq,digest],label,confirm)
+  }finally{this.#busy=false}
+ }
  measure(world){return this.#store.measure(world)}
  about(world){return this.#store.about(world)}
  diagnose(world){return this.#store.diagnose(world)}

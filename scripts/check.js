@@ -1,5 +1,6 @@
 import {preview} from 'vite'
 import {chromium} from 'playwright'
+import {iconsReady} from './icons-ready.js'
 import assert from 'node:assert/strict'
 import {validateModel} from '../src/content/validate.js'
 import demo from '../public/mods/demo.json' with {type:'json'}
@@ -8,7 +9,7 @@ for(const bad of [{size:[1,1,-1]},{center:[4,4,4]},{color:'red'},{shape:'script'
  assert.throws(()=>validateModel({...model,parts:[{...model.parts[0],...bad}]}))
 }
 assert.throws(()=>validateModel({...model,parts:Array(33).fill(model.parts[0])}))
-const server=await preview({preview:{host:'127.0.0.1',port:5192}})
+const server=await preview({build:{outDir:process.env.FACTORY_DIST??'dist'},preview:{host:'127.0.0.1',port:5192}})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  // 减少动态效果：动画开关默认关，流体和闪灯停在第 0 跳，截图（随提交）每次一样。
@@ -20,7 +21,7 @@ try{
  await p.goto(server.resolvedUrls.local[0]+'?world=workshop')
  const version=n=>p.locator('#revision').filter({hasText:'v'+n+' ·'}).waitFor({state:'attached'})
  await version(0)
- const snap=async name=>{await p.waitForTimeout(250);await p.screenshot({path:'previews/'+name+'.jpg',quality:85})}
+ const snap=async name=>{await iconsReady(p);await p.waitForTimeout(250);await p.screenshot({path:'previews/'+name+'.jpg',quality:85})}
  await snap('framework')
  // 保存、读档和产线实验在菜单里，用完收起，不挡地图。
  const menu=async(id,how='click')=>{await p[how]('#openMenu');await p[how](id);await p[how]('#closeMenu')}
@@ -328,6 +329,7 @@ try{
  await rows('发电机,燧石镐,青铜扳手,,青铜锯,青铜锉,青铜锤,原木,铜锭,锡锭')
  await rows('木板,,原木',10,13)
  // 空手点石堆：工具不对也照采，提示要 10 倍时间，进度条变色，库存不变。石堆在占地里错开了一点，点哪堆就采哪堆，进度条要落在指针附近。
+ await iconsReady(p)
  // 放在最后：这一份要采 30 秒，采完的提示会盖掉别的提示。
  const rock=[1510,325]
  await p.mouse.click(...rock)

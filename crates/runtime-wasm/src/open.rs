@@ -207,11 +207,60 @@ fn run(mut cmd: Value, world: &mut Option<World>) -> Result<Value, Value> {
             *world = Some(World::new(sim, land));
             return Ok(Value::Null);
         }
-        "load" => {
+        "packs" => return Ok(json!(content(&mut cmd)?.packs)),
+        "load" | "upgrade" => {
             let feed = FEED.take();
             let content = content(&mut cmd)?;
             let (scenario, slots): (String, u64) = (get!(cmd, "scenario"), get!(cmd, "slots"));
             let records = records(&feed).ok_or_else(|| no("lines"))?;
+            if op == "upgrade" {
+                if let Some((_, text)) = records.iter().find(|r| r.0 == "world") {
+                    let fail = |why| {
+                        damaged(Damage {
+                            key: "world".into(),
+                            why,
+                            missing: vec![],
+                        })
+                    };
+                    let header: Value = serde_json::from_slice(text).map_err(|_| fail("form"))?;
+                    // A later format can carry fields our strict decoder has never seen.
+                    if header["format"].as_u64().is_some_and(|v| v > FORMAT as u64)
+                        || header["rules"].as_u64().is_some_and(|v| v > RULES as u64)
+                    {
+                        return Err(fail("version"));
+                    }
+                    if header["packs"] != json!(content.packs) {
+                        let g = Generator::of(text).map_err(fail)?;
+                        let make = |c: &Content| -> Result<Box<dyn Terrain>, &'static str> {
+                            if let Some(land) =
+                                drawn(&mut cmd.clone(), c).map_err(|_| "generator")?
+                            {
+                                return Ok(Box::new(land));
+                            }
+                            ground(c, &g)
+                        };
+                        let releases: Vec<Release> =
+                            serde_json::from_str(RELEASES).map_err(|_| fail("content"))?;
+                        let result = Sim::upgrade(
+                            content.clone(),
+                            &scenario,
+                            slots,
+                            &records,
+                            &releases,
+                            make,
+                        );
+                        let (sim, report) = result.map_err(|e| match e {
+                            UpgradeError::Damage(d) => damaged(d),
+                            UpgradeError::Unknown => fail("content"),
+                            UpgradeError::Blocked(items) => {
+                                json!({"error":"record","key":"world","why":"content","items":items})
+                            }
+                        })?;
+                        *world = Some(World::new(sim, make(&content).map_err(fail)?));
+                        return Ok(json!(report));
+                    }
+                }
+            }
             let land: Box<dyn Terrain> = match drawn(&mut cmd, &content)? {
                 Some(land) => Box::new(land),
                 None => {
@@ -440,7 +489,7 @@ pub extern "C" fn open_call() -> usize {
             reply["now"] = json!({
                 "tick":Id(sim.tick()),"dirty":s.dirty,"change":Id(s.change),"bytes":s.bytes,
                 // None at rest: then a step does nothing and the clock can be stopped.
-                "pending":sim.pending().map(Id)
+                "pending":sim.pending().map(Id),"undo":sim.has_undo()
             });
         }
         reply

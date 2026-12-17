@@ -3,13 +3,17 @@
 > 目的：说明本地存档保存什么、载入时重建什么、什么情况下拒绝载入，以及和存档分开存的本机设置。
 > 适用读者：改存档或模拟状态的开发者。
 > 前置条件：读过[模拟核心](../architecture/sim-core.md)。
-> 最后更新：2026-12-16
+> 最后更新：2026-12-17
 
 ## 位置
 
 - 浏览器：`localStorage` 键 `factory.local.v1`，当前浏览器、当前站点各一份。「保存」覆盖它，「读档」手动载入。
 - 每个场景一份，键跟着场景名走：上面是沙盒车间（`?world=workshop`）的键，其余场景存在 `factory.local.v1.名字`，默认进的开局地图是 `factory.local.v1.start`。创造模式（`?creative`）在后面再接 `.creative`，如 `factory.local.v1.start.creative`，不碰正常那份；存档内容没有区别。
 - 桌面版：同样的键，存在 `%LOCALAPPDATA%\Gregtory` 的 WebView2 数据里，和浏览器版互不相通。
+
+世界列表的「旧游戏与存档」或 `?legacy=saves` 打开旧场景选择页。林缘试摆（`?showcase`）用 `factory.local.v1.showcase`。选择页只查键名，排除手持栏的 `.bar`。有键也可能读不进，兼容性由原场景读档时检查。进入场景后先从「菜单」点「读档」，直接保存会覆盖进度。
+
+开放世界用单独的 IndexedDB，不读写旧存档，不迁移。继续记录 `factory.open.last.v1` 只存世界 ID，清掉不影响世界。浏览器、PWA 和桌面版只能看见自己所在存储环境里的存档。
 
 ## 本机设置
 

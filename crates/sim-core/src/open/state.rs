@@ -33,6 +33,8 @@ pub(super) struct World {
 // the old value is still readable. The fields are private to keep it that way.
 pub(super) struct State {
     pub content: Arc<Content>,
+    // Upgraded buildings whose refundable cost is below today’s price. Face 6 is the building itself.
+    pub paid: Map<(Pos, u8), super::content::Amounts>,
     world: World,
     player: Player,
     land: Land,
@@ -65,6 +67,7 @@ impl State {
     // Nothing here is marked changed: a new or loaded world is what its records say.
     pub fn new(content: Arc<Content>, world: World, player: Player) -> Self {
         Self {
+            paid: Map::new(),
             census: vec![0; content.machines.len()],
             content,
             world,
@@ -93,6 +96,13 @@ impl State {
         for id in all.map(|d| d.0).collect::<Vec<_>>() {
             self.wake(id)
         }
+    }
+    pub fn refund<'a>(
+        &'a self,
+        at: (Pos, u8),
+        price: &'a super::content::Amounts,
+    ) -> &'a super::content::Amounts {
+        self.paid.get(&at).unwrap_or(price)
     }
     pub fn world(&self) -> &World {
         &self.world
@@ -215,6 +225,10 @@ impl State {
         let m = self.machines.remove(&id).unwrap();
         self.stirred.remove(&id);
         self.count(m.kind, -1);
+        self.paid.remove(&(m.anchor, 6));
+        for key in m.mounts.keys() {
+            self.paid.remove(key);
+        }
         for at in self.cells(&m) {
             self.space.free(at)
         }
@@ -226,6 +240,7 @@ impl State {
         let was = self.space.tube(at).map(|t| t.kind);
         let now = tube.map(|t| t.kind);
         if was != now {
+            self.paid.remove(&(at, 6));
             was.into_iter().for_each(|k| self.count(k, -1));
             now.into_iter().for_each(|k| self.count(k, 1))
         }

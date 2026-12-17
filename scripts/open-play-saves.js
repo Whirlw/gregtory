@@ -181,10 +181,25 @@ export default {
   assert.ok(await download(page,()=>page.click('#keepOut'),'导出没做完的也能导出'));await says(page,'message','已导出');await page.locator('#addPoint:enabled').waitFor()
   for(let n=8;n--;){await jobs.first().getByRole('button',{name:'清掉'}).click();await until(async()=>await jobs.count()===n,'清掉一个');await page.locator('#addPoint:enabled').waitFor()}
   assert.deepEqual((await page.evaluate(()=>wild.remote.call('about'))).exports,[])
-  // 换了内容包的版本打开、导入，说清楚是哪样不同，存档不动。
+  // 内容包只改生产时间。取消不写，确认后能玩，旧文件也要确认。
   await leave(page);await page.route(/mods\/base\.json/,async route=>{const r=await route.fetch(),p=await r.json();p.recipes[0].duration_ticks++;await route.fulfill({response:r,json:p})})
-  await page.reload();await card(page,'底子').waitFor();const n=await page.locator('.world').count();assert.ok(n>5);await card(page,'底子').getByRole('button',{name:'打开'}).click();await says(page,'askBody','它用的内容包和这个版本的游戏不同');await answer(page,'知道了');await card(page,'底子').waitFor()
-  await page.setInputFiles('#worldFile',OUT+'底子.gregtory');await says(page,'worldsState','它用的内容包和这个版本的游戏不同');await card(page,'底子').waitFor();assert.equal(await page.locator('.world').count(),n)
+  await page.reload()
+  const old=card(page,'底子').filter({hasText:'需要升级'})
+  await old.waitFor()
+  const n=await page.locator('#worldList .world').count()
+  assert.ok(n>5)
+  await old.getByRole('button',{name:'打开'}).click()
+  await says(page,'askBody','原世界和恢复点都保留')
+  await says(page,'askBody','配方')
+  await answer(page,'取消');await old.waitFor()
+  assert.equal(await page.locator('#worldList .world').count(),n)
+  await old.getByRole('button',{name:'打开'}).click();await answer(page,'升级副本')
+  await settled(page);assert.ok(await inspect(page,at));await leave(page)
+  await old.waitFor()
+  assert.equal(await page.locator('#worldList .world').count(),n+1)
+  await page.setInputFiles('#worldFile',OUT+'底子.gregtory');await says(page,'askBody','原文件留着不动')
+  await answer(page,'升级副本');await says(page,'worldsState','已导入')
+  await until(async()=>await page.locator('#worldList .world').count()===n+2,'导入的升级副本列在目录里')
   await context.close()
  },
  // 两个页面开同一个世界：后来的只读，接管以后先来的停下，没存上的那一段说得出来、导得出来。
@@ -374,7 +389,7 @@ export default {
  // 进开放世界玩一圈，旧游戏的存档一个字节都不变，回来还是原来那个场景；没保存的先问。
  async 从旧游戏过来(){
   const context=await fresh(),page=await open(context,'world=workshop')
-  const ready=()=>page.waitForFunction(()=>/v\d/.test(document.getElementById('revision').textContent))
+  const ready=()=>page.waitForFunction(()=>/v\d/.test(document.getElementById('revision')?.textContent))
   const go=async()=>{if(!await page.locator('#menu').isVisible())await page.click('#openMenu');await page.click('#openWorlds')}
   const old=()=>page.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith('factory.local')).sort()))
   await ready();await go();await says(page,'worldList','还没有世界')

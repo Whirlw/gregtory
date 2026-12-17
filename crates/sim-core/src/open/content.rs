@@ -19,6 +19,7 @@ pub type Kind = u16;
 // recipes bound to each other.
 pub struct Content {
     pub packs: Vec<PackId>,
+    pub(super) definitions: Map<String, Value>,
     pub(super) resources: Vec<Resource>,
     pub(super) machines: Vec<Machine>,
     pub(super) recipes: Vec<Recipe>,
@@ -173,16 +174,25 @@ impl Content {
             parsed.push(pack);
         }
         let registry = json!(Registry::load(parsed)?);
+        let mut definitions = Map::new();
         let packs = versions
             .into_iter()
             .map(|(id, version)| {
-                let hash = hash(canonical(&rules(&registry, &id)).as_bytes());
+                let rules = rules(&registry, &id);
+                for (section, all) in rules.as_object().unwrap() {
+                    for (key, value) in all.as_object().unwrap() {
+                        definitions.insert(format!("{section}/{key}"), value.clone());
+                    }
+                }
+                let hash = hash(canonical(&rules).as_bytes());
                 PackId { hash, id, version }
             })
             .collect();
         let source: source::Registry =
             serde_json::from_value(registry).map_err(|e| e.to_string())?;
-        Ok(Arc::new(Self::bind(packs, source)))
+        let mut c = Self::bind(packs, source);
+        c.definitions = definitions;
+        Ok(Arc::new(c))
     }
     // The registry has been checked by now: every id it names exists.
     fn bind(packs: Vec<PackId>, source: source::Registry) -> Self {
@@ -403,6 +413,7 @@ impl Content {
             .collect();
         Self {
             packs,
+            definitions: Map::new(),
             machines,
             recipes,
             hatches,

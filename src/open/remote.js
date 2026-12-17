@@ -1,6 +1,9 @@
 // 模拟 Worker 在页面这一侧：命令变成 Promise，状态、视口的包和钟各走各的回调。协议见 docs/architecture/open-world-store.md 的「给界面的接口」。
 export function createRemote(on={}){
- const worker=new Worker(new URL('../runtime/open-worker.js',import.meta.url),{type:'module'}),calls=new Map()
+ let worker
+ try{worker=new Worker(new URL('../runtime/open-worker.js',import.meta.url),{type:'module'})}
+ catch{throw Error('无法启动游戏核心。')}
+ const calls=new Map()
  let next=0,dead=null,bury
  // Worker 死了就以原因失败，等别的消息的人拿它一起等。
  const death=new Promise((_,no)=>bury=no)

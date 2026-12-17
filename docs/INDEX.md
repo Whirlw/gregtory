@@ -80,6 +80,8 @@
 - [ADR-0022：工具按种类和材料展开；工具不对时采集白费](decisions/0022-tool-kinds-and-materials.md)
 - [ADR-0023：物品图标用小模型渲染，GTR 贴图只当参考和占位](decisions/0023-item-models.md)
 - [ADR-0024：开放世界用并列的新内核和分批提交的存档，先留在试验入口](decisions/0024-open-world-kernel-and-trial-entry.md)
+- [ADR-0025：开放世界按发布顺序升级内容，确认后另存副本](decisions/0025-open-world-content-upgrades.md)
+- [ADR-0026：世界列表作为将来的首页，保留旧游戏与存档](decisions/0026-world-list-and-legacy-entry.md)
 
 ## 游戏设计（design/）
 

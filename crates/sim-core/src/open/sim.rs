@@ -340,9 +340,13 @@ impl Sim {
                 let def = &c.machines[kind as usize];
                 self.state.player().fits(c, tool, def.class)?;
                 worn = true;
-                bill.add(&def.price.cost, -1);
-                for (_, hatch) in self.find(at.into()).iter().flat_map(|(_, m)| m.mounted(c)) {
-                    bill.add(&c.hatches[hatch as usize].price.cost, -1)
+                bill.add(self.state.refund((at, 6), &def.price.cost), -1);
+                for (face, hatch) in self.find(at.into()).iter().flat_map(|(_, m)| m.mounted(c)) {
+                    bill.add(
+                        self.state
+                            .refund(face, &c.hatches[hatch as usize].price.cost),
+                        -1,
+                    )
                 }
             }
             // Building over the same thing is refused for being in the way, not for its price.
@@ -360,6 +364,9 @@ impl Sim {
             Owner::Pipe => self.state.space().tube(at).map(|t| t.kind),
             Owner::Machine(id) => Some(self.state.machines()[&id].kind),
         }
+    }
+    pub fn has_undo(&self) -> bool {
+        !self.history.is_empty()
     }
     // Take back the last batch. What it took away returns as it was, under the same id.
     pub fn undo<T: Terrain + ?Sized>(&mut self, terrain: &T) -> Done {
@@ -539,7 +546,10 @@ impl Sim {
         if self.mode() != Mode::Sandbox {
             if let Some(old) = old {
                 self.state.player().fits(c, tool, c.mounting)?;
-                bill.add(&c.hatches[old as usize].price.cost, -1)
+                bill.add(
+                    self.state.refund(key, &c.hatches[old as usize].price.cost),
+                    -1,
+                )
             }
             if let Some(h) = hatch.and_then(|h| c.hatch(h)) {
                 let price = &c.hatches[h as usize].price;
@@ -570,6 +580,7 @@ impl Sim {
                 None => m.ends.remove(&key),
             };
         });
+        self.state.paid.remove(&key);
         Ok(self.pay(&bill, tool.filter(|_| old.is_some())))
     }
     fn set_up(&mut self, id: Id, change: impl FnOnce(&mut Machine)) {

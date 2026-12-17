@@ -1,4 +1,4 @@
-import {thumbnails} from './render/thumb.js'
+import {createShots} from './render/shots.js'
 import {pair,SHOT} from './render/art.js'
 import {itemModel,fist} from './render/items.js'
 import {watch,lift,node} from './tip.js'
@@ -21,8 +21,8 @@ export function catalog(registry,reg,art,models,economy,take,pin){
   return slots.length?'储存 '+slots.slice(0,5).map(id=>reg.resources[id].name).join('、')+(slots.length>5?' 等 '+slots.length+' 种':''):'展示设施 · 未接入电网'
  }
  // 缩略图按界面像素渲染两种大小，小格子和大格子各一张（SHOT），行内另要 16 的。只用一件物品造的东西，那件物品没写图标时就用它的缩略图。
- const thumbs=thumbnails(models),things=[],packed=new Map()
- const shoot=(item,model,size,pad)=>{const c=document.createElement('canvas');thumbs.draw(item,c,model,size,pad);return c.toDataURL()}
+ const {picture,sequence,start}=createShots(models),things=[],packed=new Map()
+ const shoot=(item,model,size,pad)=>picture(size,(t,c)=>t.draw(item,c,model?.(),size,pad))
  function thing(id,value,name,text,item,model,cost={},unlock=[]){
   const shots=SHOT.map(size=>shoot(item,model,size))
   const list=Object.entries(cost),[[r,n]=[]]=list
@@ -32,15 +32,16 @@ export function catalog(registry,reg,art,models,economy,take,pin){
  registry.map((m,i)=>[m,i]).slice(1).sort((a,b)=>rank(a[0])-rank(b[0])).forEach(([m,i])=>thing(m.id,i,m.name,detail(m),m,null,m.cost,m.unlock))
  for(const [id,h] of Object.entries(reg.hatches??{})){
   const fluid=h.carries==='fluid'
-  thing(id,id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,models.hatch(id),h.cost,h.unlock)
+  thing(id,id,h.name,(fluid?'流体':'物品')+(h.mode==='in'?'输入':'输出')+' · '+(fluid?h.rate/1000+' L':h.rate+' 件')+'/秒 · 装在机器泛绿光的舱位上',null,()=>models.hatch(id),h.cost,h.unlock)
  }
  // 其余物品各有自己的小模型，同一套材质和镜头。格子里四周多空 2 个像素，底下放得下耐久条。
  for(const id in reg.resources)if(!packed.has(id)){
-  const m=itemModel(models,art,reg.resources,id,reg.materials)
-  art.put(id,shoot(null,m,16),SHOT.map(size=>shoot(null,m,size,2)),m.pose&&economy?thumbs.swing(m,reg.resources[id].icon):null)
+  let built
+  const model=()=>built??=itemModel(models,art,reg.resources,id,reg.materials),kind=reg.resources[id].icon
+  const swing=economy&&['pickaxe','axe','shovel'].includes(kind)?sequence((t,c,i)=>t.swing(model(),kind,c,i)):null
+  art.put(id,shoot(null,model,16),SHOT.map(size=>shoot(null,model,size,2)),swing)
  }
- if(economy)art.fist=thumbs.punch(fist(models))
- thumbs.dispose()
+ if(economy)art.fist=sequence((t,c,i)=>t.punch(fist(models),c,i))
  const find=id=>things.find(t=>t.id===id)
  const image=t=>pair(t.shots)
  // 库存够造几个，没有造价的是 -1。
@@ -66,7 +67,7 @@ export function catalog(registry,reg,art,models,economy,take,pin){
  })
  draw()
  return {
-  cells,find,image,
+  cells,find,image,start,
   // 这件物品摆到地图上是什么，不能摆的是 undefined。
   packed:id=>find(packed.get(id)),
   info:v=>things.find(t=>t.value===v),

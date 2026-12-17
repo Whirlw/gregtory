@@ -1,5 +1,5 @@
 // 世界目录：列出、删除，把一个世界的某个边界搬成新世界。每个世界一条分支，搬出来的都用新 ID，原来的不动。
-import {CommitError,STORES,blank,judgeHeads,nextU,readLabel,relabel} from './codec.js'
+import {CommitError,STORES,blank,judgeHeads,nextU,packKey,readHint,readLabel,relabel,upgradeSource} from './codec.js'
 import {Reader,checkedRecords,lineOf,reach,remains} from './restore.js'
 import {Writer,again,writeHeads,writeLabel} from './commit.js'
 import {concat} from './tree.js'
@@ -11,9 +11,9 @@ const rows=(t,world)=>Promise.all([0,1].map(i=>t.get('heads',[world,i])))
 
 // 书签，新的在前。
 export const marksOf=bookmarks=>Object.entries(bookmarks).map(([name,{seq,tick,time}])=>({name,seq,tick,time})).sort((a,b)=>Number(b.time)-Number(a.time))
-// 列出全部世界，先按场景、再按模式、再按最近保存的时间排。只看头，不翻记录。坏了的也列出来，damaged 为真，字段可能缺。
+// 列出全部世界，先按场景、再按模式、再按最近保存的时间排。带 packs 时检查升级提示。坏了的也列出来，damaged 为真，字段可能缺。
 // name 是玩家起的名字，没起过或者名签坏了是 null。返回 [{world,name,state,damaged,scenario,mode,seq,tick,time,held,epoch,bookmarks:[{name,seq,tick,time}],exports:[作业号],exported:{seq,time} 或 null}]。
-export async function list(link){
+export async function list(link,packs){
  const all=new Map()
  for(const [[world,i],h] of await link.read('heads',t=>t.scan('heads',{}))){
   if(!all.has(world))all.set(world,[])
@@ -26,16 +26,40 @@ export async function list(link){
   if(!all.has(key[0]))all.set(key[0],[])
   from=[key[0]+'\0']
  }
- const out=[]
+ const out=[],check=[]
  for(const [world,pair] of all){
   const {head,faults,missing}=judgeHeads(world,[pair[0],pair[1]]),h=head??{},name=readLabel(world,pair[2])?.name??null
   if(h.state==='retired')continue
   const {state=null,scenario=null,mode=null,seq=null,tick=null,time=null,held=false,epoch=null,bookmarks={},exports={},exported=null}=h
-  out.push({world,name,state,damaged:!!missing||faults.length>0,scenario,mode,seq,tick,time,held,epoch,
-   bookmarks:marksOf(bookmarks),exports:Object.keys(exports),exported})
+  const row={world,name,state,damaged:!!missing||faults.length>0,scenario,mode,seq,tick,time,held,epoch,
+   bookmarks:marksOf(bookmarks),exports:Object.keys(exports),exported}
+  out.push(row)
+  if(packs&&state==='ready'&&!row.damaged)check.push({row,h,hint:readHint(world,pair[3])})
  }
+ if(check.length)await markUpgrades(link,all,check,packKey(packs))
  const by=(a,b)=>(a??'\uffff')<(b??'\uffff')?-1:a===b?0:1
  return out.sort((a,b)=>by(a.scenario,b.scenario)||by(a.mode,b.mode)||Number(b.time)-Number(a.time)||by(a.world,b.world))
+}
+// 旧存档没有目录提示。每次最多并行查八个快照，只读最右侧的路径，不试载或转换世界。
+async function markUpgrades(link,all,check,current){
+ const copies=new Map(),missing=check.filter(c=>!c.hint)
+ for(let i=0;i<missing.length;i+=8){
+  await Promise.all(missing.slice(i,i+8).map(async c=>{
+   try{
+    const packs=await new Reader(link,c.row.world).packs(c.h.root)
+    if(Array.isArray(packs))c.hint={packs:packKey(packs)}
+   }catch{} // 目录提示读不出，打开时再诊断。
+  }))
+ }
+ for(const {row,hint} of check)if(hint){
+  if(hint.packs!==current)row.upgrade=true
+  else if(hint.origin)copies.set(hint.origin,row.world)
+ }
+ if(copies.size)for(const {row,h} of check)if(row.upgrade){
+  const label=readLabel(row.world,all.get(row.world)[2])??blank()
+  const copy=copies.get(upgradeSource([row.world,h.seq,h.digest],label))
+  if(copy)row.copy=copy
+ }
 }
 // 一个世界的名签，没有就是空的。
 export const labelOf=async(link,world)=>readLabel(world,await link.read('heads',t=>t.get('heads',[world,2])))??blank()

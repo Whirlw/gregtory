@@ -355,6 +355,8 @@ fn ids_are_never_given_twice_but_come_back_with_an_undo() {
         twin.step();
         assert_eq!(twin.records(), w.records);
     }
+    assert!(w.sim.has_undo());
+    assert!(!twin.has_undo());
     assert_eq!(refused(twin.undo(&Bare)), "history");
     // Built again by hand it is another one.
     w.place(&[clear(p)]);
@@ -370,11 +372,13 @@ fn ids_are_never_given_twice_but_come_back_with_an_undo() {
 fn undo_goes_back_64_batches_and_keeps_to_the_rules() {
     let content = mini();
     let mut w = Checked::new(sandbox(&content, 1), mini_pack());
+    assert!(!w.sim.has_undo());
     // The last pipe leads to a store, or it would never have any credit.
     w.place(&[build(at(70, 0, 0), CRATE, 0)]);
     for x in 0..70 {
         w.place(&[pipe(at(x, 0, 0), ITEM, if x == 69 { E } else { 0 })])
     }
+    assert!(w.sim.has_undo());
     // Relinking is undone as what it is: the pipe keeps its credit.
     w.step(4);
     w.place(&[pipe(at(69, 0, 0), ITEM, W | E)]);
@@ -388,6 +392,7 @@ fn undo_goes_back_64_batches_and_keeps_to_the_rules() {
         w.run(|s| s.undo(&Bare)).unwrap();
         assert_eq!(w.sim.owner(at(x, 0, 0)), Owner::Nobody);
     }
+    assert!(!w.sim.has_undo());
     assert_eq!(refused(w.run(|s| s.undo(&Bare))), "history");
     assert_eq!(w.sim.owner(at(6, 0, 0)), Owner::Pipe);
     // What was built and has started since cannot be undone, until it is done.

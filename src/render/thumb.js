@@ -5,8 +5,13 @@ import * as T from 'three'
 export function thumbnails(models,most=64){
  const canvas=document.createElement('canvas')
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false}),gl=renderer.getContext()
- const scene=new T.Scene(),camera=new T.OrthographicCamera(),mesh=new T.Mesh(undefined,models.material)
- const light=new T.DirectionalLight(0xfff4e0,2.3),v=new T.Vector3(),raw=new Uint8Array(most*most*4)
+ // 画面已经在走了，图标仍用开局时的材质和第 0 跳。
+ const material=models.material.clone()
+ material.defines={...models.material.defines}
+ delete material.defines.LAB
+ material.onBeforeCompile=sh=>{models.material.onBeforeCompile(sh);sh.uniforms.uTick={value:0}}
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(),mesh=new T.Mesh(undefined,material)
+ const light=new T.DirectionalLight(0xfff4e0,2.3),v=new T.Vector3()
  renderer.setSize(most,most,false)
  light.position.set(-4,8,3)
  scene.add(mesh,light,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
@@ -21,35 +26,75 @@ export function thumbnails(models,most=64){
   }
   return spans.get(g)
  }
+ // 仍在原来的画布左下角画，保证色彩空间和按像素坐标抖动的玻璃不变。
+ // 一批共用一个像素缓冲。每张只排入一次拷贝，栅栏通过以后才把整批取回。
+ const batch=[]
+ let buffer,sync,bytes,used=0,lost=false
+ canvas.addEventListener('webglcontextlost',()=>lost=true)
  function paint(target,size,lens=camera){
   lens.updateProjectionMatrix()
   renderer.setViewport(0,0,size,size)
   renderer.render(scene,lens)
-  gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,raw)
+  if(!buffer){
+   // 只有独立的物品对照表（scripts/items.js）同步取图。
+   bytes??=new Uint8Array(most*most*4)
+   gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+   return outline(target,size,bytes)
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer)
+  gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,used)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+  batch.push([target,size,used])
+  used+=size*size*4
+ }
+ function outline(target,size,raw){
   target.width=target.height=size
   const ctx=target.getContext('2d',{willReadFrequently:true}),out=ctx.createImageData(size,size),c=out.data
   // 读出来的像素自下而上。空像素挨着机身的涂黑。
-  const at=(x,y)=>x<0||y<0||x>=size||y>=size?-1:((size-1-y)*size+x)*4,solid=i=>i>=0&&raw[i+3]>0
+  const pixels=new Uint32Array(raw.buffer,raw.byteOffset,size*size),dest=new Uint32Array(c.buffer)
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-   const i=at(x,y),o=(y*size+x)*4
-   if(solid(i)){c.set(raw.subarray(i,i+4),o);continue}
-   if([at(x,y+1),at(x,y-1),at(x+1,y),at(x-1,y)].some(solid))c[o+3]=255
+   const i=(size-1-y)*size+x,o=y*size+x,a=i*4+3
+   if(raw[a])dest[o]=pixels[i]
+   else if(x&&raw[a-4]||x+1<size&&raw[a+4]||y&&raw[a+size*4]||y+1<size&&raw[a-size*4])c[o*4+3]=255
   }
   ctx.putImageData(out,0,0)
  }
  // 采集画面统一以 (16,32) 为落点，按镜头坐标摆好再转回世界坐标。
- function sequence(model,position,lens=camera,size=48){
+ function frame(model,target,lens=camera,size=48){
   mesh.geometry=model.geometry
-  return Array.from({length:7},(_,i)=>{
-   position(i)
-   mesh.position.applyQuaternion(camera.quaternion)
-   mesh.quaternion.premultiply(camera.quaternion)
-   const frame=document.createElement('canvas')
-   paint(frame,size,lens)
-   return frame
-  })
+  mesh.position.applyQuaternion(camera.quaternion)
+  mesh.quaternion.premultiply(camera.quaternion)
+  paint(target,size,lens)
  }
  return {
+  prepare(count){
+   buffer=gl.createBuffer()
+   if(!buffer)throw Error('图标像素缓冲不可用')
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer)
+   bytes=new Uint8Array(most*most*4*count)
+   gl.bufferData(gl.PIXEL_PACK_BUFFER,bytes.length,gl.STREAM_READ)
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+   renderer.compile(scene,camera)
+  },
+  lost:()=>lost||gl.isContextLost(),
+  flush(){
+   sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+   if(!sync)throw Error('图标读回失败')
+   gl.flush()
+  },
+  poll(){
+   if(!sync)return renderer.info.programs.every(p=>p.isReady())
+   const result=gl.clientWaitSync(sync,0,0)
+   if(result===gl.TIMEOUT_EXPIRED)return false
+   if(result===gl.WAIT_FAILED)throw Error('图标读回失败')
+   gl.deleteSync(sync);sync=null
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buffer)
+   gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,bytes,0,used)
+   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
+   for(const [target,size,start] of batch)outline(target,size,bytes.subarray(start))
+   batch.length=used=0
+   return true
+  },
   // model 不给时画 item 的模型；舱室没有机器定义，直接给模型。size 是边长，一个像素对一个界面像素，不超过 most；pad 是描边之外四周再空几个像素。
   draw(item,target,model,size,pad=0){
    mesh.geometry=(model??models.tile(item,{links:item.type==='pipe'?5:0})).geometry
@@ -62,21 +107,20 @@ export function thumbnails(models,most=64){
    camera.left=x-r;camera.right=x+r;camera.bottom=y-r;camera.top=y+r;camera.near=-hi.z-1;camera.far=1-lo.z
    paint(target,size)
   },
-  punch(model){
+  punch(model,target,i){
    // 出拳沿视线远离镜头。透视只用于拳头，袖口比指节更靠近镜头。
    const lens=new T.PerspectiveCamera(55,1,.1,10)
    lens.quaternion.copy(camera.quaternion)
    lens.setViewOffset(56,56,12,-4,56,56)
    const knuckle=new T.Vector3(-1.75,0,8).divideScalar(16)
-   return sequence(model,i=>{
-    const t=[0,.12,.38,.75,1,.96,.62][i]
-    mesh.quaternion.setFromEuler(new T.Euler(-2.42+.36*t,0,.38+.12*t,'ZXY'))
-    mesh.rotateZ(-.25+.14*t)
-    mesh.position.set(.21*t,-.04*t,-4.6+1.18*t).sub(v.copy(knuckle).applyQuaternion(mesh.quaternion))
-   },lens,56)
+   const t=[0,.12,.38,.75,1,.96,.62][i]
+   mesh.quaternion.setFromEuler(new T.Euler(-2.42+.36*t,0,.38+.12*t,'ZXY'))
+   mesh.rotateZ(-.25+.14*t)
+   mesh.position.set(.21*t,-.04*t,-4.6+1.18*t).sub(v.copy(knuckle).applyQuaternion(mesh.quaternion))
+   frame(model,target,lens,56)
   },
   // 握点在柄上 y=18 处，刃尖用建模坐标。固定比例和落点，不能逐帧按包围盒居中。
-  swing(model,kind){
+  swing(model,kind,target,i){
    const tip={pickaxe:[19,6,-.12],axe:[15.5,1,.08],shovel:[8,-6,.48]}[kind]
    if(!tip)return
    const unit=1/14
@@ -90,12 +134,16 @@ export function thumbnails(models,most=64){
     .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,0,.56-.25*t)))
    pose(0)
    const pivot=edge.applyQuaternion(mesh.quaternion).negate()
-   return sequence(model,i=>{
-    const t=[0,.18,.54,.97,1.25,1.32,.85][i]
-    pose(kind==='shovel'?t*.76:t)
-    mesh.position.copy(pivot).sub(v.copy(grip).applyQuaternion(mesh.quaternion))
-   })
+   const t=[0,.18,.54,.97,1.25,1.32,.85][i]
+   pose(kind==='shovel'?t*.76:t)
+   mesh.position.copy(pivot).sub(v.copy(grip).applyQuaternion(mesh.quaternion))
+   frame(model,target)
   },
-  dispose(){renderer.dispose();renderer.forceContextLoss()},
+  dispose(){
+   if(!lost&&sync)gl.deleteSync(sync)
+   if(!lost&&buffer)gl.deleteBuffer(buffer)
+   material.dispose();renderer.dispose()
+   if(!gl.isContextLost())renderer.forceContextLoss()
+  },
  }
 }

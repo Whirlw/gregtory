@@ -137,6 +137,20 @@ export class Reader{
   yield*walk([[null,null,null,top]],null)
   if(count!==null&&String(count)!==want)bad(top,`记录数是 ${count}，应为 ${want}`)
  }
+ // 同一世界从来不原地换包。列表只读快照最右边的 world，真正打开仍核对整个提交。
+ async packs(root){
+  let ref=(await this.root(root)).index
+  for(let i=0;i<64;i++){
+   const page=await this.page('index',ref)
+   if(isLeaf(page)){
+    const e=[...splitLeaf(page)].at(-1)
+    if(e?.key!=='world')return null
+    const v=page.subarray(e.from,e.to)
+    return parse(e.kind==='ref'?await this.value(parse(v)):v).packs
+   }
+   ref=readJson(this.world,ref,page,isNode,'index').children.at(-1)[3]
+  }
+ }
  // 读根页，核对它自己的字段。S0 的摘要直接由根算出。
  async root(ref){
   const root=readRoot(this.world,ref,await this.page('root',ref))
@@ -204,7 +218,7 @@ export function readWorld(value,world,tick){
  if(w.id!==world)return {fault:'world 记录的 ID 是 '+w.id}
  if(w.tick!==tick)return {fault:`world 记录的 Tick 是 ${w.tick}，提交的是 ${tick}`}
  if(![scenario,mode].every(x=>typeof x==='string'&&x))return {fault:'world 记录没有场景或模式'}
- return {scenario,mode}
+ return {scenario,mode,packs:w.packs}
 }
 const SHUT=encode(']\n')
 export const lineOf=r=>[r.prefix,r.value,SHUT]

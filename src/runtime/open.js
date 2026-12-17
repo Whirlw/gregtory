@@ -71,16 +71,16 @@ const breathe=()=>new Promise(go=>{
 //  ok 最远的那条路直接能载入。partial 退到了更早的提交，faults 是 [{seq,key,why}]，指出不合规矩的记录。
 //  incompatible 记录没坏，是规则、内容包、场景或生成器的版本不符，why 说是哪样。none 没有能用的边界，只能看书签。
 export async function survey({core,store,world,paths,packs,scenario,slots,land}){
- const faults=[],ticks=new Map()
+ const faults=[],ticks=new Map(),reports=new Map()
  // 能载入就返回 null。
  const wrong=async(root,seq)=>{
   const c=core()
   ticks.set(seq,(await store.records(world,{root,seq},b=>c.feed(b))).tick)
-  try{c.call('load',{packs,scenario,slots,land});return null}
+  try{reports.set(seq,c.call('upgrade',{packs,scenario,slots,land}));return null}
   catch(e){
    if(e.code!=='record')throw e
    // 只是地形还没载入，记录本身没有问题。
-   return e.missing?.length?null:{seq,key:e.key,why:e.why}
+   return e.missing?.length?null:{seq,key:e.key,why:e.why,items:e.items}
   }
  }
  let best=null
@@ -99,7 +99,7 @@ export async function survey({core,store,world,paths,packs,scenario,slots,land})
   faults.push(bad)
   if(!best||best.seq<toSeq(lo))best={root:p.root,base:p.base,seq:toSeq(lo)}
  }
- return {status:!best?'none':paths.some(p=>p.seq>best.seq)?'partial':'ok',reach:best&&{...best,tick:ticks.get(best.seq)},faults}
+ return {status:!best?'none':paths.some(p=>p.seq>best.seq)?'partial':'ok',reach:best&&{...best,tick:ticks.get(best.seq)},faults,upgrade:best&&reports.get(best.seq)}
 }
 const COMMANDS=['place','undo','port','hatch','stop','take','put','craft','cancel','gather','deliver','give','vanish'],QUERIES=['player','inspect']
 
@@ -204,9 +204,9 @@ export class Game{
  // 世界静止：没有命令就再也不会发生什么，step 也不走 Tick。
  get still(){return this.#core.now?.pending===null}
  get state(){
-  const age=this.age,{tick=null,dirty=0,bytes=0}=this.#core.now??{}
+  const age=this.age,{tick=null,dirty=0,bytes=0,undo=false}=this.#core.now??{}
   return {
-   tick,still:this.still,writing:this.writing,speed:this.#speed,real:this.#real,pace:this.#pace,asleep:this.#asleep,closing:this.#closing,saved:this.saved,pending:!!this.#flight||dirty>0&&!this.fault,
+   tick,undo,still:this.still,writing:this.writing,speed:this.#speed,real:this.#real,pace:this.#pace,asleep:this.#asleep,closing:this.#closing,saved:this.saved,pending:!!this.#flight||dirty>0&&!this.fault,
    unsaved:dirty>0||!!this.#flight||!!this.fault&&this.fault.published!==true,
    level:!this.writing||this.fault?'off':age>=HALT||bytes>FROZEN?'halt':age>LATE?'late':'ok',
    error:this.error?.code??this.error?.reason??null,fault:this.fault?.code??null,published:this.fault?.published
@@ -302,11 +302,19 @@ export class Game{
  // 返回状态，再加上 epoch、模式 mode 和名签 label：这两样跟着存档走，界面不用自己记。
  async open(world,{packs,scenario,slots,land,write=true,force,expect}){
   this.#world=world
-  const head=await this.#store.open(world,{write,force,expect})
+  // 先只读验档。旧包和未知版本连原来的代次、写权也不能动。
+  let head=await this.#store.open(world)
   let meta
   for(let n=1;!meta;n++)try{meta=await this.#store.load(bytes=>this.#core.feed(bytes))}
   catch(e){this.#core.drop();if(e.code!=='moved'||n===3)throw e}
   this.#ask('load',{packs,scenario,slots,land})
+  if(write){
+   head=await this.#store.open(world,{write,force,expect})
+   if(head.seq!==meta.seq||head.digest!==meta.digest){
+    meta=await this.#store.load(bytes=>this.#core.feed(bytes))
+    this.#ask('load',{packs,scenario,slots,land})
+   }
+  }
   if(head.writing){
    if(meta.seq!==head.seq||meta.digest!==head.digest)throw new CommitError('history','载入的不是头所指的提交')
    this.#epoch=head.epoch

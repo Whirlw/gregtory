@@ -1,9 +1,21 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-default-entry="legacy">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 脚本跑起来之前页面按样式表的默认大小排，比手机屏幕宽，浏览器会把 innerWidth 一起撑大，src/pixel.js 就算错。开放世界的页面不许缩到 1 以下，宽度一直是屏幕的宽。要赶在第一次排版之前写好。 -->
-<script>if(/[?&](worlds|open)\b/.test(location.search))document.querySelector('meta[name=viewport]').content+=', minimum-scale=1'</script>
+<script>
+function resolveEntry(query,fallback){
+ if(query.has('open'))return 'open'
+ if(query.has('legacy'))return query.get('legacy')==='saves'?'saves':'legacy'
+ if(query.has('worlds'))return 'worlds'
+ if(['world','creative','showcase','lab','debug','pose'].some(k=>query.has(k)))return 'legacy'
+ return fallback
+}
+const root=document.documentElement
+window.entry=resolveEntry(new URLSearchParams(location.search),root.dataset.defaultEntry)
+if(entry!=='legacy')document.querySelector('meta[name=viewport]').content+=', minimum-scale=1'
+if(entry==='worlds'||entry==='saves')root.classList.add('lobby')
+</script>
 <meta name="color-scheme" content="dark">
 <title>格雷工厂 · Gregtory</title>
 <link rel="icon" href="/art/icon-192.png">
@@ -91,16 +103,25 @@
    </div>
   </article>
   <article id="worlds" class="glass" hidden>
-   <div class="row"><strong>开放世界</strong><small>试验功能，和原来的游戏分开存</small><button id="leaveWorlds">原来的游戏</button></div>
+   <div class="row"><strong>开放世界</strong><button id="leaveWorlds" hidden>原来的游戏</button><button id="oldGames">旧游戏与存档</button></div>
+   <small id="worldsNote">试验功能，和原来的游戏分开存</small>
    <p id="worldsState" role="status"></p>
+   <button id="retryWorlds" hidden>重试</button>
+   <div id="resume" hidden></div>
    <div id="worldList"></div>
    <div id="newWorld">
     <div class="row"><input id="newName" maxlength="40" placeholder="新世界的名字" aria-label="新世界的名字" autocomplete="off"><input id="newSeed" maxlength="40" placeholder="种子，不填就随机" aria-label="种子" autocomplete="off"></div>
     <div class="row" id="newModes"><button value="normal">普通</button><button value="creative">创造</button><button value="sandbox">沙盒</button></div>
     <small id="newHint"></small>
-    <div class="row"><button id="importWorld">导入文件</button><small id="worldsRoom"></small><button id="createWorld" class="main">新建世界</button></div>
+    <div class="row"><button id="importWorld" disabled>导入文件</button><small id="worldsRoom"></small><button id="createWorld" disabled class="main">新建世界</button></div>
     <input id="worldFile" type="file" aria-label="世界文件" hidden>
    </div>
+  </article>
+  <article id="legacy" class="glass" hidden>
+   <div class="row"><strong>旧游戏与存档</strong><button id="toWorlds">世界列表</button></div>
+   <p>进入后从「菜单」点「读档」。读档前别点「保存」，会覆盖原来的进度。</p>
+   <small>这里只检查有没有本机存档，能否打开要在读档时检查。</small>
+   <div id="oldList"></div>
   </article>
   <div id="levelTip" class="glass" hidden><div class="row"><b></b><kbd></kbd></div><span></span></div>
   <div id="tip" class="glass" hidden><div></div></div>

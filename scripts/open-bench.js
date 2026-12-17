@@ -2,18 +2,20 @@
 // node scripts/open-bench.js [项目…] [--名字=值…]：不写项目就跑默认的一档。项目、参数和各档数字见 docs/operations/open-bench.md。
 // 结果打在屏幕上，原始数字放在 target/open-bench/。只报数，不断言快慢。
 import {createServer} from 'node:http'
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {dirname,extname,join,resolve} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
 import {cpus} from 'node:os'
 import {spawn} from 'node:child_process'
 import * as probe from './open-bench-probe.js'
-import {attach,chrome,phone,sleep,webview} from './open-bench-tab.js'
+import {phone} from './open-bench-phone.js'
+import {cases,checkCommit,damage,ledger,readLedger,retryRotation,snapshot} from './open-bench-power.js'
+import {attach,chrome,integrated,renderer,sleep,webview} from './open-bench-tab.js'
 import {SCENE} from '../src/open/scene.js'
 import {walk} from './open-bench-walk.js'
 import {BUS,WELL,packs,wells,world} from './open-bench-world.js'
 const START=process.cwd()
-process.chdir(new URL('..',import.meta.url).pathname.slice(1))
+process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const OUT='target/open-bench/'
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>{const [k,...v]=a.slice(2).split('=');return [k,v.length?v.join('='):true]}))
 const picked=process.argv.slice(2).filter(a=>!a.startsWith('--'))
@@ -31,7 +33,7 @@ function body(path){
  const file=join(DIST,path)
  if(!existsSync(file)||!statSync(file).isFile())return null
  const data=readFileSync(file)
- if(path==='/index.html')return data.toString().replace('<meta',`<script>(${probe.page})()</script>\n<meta`)
+ if(path==='/index.html')return data.toString().replace('<meta',`<script>${flags.gpu?'('+probe.low+')();':''}(${probe.page})()</script>\n<meta`)
  if(path===simulation)return `(${probe.simulation})();\n`+data
  if(/^\/assets\/worker-.*js$/.test(path)&&data.includes('indexedDB'))return `(${probe.storage})();\n`+data
  return data
@@ -44,13 +46,24 @@ function bake(dir){
  }
 }
 function serve(port=0,{isolate=true}={}){
+ const hook={}
  const server=createServer((req,res)=>{
+  const sealed=hook.sealed&&/^\/sealed\/([a-f0-9]{16})$/.exec(req.url)
+  if(sealed&&req.method==='POST'&&req.headers.origin==='http://localhost:'+server.address().port){
+   try{hook.sealed(sealed[1]);return res.writeHead(204).end()}
+   catch(e){hook.error=e;return res.writeHead(500).end()}
+  }
+  const mark=/^\/frozen\/([a-f0-9]{16})\/([a-f0-9]{32})$/.exec(req.url)
+  if(mark&&req.method==='POST'&&hook.record&&req.headers.origin==='http://localhost:'+server.address().port){
+   try{hook.record({seq:mark[1],digest:mark[2]});return res.writeHead(204).end()}
+   catch(e){hook.error=e;return res.writeHead(500).end()}
+  }
   const path=decodeURIComponent(new URL(req.url,'http://x').pathname).replace(/^\/$/,'/index.html'),data=body(path)
   if(data===null)return res.writeHead(404).end()
   // 跨源隔离的页面才有微秒级的钟，也才量得到 Worker 的内存。
   res.writeHead(200,{'Content-Type':types[extname(path)]??'application/octet-stream','Cache-Control':'no-store',...isolate&&{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}}).end(data)
  })
- return new Promise((ok,no)=>server.once('error',no).listen(port,'127.0.0.1',()=>ok({url:'http://localhost:'+server.address().port,port:server.address().port,close:()=>{server.closeAllConnections();server.close()}})))
+ return new Promise((ok,no)=>server.once('error',no).listen(port,'127.0.0.1',()=>ok({hook,url:'http://localhost:'+server.address().port,port:server.address().port,close:()=>{server.closeAllConnections();server.close()}})))
 }
 
 // ---- 数字 ----
@@ -58,7 +71,19 @@ export const at=(list,q)=>{if(!list.length)return NaN;const l=[...list].sort((a,
 const sum=l=>l.reduce((a,b)=>a+b,0),mean=l=>sum(l)/l.length,most=l=>l.reduce((a,b)=>Math.max(a,b),0)
 const f=(n,d=1)=>n===null||n===undefined||Number.isNaN(n)?'—':n.toFixed(d),mb=(n,d=1)=>n?f(n/1048576,d)+' MB':'—'
 const spread=(l,d=1)=>l?.length?[.5,.95,.99,1].map(q=>f(at(l,q),d)).join(' / '):'—'
-const results=[]
+const results=[],report=()=>writeFileSync(OUT+'last.json',JSON.stringify(results))
+async function gpu(tab,name,game=false){
+ const card=await tab.evaluate(renderer,{game,low:!!flags.gpu})
+ if(!game||flags.gpu){
+  if(!results.some(r=>r.browser===name&&r.renderer===card)){
+   const mode=flags.phone?'手机':flags.window?'窗口':'无头'
+   say('浏览器 '+name+'，'+mode+'，画图 '+(card??'问不到'))
+   results.push({name:'环境',browser:name,mode,renderer:card})
+   report()
+  }
+  if(flags.gpu&&!integrated(card))throw Error('没有确认用上集成显卡，实际为 '+(card??'未知')+'，可换窗口或无头模式重试')
+ }
+}
 const say=text=>console.log(text)
 function digest({page,sim,store}){
  const secs=(sim.to-sim.from)/1000,ticks=sum(sim.steps.map(s=>s[0])),each=sim.steps.flatMap(([n,ms])=>n===1?[ms]:Array(Math.min(n,400)).fill(ms/n))
@@ -83,11 +108,12 @@ function print(name,r){
 // ---- 一次打开的浏览器 ----
 export async function desk(options={}){
  mkdirSync(OUT+'tmp',{recursive:true})
- const dir=mkdtempSync(OUT+'tmp/p-'),server=await serve(0,options),b={server}
+ const dir=options.dir??mkdtempSync(OUT+'tmp/p-'),server=await serve(options.port,options),b={server,dir}
  // 浏览器的全部进程一共占多少内存：私有的工作集。另起一个 PowerShell 每半秒量一次，量得慢，峰值可能偏低。
  let meter,now=0,top=0
  const start=async()=>{
-  const app=await chrome(dir),tab=await attach(app.url,t=>b.tell?.(t))
+  const app=b.app=await chrome(dir,{low:!!flags.gpu,window:flags.window,args:options.args}),tab=b.tab=await attach(app.url,t=>b.tell?.(t))
+  await gpu(tab,app.name)
   await tab.send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false})
   Object.assign(b,{tab,app,name:app.name})
   meter=spawn('pwsh',['-NoProfile','-Command',`$root=${app.child.pid};while($true){$all=Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" -Property ProcessId,ParentProcessId;$ids=@($root);do{$n=$ids.Count;$ids+=@($all|?{$ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId}|%{$_.ProcessId})}while($ids.Count -gt $n);(Get-Process -Id $ids -ErrorAction SilentlyContinue|Measure-Object PrivateMemorySize64 -Sum).Sum;Start-Sleep -Milliseconds 300}`],{stdio:['ignore','pipe','ignore']})
@@ -95,9 +121,9 @@ export async function desk(options={}){
  }
  // 先杀再断开：杀的途中浏览器还在跑，它说的话要听到最后一句。
  const stop=async()=>{meter?.kill();await b.app?.kill();b.tab?.close();b.tab=b.app=null}
- await start()
- return Object.assign(b,{memory:()=>now,peak(){const n=top;top=now;return n},async restart(){await stop();await start()},idle:stop,
-  async close(){await stop();server.close();rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:200})}})
+ const close=async()=>{await stop();server.close();if(!options.dir)rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:200})}
+ try{await start()}catch(e){await close();throw e}
+ return Object.assign(b,{memory:()=>now,peak(){const n=top;top=now;return n},async restart(){await stop();await start()},idle:stop,start,close})
 }
 // 桌面版：--desktop=程序。程序要用 --bake=文件夹 生成的 dist 编译，探子和要装的世界才在里面，见 docs/operations/open-bench.md。
 async function shell(){
@@ -108,24 +134,67 @@ async function shell(){
  await start()
  return Object.assign(b,{async restart(){await stop();await start()},async close(){await stop();rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:200})}})
 }
-// 手机：同样的用法，不结束浏览器，restart 只是换到空白页再来。离开时清掉自己这个端口下的全部数据，关掉标签页。有人要用手机就立刻停。
+// 手机只用本次服务的来源。重连后取页面里同一条命令的结果，不能把建拆再发一遍。
 async function pocket(){
- const server=await serve(+(flags.port??0)),b={server}
- let app,tab
- const clear=async()=>{
-  try{if(tab){await tab.send('Page.navigate',{url:'about:blank'});await tab.send('Storage.clearDataForOrigin',{origin:server.url,storageTypes:'all'});await tab.send('Page.close')}}
-  finally{tab?.close();app?.done();server.close()}
- }
- try{app=await phone(server.url+BENCH,server.port,why=>{say('\n停手：'+why);clear().catch(()=>{}).finally(()=>process.exit(3))})}catch(e){server.close();throw e}
+ const server=await serve(),b={server,phone:true},tab={}
+ let app,cdp,closing,serial=0
  const join=async url=>{
-  const next=await attach(url,t=>b.tell?.(t)),goto=next.goto
-  // 量的时候别黑屏：网页自己的常亮，标签页关掉就失效。
-  next.goto=async url=>{await goto(url);await next.evaluate(()=>{navigator.wakeLock?.request('screen').catch(()=>{})})}
-  return Object.assign(tab??={},next)
+  cdp?.close()
+  const tell=t=>t==='stop'?away('有人操作页面或页面已隐藏'):b.tell?.(t)
+  try{cdp=await attach(url,tell)}
+  catch{cdp=await attach(await app.reconnect(!!closing),tell)}
+  Object.assign(tab,cdp,{runOnce:cdp.evaluate})
+  tab.evaluate=async(fn,arg)=>{
+   const key=++serial
+   const call=()=>cdp.evaluate(`([key,arg])=>{
+    if(globalThis.benchCall?.key!==key)globalThis.benchCall={key,value:Promise.resolve().then(()=>(${fn})(arg))}
+    return globalThis.benchCall.value
+   }`,[key,arg])
+   try{return await call()}catch(e){
+    if(e.message!=='连接断开'||closing)throw e
+    await join(await app.reconnect())
+    return call()
+   }
+  }
+  tab.goto=async url=>{
+   try{await cdp.goto(url)}catch(e){
+    if(e.message!=='连接断开'||closing)throw e
+    await join(await app.reconnect())
+    await cdp.goto(url)
+   }
+   const awake=await tab.evaluate(async()=>{
+    try{globalThis.benchLock=await navigator.wakeLock.request('screen');return !benchLock.released}catch{return false}
+   })
+   if(b.long&&!awake)throw Error('页面没有取得屏幕常亮权限')
+  }
  }
- await join(app.url)
- const kill=app.kill;app.kill=async url=>{tab.close();await join(await kill(url))}
- return Object.assign(b,{tab,app,name:app.name,phone:true,memory:()=>null,peak:()=>null,idle(){},restart:()=>tab.send('Page.navigate',{url:'about:blank'}).then(()=>sleep(500)),close:clear})
+ const close=()=>closing??=(async()=>{
+  try{
+   if(app&&await app.own()){
+    if(!cdp||cdp.closed)await join(await app.reconnect(true))
+    await cdp.goto('about:blank')
+    await cdp.send('Storage.clearDataForOrigin',{origin:server.url,storageTypes:'all'})
+    await cdp.send('Page.close').catch(()=>{})
+   }
+  }catch(e){say('手机清理未完成，来源 '+server.url+'，'+e.message);process.exitCode=1}
+  finally{process.off('SIGINT',interrupt);cdp?.close();app?.done();server.close()}
+ })()
+ const away=why=>{
+  if(closing)return
+  say('停手：'+why)
+  results.push({name:'中止',why});report()
+  close().finally(()=>process.exit(3))
+ }
+ const interrupt=()=>away('手动中止')
+ try{
+  app=await phone(server.url+BENCH,server.port,away,flags,()=>cdp?.close())
+  process.once('SIGINT',interrupt)
+  await join(app.url)
+  const kill=app.kill
+  app.kill=async(url,check)=>join(await kill(url,check))
+  return Object.assign(b,{tab,app,name:app.name,memory:()=>null,peak:()=>null,idle(){},
+   restart:()=>tab.goto(server.url+BENCH),close})
+ }catch(e){await close();throw e}
 }
 const open=options=>flags.phone?pocket():desk(options)
 const ready=tab=>tab.evaluate(async()=>{
@@ -151,6 +220,7 @@ const MODES={关:{saving:false,keeping:false},日志:{saving:true,keeping:false}
 export async function enter({tab,server},id,{mode='平常',zoom=.35,at:[x,y]=[0,0]}={}){
  await tab.goto(server.url+'/?worlds='+id)
  await ready(tab)
+ if(flags.gpu)await gpu(tab,'游戏画布',true)
  await tab.evaluate(async({set,pose})=>{await bench.set(set);wild.view.pose(pose)},{set:{squeezing:false,...MODES[mode]},pose:[.32,.91,zoom,x,y]})
  await ready(tab)
 }
@@ -178,6 +248,7 @@ const churn=async seconds=>{
  // (30,-3) 起的一排，横跨 x=32 的块界，架在二十层上，不碰地形。
  const set=id=>({edits:[...Array(8).keys()].flatMap(k=>[{at:{x:home+26+k,y:home-1,z:20},...!id?{id:null}:k%3?{id:'base:item_pipe',links:5}:{id:'base:chest',rot:0}},{at:{x:home+26+k,y:home,z:20},...id?{id:'base:fluid_pipe',links:5}:{id:null}}])})
  for(let n=0;performance.now()<end;n++){
+  if(globalThis.benchStop)throw Error('手机有人在用')
   await send('place',set(!built));built=!built
   if(n%24===23&&!built){
    home=home?0:100000
@@ -295,12 +366,15 @@ const items={
      if(flags.profile){await b.tab.send('Profiler.enable');await b.tab.send('Profiler.setSamplingInterval',{interval:200});await b.tab.send('Profiler.start')}
      await b.tab.goto(b.server.url+'/?worlds='+id)
      await ready(b.tab)
+     if(flags.gpu)await gpu(b.tab,'游戏画布',true)
      if(flags.profile)writeFileSync(OUT+`start-${name}-${n}.cpuprofile`,JSON.stringify((await b.tab.send('Profiler.stop')).profile))
      list.push(await b.tab.evaluate(async()=>{const r=await bench.take(),m=r.page.marks,z=performance.timeOrigin;return {script:r.store.first-z,read:r.sim.fed.at(-1)[1]-r.store.first,wait:r.sim.load[0]-r.sim.fed.at(-1)[1],load:r.sim.load[1]-r.sim.load[0],enter:m.entered-r.store.first,first:m.painted-r.sim.load[1],all:m.painted-z,open:m.painted-r.store.first}}))
+     // 图标在能操作之后才补。等它补完，记下用时和这段时间里的长任务。
+     Object.assign(list.at(-1),await b.tab.evaluate(async()=>{const root=document.documentElement;while(root.dataset.icons==='pending'&&performance.now()<120000)await new Promise(go=>setTimeout(go,50));const r=await bench.take();const entered=r.page.marks.entered-performance.timeOrigin;return {icons:performance.now()-entered,jank:Math.max(0,...r.page.tasks.filter(([t])=>t>entered).map(([,d])=>d)),tasks:r.page.tasks.map(([t,d])=>[Math.round(t-entered),d])}}))
      await leave(b)
     }
     const c=k=>`${f(at(list.map(l=>l[k]),.5),0)}/${f(at(list.map(l=>l[k]),.95),0)}`
-    say(`  ${name}：脚本到开库 ${c('script')}，读取 ${c('read')}，载入 ${c('load')}，到画面补齐 ${c('first')}；从开库算，进到世界 ${c('enter')}，画面补齐 ${c('open')}，从打开网页算 ${c('all')}（p50/p95，${list.length} 次）`)
+    say(`  ${name}：脚本到开库 ${c('script')}，读取 ${c('read')}，载入 ${c('load')}，到画面补齐 ${c('first')}；从开库算，进到世界 ${c('enter')}，画面补齐 ${c('open')}，从打开网页算 ${c('all')}；图标补完 ${c('icons')}，其间最长的任务 ${c('jank')}（p50/p95，${list.length} 次）`)
     results.push({name:'启动 '+size+' '+name,list})
    }
    try{
@@ -348,19 +422,41 @@ const items={
  },
  // 平常地玩很久：自动保存、自动维护，隔一会儿建拆一次、跳一次。看内存和数据库是不是一直涨。--minutes=30
  async 长跑(b){
-  const minutes=+(flags.minutes??3),homes=[[0,0],[100000,100000]],made=await world(wasm,bytes,plan(+(flags.size??10000),+(flags.active??.1),{homes})),{id}=await install(b,made)
+  const minutes=+(flags.minutes??(b.phone?30:3))
+  if(!Number.isSafeInteger(minutes)||minutes<1)throw Error('分钟数要填正整数')
+  b.long=true
+  const homes=[[0,0],[100000,100000]],made=await world(wasm,bytes,plan(+(flags.size??10000),+(flags.active??.1),{homes})),{id}=await install(b,made)
   await enter(b,id)
-  say(`\n■ 长跑 ${minutes} 分钟\n  分  TPS  Tick p99  年龄 p99  WASM   JS      浏览器进程   库里     日志写入  维护写入  长任务`)
-  const rows=[]
-  const pumps=wells(made.note)
+  if(b.phone)await b.tab.evaluate(()=>{
+   const stop=()=>{if(globalThis.benchFinished)return;globalThis.benchStop=true;benchLock.release();globalThis.benchTell?.('stop')}
+   for(const k of ['pointerdown','keydown','touchstart'])addEventListener(k,stop,{once:true,capture:true})
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+  })
+  say(`\n■ 长跑 ${minutes} 分钟，时间用毫秒，内存用 MB`)
+  const rows=[],pumps=wells(made.note),start=Date.now(),sample=()=>b.phone?b.app.sensors():null
+  results.push({name:'长跑',minutes,plan:made.note.plan,initial:await sample(),rows})
+  report()
   for(let m=1;m<=minutes;m++){
    if(m>1&&WELL(m-1)!==WELL(m-2))await b.tab.evaluate(async({pumps,stopped})=>{for(const at of pumps)await wild.remote.call('command',{op:'stop',at,stopped})},{pumps,stopped:!WELL(m-1)})
-   const r=await measure(b,60-(m>1?4:2),{warm:0,during:churn})
-   r.disk=await disk(b,id);r.heap=await heap(b);r.process=b.memory?.()??null
-   rows.push({minute:m,tps:r.tps,tick:r.tick[3],age:at(r.ages,.99),wasm:r.wasm,heap:r.heap,process:r.process,disk:r.disk,commit:r.writes.commit,keep:r.writes.keep,long:r.long.length,levels:r.levels,blocks:r.extra.blocks})
-   if(m<4||m%Math.ceil(minutes/12)===0||m===minutes)say(`  ${String(m).padEnd(3)} ${f(r.tps)} ${f(r.tick[3],2).padStart(6)} ${f(at(r.ages,.99),0).padStart(9)}   ${mb(r.wasm)} ${mb(r.heap)} ${mb(r.process,0)} ${mb(r.disk)} ${mb(r.writes.commit)} ${mb(r.writes.keep)} ${r.long.length}`)
+   const r=await measure(b,Math.max(1,Math.min(60,(start+m*60000-Date.now())/1000)),{warm:0,during:churn})
+   const elapsed=(Date.now()-start)/1000
+   const row={minute:m,elapsed,secs:r.secs,tps:r.tps,tick:r.tick[3],age:at(r.ages,.99),frame:[.5,.95,.99,1].map(q=>at(r.frames,q)),slice99:at(r.slices,.99),sliceMax:most(r.slices),
+    wasm:r.wasm,process:b.memory(),commit:r.writes.commit,keep:r.writes.keep,long:r.long.length,longMs:r.long,levels:r.levels,blocks:r.extra.blocks}
+   rows.push(row);report()
+   row.thermal=await sample()
+   row.heap=b.phone?await b.tab.evaluate(()=>performance.memory?.usedJSHeapSize??null):await heap(b)
+   if(b.phone&&!row.heap)row.heap=await b.tab.send('Runtime.getHeapUsage').then(r=>r.usedSize,()=>null)
+   row.disk=await disk(b,id)
+   report()
+   say(`  第 ${m} 分，${f(row.tps)} TPS，p99：Tick ${f(row.tick,2)}，帧 ${f(row.frame[2])}，年龄 ${f(row.age,0)}，编码 ${f(row.slice99,2)}；长任务 ${row.long}；WASM ${mb(row.wasm)}，页面 ${mb(row.heap)}，进程 ${mb(row.process)}，库 ${mb(row.disk)}；日志 ${mb(row.commit)}，维护 ${mb(row.keep)}`)
+   if(b.phone){
+    say('    '+JSON.stringify(row.thermal))
+    if(!await b.tab.evaluate(()=>globalThis.benchLock?.released===false&&!document.hidden))throw Error('常亮已失效或页面切到了后台')
+   }
   }
-  results.push({name:'长跑',rows});await leave(b)
+  if(b.phone)await b.tab.evaluate(()=>{globalThis.benchFinished=true})
+  b.long=false
+  await leave(b)
  },
  // 导出、导入的内存和耗时。--files= 写实体数，或者「155000箱」这样只有空箱子的世界（造接近上限的大文件用）
  async 搬运(b0){
@@ -404,68 +500,270 @@ const items={
   try{results.push({name:'走查',notes:await walk(b,{url:b.server.url,out:OUT,say})})}finally{if(!b.phone){await b.tab.send('Emulation.clearDeviceMetricsOverride');await b.tab.send('Emulation.setTouchEmulationEnabled',{enabled:false})}}
  },
  // 反复强杀整个浏览器：在建拆、保存、压实、回收的途中随机挑一刻，重开核对摘要是那个提交冻结时的样子，再接着玩一段。--times=次数
- async 强杀(b0){await b0.idle();const b=await (flags.desktop?shell():desk());try{await drill(b,+(flags.times??50))}finally{await b.close()}},
+ async 强杀(b0){
+  if(b0.phone){
+   await b0.app.check()
+   return drill(b0,+(flags.times??25))
+  }
+  await b0.idle()
+  const b=await (flags.desktop?shell():desk())
+  try{await drill(b,+(flags.times??50))}finally{await b.close()}
+ },
 }
 const DRILL={entities:3400,active:1}
+async function readBack(b,id){
+ await b.tab.goto(b.server.url+BENCH)
+ return b.tab.evaluate(async({id,packs,slots})=>{
+  globalThis.g=boot()
+  const s=await g.call('open',{world:id,packs,scenario:'start',slots})
+  if(!s.writing)throw Error('没有取得写权')
+  return {seq:s.saved.seq,tick:s.saved.tick,digest:await g.call('digest')}
+ },{id,packs,slots:SCENE.slots})
+}
+// 实际做一次修改，不能只看 save 有没有返回值，提交号必须前进。
+async function advance(b,prev,mode){
+ const saved=await b.tab.evaluate(async mode=>{
+  await g.call('step',{ticks:40})
+  const at={x:500,y:500,z:30}
+  await g.call('command',{op:'place',edits:[{at,id:'base:chest',rot:0}]})
+  await g.call('command',{op:'place',edits:[{at,id:null}]})
+  const s=await g.call('save')
+  for(let n=0;!bench.frozen.some(f=>f.seq===s.seq);n++){
+   if(n>1000)throw Error('没有收到冻结时的摘要')
+   await new Promise(go=>setTimeout(go,5))
+  }
+  if(mode){
+   const {store}=await bench.take()
+   if(!store.journal.some(j=>j.seq===s.seq&&j.durability===mode))throw Error('发布事务没有报告 '+mode)
+   bench.reset()
+  }
+  return {...s,digest:bench.frozen.find(f=>f.seq===s.seq).digest}
+ },mode)
+ if(!saved.seq||saved.seq<=prev)throw Error('接着玩以后没有新的提交')
+ return saved
+}
+async function resume(b,prev){
+ await b.tab.evaluate(()=>bench.set({marks:true}))
+ const saved=await advance(b,prev.seq)
+ if(BigInt(saved.tick)<=BigInt(prev.tick))throw Error('恢复后 Tick 没有前进')
+ await b.tab.evaluate(async()=>{await g.call('close');g.stop()})
+ return saved
+}
+function witness(b,marks,add=()=>{}){
+ b.server.hook.record=m=>{
+  if(marks.has(m.seq)){
+   if(marks.get(m.seq)!==m.digest)throw Error('同一提交号收到两份不同的摘要')
+   return
+  }
+  add(m);marks.set(m.seq,m.digest)
+ }
+ return b.tab.evaluate(()=>bench.set({marks:true,witness:true}))
+}
 async function drill(b,times){
- const made=await world(wasm,bytes,DRILL),marks=new Map(),where={},{id}=b.installed??await install(b,made)
- let saved=null,job=null,last=null,ahead=0,unknown=-1
+ if(!Number.isSafeInteger(times)||times<1)throw Error('强杀次数要填正整数')
+ const made=await world(wasm,bytes,DRILL),marks=new Map(),where={},rows=[],{id}=await install(b,made)
+ let saved=null,job=null,last=null
+ const result={name:'强杀',times,ahead:0,where,rows}
+ results.push(result)
  b.tell=text=>{
   const m=JSON.parse(text)
   if(m.digest){marks.set(m.seq,m.digest);last=m.seq}
   else if(m.job!==undefined)job=m.job
-  else if(m.saved&&(saved===null||m.saved>saved))saved=m.saved
- }
- const check=async n=>{
-  const acked=saved
-  await b.tab.goto(b.server.url+BENCH)
-  const r=await b.tab.evaluate(async({id,packs,slots})=>{
-   globalThis.g=boot()
-   const s=await g.call('open',{world:id,packs,scenario:'start',slots})
-   if(!s.writing)throw Error('没有取得写权')
-   return {seq:s.saved.seq,digest:await g.call('digest')}
-  },{id,packs,slots:SCENE.slots})
-  if(flags.debug)say(JSON.stringify([n,acked,r,marks.get(r.seq),last]))
-  if(acked!==null&&r.seq<acked)throw Error(`确认到 ${acked}，重开只有 ${r.seq}`)
-  if(acked!==null&&r.seq>acked)ahead++
-  // 头一次是导入时的样子。之后的都该记着，没记着的那次什么也没验到。
-  if(!marks.has(r.seq))unknown++
-  else if(marks.get(r.seq)!==r.digest)throw Error('提交 '+r.seq+' 的摘要不是冻结时的样子')
-  // 接着玩：走一段、建一样、存得上。
-  await b.tab.evaluate(async()=>{
-   await bench.set({marks:true});await g.call('step',{ticks:40})
-   const at={x:500,y:500,z:30};await g.call('command',{op:'place',edits:[{at,id:'base:chest',rot:0}]});await g.call('command',{op:'place',edits:[{at,id:null}]})
-   const s=await g.call('save');if(!s)throw Error('存不上');while(!bench.frozen.some(f=>f.seq===s.seq))await new Promise(go=>setTimeout(go,5));await g.call('close');g.stop()
-  })
+  else if(m.saved&&(!saved||m.saved>saved))saved=m.saved
  }
  for(let n=0;;n++){
-  await check(n)
+  const acked=saved,r=await readBack(b,id)
+  if(flags.debug)say(JSON.stringify([n,acked,r,marks.get(r.seq),last]))
+  if(n){
+   checkCommit(acked,marks,r)
+   if(r.seq>acked)result.ahead++
+  }
+  const next=await resume(b,r)
+  marks.set(next.seq,next.digest)
+  saved=last=next.seq
+  if(n){
+   rows.push({acked,...r,next:next.seq})
+   report()
+   say('  第 '+n+' 次，确认到 '+acked+'，重开 '+r.seq+'，摘要相同，再存到 '+next.seq)
+  }
   if(n===times)break
   job=null
-  // 一半在正式的界面里，一半只开两个 Worker，后者开得快、命令更密。
-  if(n%2){
+  // 手机上让恢复出来的旧标签页停在空的探子页，不能让它抢先打开世界。
+  if(!b.phone&&n%2){
    await b.tab.goto(b.server.url+'/?worlds='+id);await ready(b.tab)
-   await b.tab.evaluate(()=>bench.set({marks:true,squeezing:true}))
-   b.tab.evaluate(churn,60).catch(()=>{})
+   if(flags.gpu)await gpu(b.tab,'游戏画布',true)
   }else{
-   await b.tab.goto(b.server.url+BENCH)
-   await b.tab.evaluate(async({id,packs,slots})=>{
-    globalThis.g=boot();await g.call('open',{world:id,packs,scenario:'start',slots});await bench.set({marks:true,squeezing:true});await g.call('speed',{speed:8})
-    globalThis.wild={remote:{call:(op,args)=>g.call(op,args)},view:{pose(){}},stream:{waiting:0,blocks:new Map()}}
-   },{id,packs,slots:SCENE.slots})
-   b.tab.evaluate(churn,60).catch(()=>{})
+   await readBack(b,id)
+   await b.tab.evaluate(()=>{globalThis.wild={remote:{call:(op,args)=>g.call(op,args)},view:{pose(){}},stream:{waiting:0,blocks:new Map()}}})
   }
+  // 上一轮没发布的序号可以复用。旧摘要不能拿来核对下一轮。
+  marks.clear();marks.set(next.seq,next.digest)
+  if(b.server.hook)await witness(b,marks)
+  await b.tab.evaluate(async()=>{await bench.set({marks:true,squeezing:true});await wild.remote.call('speed',{speed:8})})
+  // 留着页面自行建拆，强杀时不要重发这条命令。
+  ;(b.tab.runOnce??b.tab.evaluate)(churn,60).catch(()=>{})
   await sleep(150+Math.random()*2600)
-  const state=job==='gc'?'回收':job?'压实':'';where[[last!==saved&&'保存',state].filter(Boolean).join('＋')||'建造']=(where[[last!==saved&&'保存',state].filter(Boolean).join('＋')||'建造']??0)+1
-  await b.restart()
+  const state=job==='gc'?'回收':job?'压实':'',phase=[last!==saved&&'保存',state].filter(Boolean).join('＋')||'建造'
+  where[phase]=(where[phase]??0)+1
+  if(b.phone){
+   await b.app.kill(b.server.url+BENCH,async()=>{
+    const seq=await b.tab.evaluate(()=>bench.saved)
+    if(seq>saved)saved=seq
+   })
+  }else await b.restart()
  }
- say(`\n■ 强杀 ${times} 次（${b.name}）：每次重开的摘要都等于那个提交冻结时的样子，确认过的全在，接着能玩；${ahead} 次多出已落盘但没来得及确认的提交，${unknown} 次的提交号没来得及记下摘要\n  杀的时刻：${Object.entries(where).map(([k,n])=>k+' '+n).join('，')}`)
- results.push({name:'强杀',times,ahead,unknown,where})
+ b.tell=null
+ if(b.server.hook)b.server.hook.record=null
+ say(`\n■ 强杀 ${times} 次（${b.name}），每次重开都核对了提交号、摘要和继续保存，${result.ahead} 次多出未收到确认的提交。杀的时刻：${JSON.stringify(where)}`)
+}
+
+// 已经在根上时 compact 也会成功。预热可以算自动换过的根，截断那次必须真的换根。
+async function compact(tab,seq,warm=false){
+ return tab.evaluate(async({seq,warm})=>{
+  const before=await bench.keep('idle'),result=await bench.keep('compact'),after=await bench.keep('idle')
+  if(result.seq!==seq||!Number.isInteger(before.compacts)||!after.compacts||!warm&&after.compacts!==before.compacts+1)throw Error('没有在提交 '+seq+' 换根')
+  return after.compacts
+ },{seq,warm})
+}
+// 每次独立造库。预热时一直在产，每批建拆，换过一次根后再积一段日志。
+async function trial(made,row,attempt){
+ const b=await desk({args:['--disable-features=IdbSqliteOnDiskRollout']})
+ try{
+  const {id}=await install(b,made),base=await readBack(b,id),marks=new Map()
+  const {tab,server:{hook,port}}=b
+  await witness(b,marks)
+  row.attempt=attempt
+  const batches=32+(row.round-1)%8+5*(attempt-1)
+  let strict=base,before
+  for(let i=1;i<batches;i++){
+   strict=await advance(b,strict.seq,'strict')
+   if(i===16){
+    await compact(tab,strict.seq,true)
+    row.warmRoot=strict.seq
+   }
+  }
+  // 恰好触发自动压实时，再积一批日志，否则下一次压实不会写库。
+  const idle=()=>tab.evaluate(()=>bench.keep('idle'))
+  let stats=await idle()
+  for(let i=batches;;i++){
+   const prior=stats.compacts
+   strict=await advance(b,strict.seq,'strict')
+   stats=await idle()
+   if(!stats.compacts)throw Error('预热期间没有完成压实')
+   if(stats.compacts===prior){row.batches=i;break}
+   if(i>=batches+2)throw Error('连续自动压实，无法留下待压实的日志')
+  }
+  if(BigInt(strict.tick)<=BigInt(base.tick))throw Error('预热时 Tick 没有前进')
+  row.acked=strict.seq
+  row.compacts=stats.compacts
+  if(row.phase==='日志批'){
+   await tab.evaluate(()=>bench.set({keeping:false}))
+   before=snapshot(b.dir,port)
+   await tab.evaluate(()=>bench.relax())
+   row.relaxed=(await advance(b,strict.seq,'relaxed')).seq
+  }else{
+   // 新根页和封口仍是严格写。截断只覆盖后面的换根事务，提交号不变。
+   hook.sealed=seq=>{
+    if(seq!==strict.seq||before)throw Error('压实封口的提交号或次数不符')
+    before=snapshot(b.dir,port)
+   }
+   await tab.evaluate(()=>bench.relax('swap'))
+   row.compacts=await compact(tab,strict.seq)
+   if(hook.error)throw hook.error
+   row.swap=await tab.evaluate(async()=>(await bench.take()).store.swap)
+   if(!before||row.swap?.durability!=='relaxed')throw Error('没有确认严格封口和宽松换根')
+  }
+  await b.idle()
+  Object.assign(row,damage(b.dir,port,before,row.mode))
+  await b.start()
+  const r=row.recovered=await readBack(b,id)
+  checkCommit(strict.seq,marks,r)
+  row.next=(await resume(b,r)).seq
+ }finally{await b.close()}
+}
+// 断电 --times=N，每轮两个位置各做三种截断。轮换重试不计入轮数。
+async function simulate(){
+ let made
+ for(const spec of cases(flags.times===true?NaN:+(flags.times??1))){
+  made??=await world(wasm,bytes,DRILL)
+  const row={name:'断电模拟',...spec,retries:[]},label='第 '+spec.round+' 轮，'+spec.phase+'，'+spec.mode
+  results.push(row)
+  let sample
+  try{
+   await retryRotation(attempt=>{
+    sample={...spec}
+    return trial(made,sample,attempt)
+   },(attempt,why)=>{
+    row.retries.push({attempt,why})
+    say(label+'，'+why+'，换新库重试')
+   })
+   say(label+'，严格确认到 '+sample.acked+'，重开 '+sample.recovered.seq+'，摘要相同，再存到 '+sample.next)
+  }catch(e){row.error=e.message;say(label+' 失败，'+e.message);process.exitCode=1}
+  finally{Object.assign(row,sample);report()}
+ }
+}
+// 真断电只由人操作。核对在副本里做，原始目录留作复查。
+async function power(prepare){
+ const run=flags.run??'trial'
+ if(!/^[a-zA-Z0-9_-]{1,40}$/.test(run))throw Error('--run 用字母、数字、下划线或短横线')
+ const root=resolve(OUT,'power',run),dir=join(root,'profile'),file=join(root,'witness.jsonl')
+ if(!prepare){
+  const {meta,acked,marks,partial}=readLedger(file)
+  if(partial)say('对照记录末行不完整，只核对最后一个完整确认')
+  const tmp=mkdtempSync(join(root,'check-'))
+  let b
+  try{
+   cpSync(dir,tmp,{recursive:true})
+   b=await desk({dir:tmp,port:meta.port})
+   const r=await readBack(b,meta.id)
+   checkCommit(acked,marks,r)
+   const next=(await resume(b,r)).seq
+   results.push({name:'断电核对',acked,...r,next,partial})
+   say('严格确认到 '+acked+'，重开 '+r.seq+'，摘要相同，再存到 '+next)
+  }finally{report();await b?.close();rmSync(tmp,{recursive:true,force:true,maxRetries:20,retryDelay:200})}
+  return
+ }
+ if(existsSync(root))throw Error('这次演练的目录已经存在，换一个 --run')
+ mkdirSync(root,{recursive:true})
+ const b=await desk({dir}),marks=new Map()
+ let book
+ try{
+  const {id}=await install(b,await world(wasm,bytes,DRILL))
+  let {seq}=await readBack(b,id)
+  book=ledger(file,{port:b.server.port,id})
+  await witness(b,marks,book.add)
+  let recorded=seq
+  const confirm=saved=>{
+   if(!saved||saved<=recorded)return
+   const digest=marks.get(saved)
+   if(!digest)throw Error('没有收到已确认批次的冻结摘要')
+   book.add({seq:saved,digest,ack:true})
+   recorded=saved
+  }
+  let failure
+  b.tell=t=>{try{confirm(JSON.parse(t).saved)}catch(e){failure=e}}
+  for(;;){
+   const saved=await advance(b,seq,'strict')
+   if(failure)throw failure
+   checkCommit(seq,marks,saved)
+   seq=saved.seq
+   confirm(seq)
+   say('严格确认和摘要已记到 '+seq+'，可在接下来的写入中断电')
+   await sleep(250)
+  }
+ }finally{b.tell=null;await b.close();book?.close()}
 }
 
 // ---- 入口 ----
 async function main(){
  say(`机器 ${cpus()[0].model.trim()}，node ${process.version}，dist ${DIST}`)
+ if(flags.browser!==undefined&&!flags.phone)throw Error('--browser 只用于手机')
+ if(flags.gpu!==undefined&&(flags.gpu!=='low'||flags.phone||flags.desktop||flags.bake))throw Error('--gpu=low 只用于桌面 Chrome')
+ if(flags.phone&&(flags.desktop||flags.port||flags.bake))throw Error('手机用独立的随机端口，不能指定桌面版或端口')
+ if(picked.some(k=>['断电','断电准备','断电核对'].includes(k))){
+  if(picked.length!==1||flags.phone||flags.desktop||flags.bake)throw Error('断电演练单独用桌面 Chrome 跑')
+  return picked[0]==='断电'?simulate():power(picked[0]==='断电准备')
+ }
  if(flags.bake){
   const {path}=await world(wasm,bytes,DRILL);shared.set('/world/'+path.split('/').at(-1),path)
   return bake(flags.bake)
@@ -473,7 +771,7 @@ async function main(){
  if(flags.desktop)return items.强杀({idle(){}})
  const b=await open()
  try{
-  say('浏览器 '+b.name+'，画图 '+await b.tab.evaluate(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)}))
+  if(b.phone)await gpu(b.tab,b.name)
   // 默认的一档，桌面约五分钟；手机的另外一档先走查一遍。写了项目就照各项自己的默认值。
   const tier=flags.phone?[['走查','负载','总线','平移','连续','启动','搬运'],{size:'1000,10000',active:'.1',mode:'日志,压实',seconds:15,runs:5,files:'10000'}]:[['负载','总线','平移','连续','启动','强杀'],{size:'10000',active:'.1',seconds:10,runs:5,times:10}]
   if(!picked.length)for(const [k,v] of Object.entries(tier[1]))flags[k]??=v
@@ -484,8 +782,8 @@ async function main(){
   }
  }catch(e){say('\n没做完：'+e.stack);process.exitCode=1}
  finally{
-  await b.close().catch(()=>{})
-  writeFileSync(OUT+'last.json',JSON.stringify(results))
+  report()
+  await b.close()
  }
 }
 if(import.meta.url===pathToFileURL(resolve(START,process.argv[1])).href)await main()

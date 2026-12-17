@@ -215,8 +215,8 @@ export class Service{
   // 名签：{name,places:[{name,at:[x,y,z]}]}。change 不写就只是读。
   label({world,change}){return change?label(this.link,world,change):labelOf(this.link,world)},
   diagnose({world}){return diagnose(this.link,world)},
-  async list(){
-   const all=await list(this.link)
+  async list({packs}){
+   const all=await list(this.link,packs)
    // 顺手清掉删到一半和没建完的，不让人等。
    if(!this.#tidying)this.#tidying=tidy(this.link,this.presence).catch(()=>{}).finally(()=>{this.#tidying=null})
    return all

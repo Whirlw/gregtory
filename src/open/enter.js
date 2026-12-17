@@ -9,21 +9,21 @@ import {createLink} from './link.js'
 import {createKeep} from './keep.js'
 import {createPlaces} from './places.js'
 import {SCENE} from './scene.js'
-import {barOf,jot,modes,note,titleOf} from './book.js'
-// 开放世界的入口（网址带 ?worlds）：先挑一个世界，打开以后把 main.js 要的东西都备好。
-// ?worlds=ID 直接打开那个世界，再带 take=代次 是玩家确认过要从别的窗口接过来，force 是不管现在是谁。back 是从原来的游戏过来时它的网址参数，回去要用。
+import {barOf,jot,modes,note,rememberLast,titleOf} from './book.js'
+// 开放世界的入口：先挑一个世界，打开以后把 main.js 要的东西都备好。
+// ?worlds=ID 直接打开，back 记原场景的查询串。确认接管后只让这一页重载时用一次，复制网址不会把写权抢过来。
 const $=id=>document.getElementById(id)
-const url=(query,world='',take)=>{
+const url=(query,world='')=>{
  const q=new URLSearchParams(query)
  q.set('worlds',world);q.delete('take')
- if(take)q.set('take',take)
  return location.pathname+'?'+q
 }
 export async function enter({registry,reg,packs,query}){
  const root=document.documentElement,tone=tones(reg),tell=text=>{$('worldsState').textContent=text}
- let world=query.get('worlds')||null,take=query.get('take'),name='',setup=null,trouble='',bad=null
+ let world=query.get('worlds')||null,take=world&&history.state?.world===world?history.state.take:null,name='',setup=null,trouble='',bad=null
  let on,hooks,early,remote,stream,opened,base
- root.classList.add('lobby');$('openWorlds').hidden=true
+ if(take||query.has('take'))history.replaceState(null,'',url(query,world??''))
+ $('openWorlds').hidden=true
  for(;;){
   const ears=on={}
   remote=createRemote({view:(...a)=>ears.view?.(...a),state:s=>{ears.last=s;ears.state?.(s)},clock:c=>ears.clock?.(c)})
@@ -84,7 +84,9 @@ export async function enter({registry,reg,packs,query}){
    remember();gone=true
    // 点了头不要没存上的：放开写权再走，不然页面关掉的途中还会接着存。放不开也不多等。
    if(s.unsaved)await Promise.race([remote.call('close',{abandon:true}).catch(()=>{}),new Promise(go=>setTimeout(go,1000))])
-   remote.stop();location.href=url(query,to,take)
+   remote.stop()
+   if(take&&to===world){history.replaceState({world,take},'',url(query,to));location.reload()}
+   else location.href=url(query,to)
   }finally{
    clearTimeout(slow)
    if(!gone){keep.hold('');main.inert=false;leaving=false}
@@ -120,6 +122,7 @@ export async function enter({registry,reg,packs,query}){
    // 世界打开时是停着的。
    if(opened.writing)remote.call('speed',{speed:1}).catch(()=>{})
    if(document.hidden)hide()
+   if(keep.now.writing&&!keep.now.fault)rememberLast(world)
    // 浏览器测试从这里读状态。
    window.wild={view:v,stream,link,remote,world,keep,registry}
   },

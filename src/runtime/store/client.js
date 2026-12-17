@@ -194,7 +194,7 @@ export class Store{
  // 查一个世界哪里坏了、能恢复到哪里，见 diagnose.js。
  diagnose(world){return this.#sure('diagnose',{world})}
  // 世界目录，见 worlds.js。remove 删掉一个世界，别的窗口开着或者世界坏了要 force。
- list(){return this.#sure('list',{})}
+ list(packs){return this.#sure('list',{packs})}
  // 一个世界占多少字节，要把它的数据翻一遍。
  measure(world){return this.#sure('measure',{world})}
  remove(world,{force}={}){return this.#sure('remove',{world,force})}
@@ -217,16 +217,18 @@ export class Store{
  }
  // 从记录流建一个世界，用来导入：记录可以是从别的世界读出来的，world 记录的 ID 会换成这一个。batch 是 {tick,count,chunks,label}。
  // 规则一侧的试载要先做完再来。兑现后写权已经放开，用 open 打开。失败就不会留下这个世界，ID 不能再用。
- async plant(world,{tick,count,chunks,label}){
+ async plant(world,{tick,count,chunks,label,upgrade=false,origin}){
   try{
-   const {epoch,...made}=await this.create(world,{request:'1',tick,count,chunks,label,adopt:true})
+   const {epoch,...made}=await this.create(world,{request:'1',tick,count,chunks,label,adopt:true,origin})
    // 已经建成了，写权没放开只是下次打开要接管一次，不算失败。
    await this.release().catch(()=>this.#leave(true))
    return made
   }catch(e){
    if(this.writing&&!this.lost){
     await this.release({abandon:true}).catch(()=>this.#leave(true))
-    await this.remove(world,{force:true}).catch(()=>{})
+    // 升级副本有固定的 ID。回执丢了也不能删掉已经发布、可能在别处继续玩的副本。
+    if(upgrade)await this.tidy().catch(()=>{})
+    else await this.remove(world,{force:true}).catch(()=>{})
    }else this.#leave()
    throw e
   }
@@ -279,7 +281,7 @@ export class Store{
    const s=await this.#call('settle',f.identity)
    if(s.published||s.ready&&!f.redo)return this.#call('publish',f.identity)
   }
-  const at=await this.#call('begin',{request:f.request,prev:f.prev,prevHash:f.prevHash,tick:f.tick,count:f.count,adopt:f.adopt})
+  const at=await this.#call('begin',{request:f.request,prev:f.prev,prevHash:f.prevHash,tick:f.tick,count:f.count,adopt:f.adopt,origin:f.origin})
   // 头还在这一批的前面，又分到了新的作业，说明旧作业放弃了。不管是谁放弃的、那次的回执丢没丢，都在这里对上。
   if(f.bound!==null&&f.bound!==at.batch){await f.rebind?.();f.bound=null}
   f.redo=false

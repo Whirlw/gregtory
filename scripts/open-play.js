@@ -8,10 +8,13 @@ import {mkdirSync} from 'node:fs'
 import {OUT,host,lanes} from './open-play-kit.js'
 import game from './open-play-game.js'
 import saves from './open-play-saves.js'
-const tests={...game,...saves},names=process.argv.slice(2),LANES=+(process.env.PLAY_LANES||4)
+import entry from './open-play-entry.js'
+import edit from './open-play-edit.js'
+import bag from './open-play-bag.js'
+const tests={...game,...saves,...entry,...edit,...bag},names=process.argv.slice(2),LANES=+(process.env.PLAY_LANES||4)
 for(const n of names)if(!tests[n])throw Error('没有这一项：'+n+'，有 '+Object.keys(tests).join('、'))
 mkdirSync(OUT,{recursive:true})
-const server=await preview({preview:{port:0,host:'127.0.0.1'},logLevel:'error'}),begun=Date.now()
+const server=await preview({build:{outDir:process.env.FACTORY_DIST??'dist'},preview:{port:0,host:'127.0.0.1'},logLevel:'error'}),begun=Date.now()
 host.base=server.resolvedUrls.local[0]
 host.browser=await chromium.launch({channel:'chrome'})
 let failed=false

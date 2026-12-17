@@ -5,6 +5,15 @@
 export function simulation(){
  const decoder=new TextDecoder(),chan=new BroadcastChannel('bench-probe'),all=new Set(),real=WebAssembly.Instance
  const origin=performance.timeOrigin,clock=()=>origin+performance.now()
+ // 演练时先把冻结摘要交给测量进程，发布消息等它收妥再发。
+ let witness=false,receipt=null
+ async function record({seq,digest}){
+  for(let i=0;i<45;i++){
+   try{if((await fetch('/frozen/'+seq+'/'+digest,{method:'POST',signal:AbortSignal.timeout(3000)})).ok)return true}catch{}
+   await new Promise(go=>setTimeout(go,500))
+  }
+  return false
+ }
  let log,main=null,unsaved=null,flight=null,saving=true,quit=null,marks=false,keeping=true,squeezing=false,port=null,slice=null
  const reset=()=>{log={from:clock(),steps:[],calls:{},looks:[],slices:[],acks:[],ages:[],pulses:[],dirty:0,frozen:0,batches:0,records:0,bytes:0,fed:[],load:null}}
  reset()
@@ -40,7 +49,9 @@ export function simulation(){
      const kept=new Uint8Array(x.memory.buffer,x.output(),r).slice(),ask=new TextEncoder().encode('{"op":"digest"}')
      new Uint8Array(x.memory.buffer,x.reserve(ask.length),ask.length).set(ask)
      const k=x.open_call(),digest=/"value":"([0-9a-f]{32})"/.exec(decoder.decode(new Uint8Array(x.memory.buffer,x.output(),k)))[1]
-     chan.postMessage({frozen:{seq:seq[1],digest}})
+     const frozen={seq:seq[1],digest}
+     if(witness)receipt=record(frozen)
+     chan.postMessage({frozen})
      // 放回一份同样的输出：下一次 output() 给这一份。
      const p=x.reserve(kept.length);new Uint8Array(x.memory.buffer,p,kept.length).set(kept);swapped=p
     }
@@ -77,12 +88,16 @@ export function simulation(){
    this.addEventListener('message',({data})=>{if(data.id===-2&&squeezing)setTimeout(()=>extra(-2,'compact'),50);if(data.id===-3)chan.postMessage({kept:data.value??data.error??true})})
    setTimeout(()=>{if(!keeping)extra(-1,'pause',{on:true});if(squeezing)extra(-2,'compact')})
   }
+  if(data?.op==='publish'&&receipt){
+   receipt.then(ok=>{if(ok)send.call(this,data,...r);else throw Error('冻结摘要没有送到')})
+   return
+  }
   return send.call(this,data,...r)
  }
  chan.addEventListener('message',async({data})=>{
   if(data.set){
    const {saving:to=saving}=data.set
-   ;({marks=marks}=data.set)
+   ;({marks=marks,witness=witness}=data.set)
    if(to)saving=true;else if(saving)await new Promise(go=>{quit=go})
    if(data.set.keeping!==undefined&&data.set.keeping!==keeping)extra(-1,'pause',{on:!(keeping=data.set.keeping)})
    if(data.set.squeezing!==undefined){const was=squeezing;squeezing=data.set.squeezing;if(squeezing&&!was)extra(-2,'compact')}
@@ -102,8 +117,8 @@ export function simulation(){
 // 存储 Worker：数写进库里的字节，提交和维护分开；事务从发起到落盘多久；什么时候在压实、在回收。
 export function storage(){
  const chan=new BroadcastChannel('bench-probe'),clock=()=>performance.timeOrigin+performance.now(),jobs=new Map()
- let log
- const reset=()=>{log={writes:{commit:0,keep:0},txs:0,commits:[],jobs:[],first:log?.first??null,deleted:0,errors:{}}}
+ let log,relax=false
+ const reset=()=>{log={journal:[],writes:{commit:0,keep:0},txs:0,commits:[],jobs:[],first:log?.first??null,deleted:0,errors:{}}}
  reset()
  const size=v=>{
   if(typeof v==='string')return v.length
@@ -113,11 +128,24 @@ export function storage(){
  }
  const {transaction}=IDBDatabase.prototype,{put,add,delete:remove}=IDBObjectStore.prototype,flags=new WeakMap()
  IDBDatabase.prototype.transaction=function(stores,mode,...r){
+  if(relax===true&&mode==='readwrite')r=[{durability:'relaxed'}]
   const start=clock(),tx=transaction.call(this,stores,mode,...r)
   log.first??=start
   if(mode==='readwrite'){
    log.txs++;const f={keep:false,bytes:0};flags.set(tx,f)
-   tx.addEventListener('complete',()=>{log.writes[f.keep?'keep':'commit']+=f.bytes;(f.keep?log.kept??=[]:log.commits).push(clock()-start)})
+   tx.addEventListener('complete',()=>{
+    if(f.seq)log.journal.push({seq:f.seq,durability:tx.durability})
+    if(f.swap)log.swap={job:f.swap,durability:tx.durability}
+    log.writes[f.keep?'keep':'commit']+=f.bytes;(f.keep?log.kept??=[]:log.commits).push(clock()-start)
+    // 只在换根断电演练中拦这一次。这个监听器先于游戏的 oncomplete 注册。
+    // 在存储 Worker 内等测量进程记好日志边界，随后才允许换根事务用 relaxed。
+    if(f.sealed&&tx.durability==='strict'){
+     const req=new XMLHttpRequest()
+     req.open('POST','/sealed/'+f.sealed,false)
+     req.send()
+     if(req.status===204)relax=true
+    }
+   })
    tx.addEventListener('abort',()=>{const name=tx.error?.name??'abort';log.errors[name]=(log.errors[name]??0)+1})
   }
   return tx
@@ -125,7 +153,9 @@ export function storage(){
  const seen=(s,v)=>{
   const f=flags.get(s.transaction);if(!f)return
   f.bytes+=size(v)
+  if(s.name==='journal')f.seq=v.seq
   if(s.name==='staging'&&v.kind){
+   if(relax==='swap'&&v.kind==='compact'&&v.state==='sealed')f.sealed=v.seq
    if(v.kind!=='batch'&&v.kind!=='initial'){f.keep=true;if(!jobs.has(v.job)){const j={kind:v.kind,from:clock(),to:null};jobs.set(v.job,j);log.jobs.push(j);chan.postMessage({job:v.kind})}}
   }
  }
@@ -133,14 +163,24 @@ export function storage(){
  IDBObjectStore.prototype.add=function(v,...r){seen(this,v);return add.call(this,v,...r)}
  IDBObjectStore.prototype.delete=function(k,...r){
   const j=this.name==='staging'&&Array.isArray(k)&&jobs.get(k[1])
+  if(relax===true&&j?.kind==='compact')flags.get(this.transaction).swap=k[1]
   if(j&&!j.to){j.to=clock();chan.postMessage({job:null});const f=flags.get(this.transaction);if(f)f.keep=true}
   log.deleted++
   return remove.call(this,k,...r)
  }
  chan.addEventListener('message',({data})=>{
   if(data.reset)reset()
+  if(data.relax){relax=data.relax;chan.postMessage({relaxed:true})}
   if(data.take)chan.postMessage({took:data.take,from:'store',log})
  })
+}
+
+// 集显测量给 Three.js 的画布也明确传低功耗偏好。选中哪块卡仍要读回核实。
+export function low(){
+ const get=HTMLCanvasElement.prototype.getContext
+ HTMLCanvasElement.prototype.getContext=function(kind,options){
+  return get.call(this,kind,kind==='webgl2'?{...options,powerPreference:'low-power'}:options)
+ }
 }
 
 // 页面：长任务、每帧间隔、处理模拟 Worker 来的消息花的时间（存档引起的是其中的 state），和给测量脚本用的 bench。
@@ -155,7 +195,7 @@ export function page(){
   set.call(this,f&&function(e){
    const d=e.data,kind=d?.view?'view':d?.state?'state':d?.still!==undefined?'clock':d?.baked?'soil':'reply',start=performance.now()
    f.call(this,e)
-   if(d?.state?.saved)globalThis.benchTell?.(JSON.stringify({saved:d.state.saved.seq}))
+   if(d?.state?.saved){bench.saved=d.state.saved.seq;globalThis.benchTell?.(JSON.stringify({saved:bench.saved}))}
    const l=log.heard[kind]??=[];if(l.length<2e5)l.push(performance.now()-start)
    if(kind==='state'&&log.levels.at(-1)!==d.state.level)log.levels.push(d.state.level)
   })
@@ -172,6 +212,7 @@ export function page(){
  let last=0
  const frame=t=>{if(framing){if(last)log.frames.push(t-last);last=t;requestAnimationFrame(frame)}}
  chan.onmessage=({data})=>{
+  if(data.relaxed)wait.get('relax')?.()
   if(data.frozen){frozen.push(data.frozen);globalThis.benchTell?.(JSON.stringify(data.frozen))}
   if(data.job!==undefined)globalThis.benchTell?.(JSON.stringify({job:data.job}))
   if(data.did)wait.get('set'+data.did)?.()
@@ -186,6 +227,7 @@ export function page(){
  const until=(key,ms=60000)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('探子没有回应：'+key)),ms);wait.set(key,v=>{clearTimeout(t);wait.delete(key);ok(v)})})
  const bench=globalThis.bench={
   frozen,
+  relax(mode=true){const p=until('relax');chan.postMessage({relax:mode});return p},
   reset(){reset();chan.postMessage({reset:true})},
   // saving 存不存档，keeping 自动维护开不开，squeezing 一直压实，marks 每次冻结时报摘要。
   set(options){const id=++next,p=until('set'+id);chan.postMessage({set:options,id});return p},

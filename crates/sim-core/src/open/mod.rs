@@ -19,6 +19,7 @@ mod sight;
 mod sim;
 mod space;
 mod state;
+mod upgrade;
 mod view;
 mod write;
 
@@ -46,3 +47,4 @@ pub use sight::{Next, Viewer};
 pub use sim::{Edit, Harvest, Refused, Setup, Sim, Which};
 pub use space::{footprint, turn, Bare, Found, Ground, Owner, Page, Terrain, Tube, PAGE};
 pub use state::Mode;
+pub use upgrade::{Release, Report, UpgradeError, RELEASES};
