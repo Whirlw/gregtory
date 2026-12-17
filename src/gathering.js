@@ -58,7 +58,7 @@ export function gathering(view,art,sound){
   bar.setAttribute('aria-valuenow',Math.floor(100*done/p.time))
   if(job&&target===p.cell&&job.tool===p.tool&&p.left<=job.left){job=p;return}
   clear()
-  const s=view.chunks.spots.get(p.cell),cue=s?.class==='wood'?p.tool?'chop':'pull':s?.hand?'dig':'mine'
+  const s=view.chunks.spots.get(p.cell)??p.item,cue=s?.class==='wood'?p.tool?'chop':'pull':s?.hand?'dig':'mine'
   job=p;bar.hidden=false;anchor(p.cell,s)
   const swing=p.tool?art.swing(p.tool):art.fist
   let last

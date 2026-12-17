@@ -6,10 +6,10 @@ const ROW=10
 // 沙盒没有库存，只有前十格，放的是玩家自己摆进来的建筑。
 // 选中的格子就是手里的东西：hold(id) 在它变了之后调用，空格是 null。
 // face(id) 给图标，gauge(id,n) 给耐久条，没有的返回空；tell(id,n,total) 给说明框的内容，about(格子或 null) 报指针停在手持栏的哪一格。
-export function bag({size=ROW,economy,store,face,gauge,name,tell,hold,about}){
+export function bag({size=ROW,economy,live,store,face,gauge,name,tell,hold,about}){
  const read=()=>{try{const a=JSON.parse(localStorage.getItem(store));return Array.isArray(a)?a:[]}catch{return []}}
  const write=()=>{try{localStorage.setItem(store,JSON.stringify(order))}catch{}}
- // order[k] 是第 k 格放什么。库存的排法跟着存档走：存档时一起写，读档时一起读；沙盒的手持栏改了就写。
+ // order[k] 是第 k 格放什么。库存的排法跟着存档走：存档时一起写，读档时一起读；沙盒的手持栏改了就写。自动存盘的世界（live）没有存档那一下，也是改了就写。
  const load=ok=>{const a=read();return Array.from({length:size},(_,k)=>ok(a[k])?a[k]:null)}
  let order=economy?Array(size).fill(null):load(name),lists={},sel=-1,lit=true,over=-1
  // 第 k 格现在的内容：[ID, 这格几件或剩多少耐久, 一共几件]。
@@ -50,6 +50,7 @@ export function bag({size=ROW,economy,store,face,gauge,name,tell,hold,about}){
  // 格子里的东西变了之后：选中的那格跟着变，手里的东西也变；库存里那几行的格子空了就算放下。
  function settle(was){
   if(sel>=ROW&&!order[sel])sel=-1
+  if(live)write()
   draw()
   if(was!==(order[sel]??null))hold(order[sel]??null,true)
  }

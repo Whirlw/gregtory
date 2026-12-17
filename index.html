@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 脚本跑起来之前页面按样式表的默认大小排，比手机屏幕宽，浏览器会把 innerWidth 一起撑大，src/pixel.js 就算错。开放世界的页面不许缩到 1 以下，宽度一直是屏幕的宽。要赶在第一次排版之前写好。 -->
+<script>if(/[?&](worlds|open)\b/.test(location.search))document.querySelector('meta[name=viewport]').content+=', minimum-scale=1'</script>
 <meta name="color-scheme" content="dark">
 <title>格雷工厂 · Gregtory</title>
 <link rel="icon" href="/art/icon-192.png">
@@ -16,7 +18,7 @@
   <div id="yield" hidden></div>
  </div>
  <div id="ui">
-  <header class="mica"><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><button id="openMenu" aria-pressed="false">菜单</button></header>
+  <header class="mica"><button id="pause">暂停</button><button id="speed">1×</button><button id="openMint" aria-pressed="false" hidden>创造</button><button id="bag" aria-pressed="false" hidden>库存</button><button id="make" aria-pressed="false" hidden>合成</button><button id="task" aria-pressed="false" hidden>任务</button><button id="openMenu" aria-pressed="false">菜单</button><button id="mark" hidden></button></header>
   <aside id="modes" class="glass"><button id="tool" data-mode="modify" hidden><span id="toolIcon"></span><span id="toolName">修改</span><kbd>Tab</kbd></button><button id="spin" hidden>旋转<kbd>R</kbd></button><button id="undo" disabled>撤销</button></aside>
   <article id="quest" class="glass win" hidden>
    <div class="row"><strong>任务</strong><button id="closeQuest" aria-label="收起任务">×</button></div>
@@ -29,6 +31,7 @@
   <aside id="levels" class="glass"><button id="above" aria-pressed="false" aria-label="切换层级可见性"></button><button id="up" aria-label="上升一层"></button><b id="level" role="img"></b><button id="down" aria-label="下降一层"></button><hr><button id="rotate">转向</button><button id="home">复位</button><button id="motion" aria-pressed="true">动画</button><button id="flows" aria-pressed="false">物流</button></aside>
   <div id="gesture" class="glass" data-kind="pan" role="button" aria-label="按住拖动镜头"><span></span></div>
   <nav>
+   <article id="notice" class="glass" role="status" hidden><p id="noticeText"></p><div id="noticeButtons" class="row"></div></article>
    <div id="toast" class="glass"><output id="message"></output></div>
    <article id="draft" class="glass" hidden><b id="summary"></b><p></p></article>
    <article id="card" class="glass" hidden><b></b><span></span><small id="hint"></small></article>
@@ -59,10 +62,45 @@
   <article id="menu" class="glass win" hidden>
    <div class="row"><strong>格雷工厂</strong><button id="closeMenu" aria-label="收起菜单">×</button></div>
    <div class="row" id="files"><button id="save">保存</button><button id="load">读档</button><button id="openLab" disabled>产线实验</button></div>
+   <div class="row" id="wildFiles" hidden><button id="openKeep" aria-pressed="false">存档</button><button id="openPlaces" aria-pressed="false">地点</button><button id="leave">世界列表</button></div>
    <hr>
    <div id="soundRows"></div>
    <small id="soundTrack"></small>
    <div class="row"><button id="soundOff" aria-pressed="false">静音<kbd>M</kbd></button><button id="soundNext" hidden>换一首</button></div>
+   <button id="openWorlds">开放世界（试验）</button>
+  </article>
+  <article id="keep" class="glass win" hidden>
+   <div class="row"><strong>存档</strong><button id="closeKeep" aria-label="收起存档">×</button></div>
+   <div id="keepBody">
+   <small id="keepState"></small>
+   <div class="row"><button id="keepNow">现在保存</button><button id="keepOut">导出</button></div>
+   <hr>
+   <div class="row"><input id="pointName" maxlength="40" placeholder="恢复点的名字" aria-label="恢复点的名字" autocomplete="off"><button id="addPoint">留恢复点</button></div>
+   <div id="pointList"></div>
+   <small id="keepNote"></small>
+   </div>
+  </article>
+  <article id="places" class="glass win" hidden>
+   <div class="row"><strong>地点</strong><button id="closePlaces" aria-label="收起地点">×</button></div>
+   <div id="placesBody">
+   <div class="row"><input id="placeName" maxlength="40" placeholder="给这里起个名字" aria-label="地点的名字" autocomplete="off"><button id="addPlace">记住这里</button></div>
+   <div id="placeList"></div>
+   <hr>
+   <div class="row"><input id="goX" placeholder="东西（东正）" aria-label="东西坐标" autocomplete="off"><input id="goY" placeholder="南北（南正）" aria-label="南北坐标" autocomplete="off"><button id="goThere">跳转</button></div>
+   <button id="goHome">回到出生点</button>
+   </div>
+  </article>
+  <article id="worlds" class="glass" hidden>
+   <div class="row"><strong>开放世界</strong><small>试验功能，和原来的游戏分开存</small><button id="leaveWorlds">原来的游戏</button></div>
+   <p id="worldsState" role="status"></p>
+   <div id="worldList"></div>
+   <div id="newWorld">
+    <div class="row"><input id="newName" maxlength="40" placeholder="新世界的名字" aria-label="新世界的名字" autocomplete="off"><input id="newSeed" maxlength="40" placeholder="种子，不填就随机" aria-label="种子" autocomplete="off"></div>
+    <div class="row" id="newModes"><button value="normal">普通</button><button value="creative">创造</button><button value="sandbox">沙盒</button></div>
+    <small id="newHint"></small>
+    <div class="row"><button id="importWorld">导入文件</button><small id="worldsRoom"></small><button id="createWorld" class="main">新建世界</button></div>
+    <input id="worldFile" type="file" aria-label="世界文件" hidden>
+   </div>
   </article>
   <div id="levelTip" class="glass" hidden><div class="row"><b></b><kbd></kbd></div><span></span></div>
   <div id="tip" class="glass" hidden><div></div></div>
@@ -80,6 +118,11 @@
  <label>模式<select id="mode"><option value="0">关闭</option><option value="1">输入</option><option value="2">输出</option><option value="3">双向</option></select></label>
  <label>每秒额度（件或毫升）<input id="rate" type="number" min="1" max="4294967295"></label>
  <button id="apply">应用到此面</button>
+</dialog>
+<dialog id="ask">
+ <strong id="askTitle"></strong>
+ <div id="askBody"></div>
+ <div id="askButtons" class="row"></div>
 </dialog>
 <dialog id="lab">
  <form method="dialog"><strong>回水车间 · M0</strong><button>关闭</button></form>

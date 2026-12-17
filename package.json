@@ -16,7 +16,7 @@
     "cut": "node scripts/cut.js",
     "licenses": "node scripts/licenses.js",
     "docs": "node scripts/docs.js",
-    "test": "node scripts/docs.js --check && node scripts/core.js test && npm run build && node scripts/parity.js && node scripts/check.js",
+    "test": "node scripts/docs.js --check && node scripts/core.js test && npm run build && node scripts/parity.js && node scripts/store.js && node scripts/open.js && node scripts/open-story.js && node scripts/open-real.js && node scripts/open-view.js && node scripts/view.js && node scripts/open-play.js && node scripts/check.js",
     "prototype:build": "node build.js",
     "prototype:test": "node check.js",
     "bench": "node scripts/core.js && node scripts/bench.js",

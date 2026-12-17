@@ -1,0 +1,73 @@
+{
+  "id": "play",
+  "version": "1",
+  "api": 1,
+  "requires": {"mini": "1"},
+  "resources": [
+    {"id": "play:log", "name": "原木", "unit": "item"},
+    {"id": "play:flint", "name": "燧石", "unit": "item"},
+    {"id": "play:stone", "name": "石料", "unit": "item", "stack": 16},
+    {"id": "play:rod", "name": "杆", "unit": "item"},
+    {"id": "play:gear", "name": "齿轮", "unit": "item", "stack": 5},
+    {"id": "play:gem", "name": "宝石", "unit": "item"},
+    {"id": "play:ash", "name": "灰", "unit": "item"},
+    {"id": "play:slag", "name": "渣", "unit": "item"},
+    {"id": "play:mallet", "name": "木槌", "unit": "item", "tool": {"works": ["machine", "wood"], "uses": 2}}
+  ],
+  "tools": [
+    {"id": "play:pick", "name": "镐", "icon": "pickaxe", "works": ["stone"]},
+    {"id": "play:axe", "name": "斧", "icon": "axe", "works": ["wood"], "speed": 150},
+    {"id": "play:wrench", "name": "扳手", "icon": "wrench", "works": ["machine"]},
+    {"id": "play:hammer", "name": "锤", "icon": "hammer", "uses": 60}
+  ],
+  "materials": [
+    {"id": "play:flint", "name": "燧石", "level": 1, "speed": 2, "uses": 5, "dark": 0, "tint": 8947848, "light": 16777215, "tools": ["play:pick", "play:axe", "play:hammer", "play:wrench"]},
+    {"id": "play:iron", "name": "铁", "level": 2, "speed": 4, "uses": 9, "dark": 0, "tint": 8947848, "light": 16777215, "tools": ["play:pick", "play:hammer", "play:wrench"]}
+  ],
+  "hatches": [
+    {"id": "play:in", "name": "入口", "carries": "item", "mode": "in", "rate": 8, "cost": {"play:rod": 1}},
+    {"id": "play:out", "name": "出口", "carries": "item", "mode": "out", "rate": 8, "cost": {"play:rod": 2}, "unlock": ["play:gear"]}
+  ],
+  "machines": [
+    {"id": "play:bench", "name": "工作台", "type": "crate", "slots": {}, "cost": {"play:log": 2}},
+    {"id": "play:shed", "name": "棚", "type": "crate", "size": [2, 1, 1], "class": "wood", "slots": {"play:log": 20, "play:stone": 20, "mini:ore": 20}, "cost": {"play:log": 3}, "unlock": ["play:q1"]},
+    {"id": "play:kiln", "name": "窑", "type": "kiln", "size": [1, 2, 1], "slots": {"play:log": 6, "play:ash": 6, "play:slag": 6}, "sockets": [{"face": "west", "hatch": "play:in"}, {"cell": [0, 1, 0], "face": "east"}, {"face": "east"}], "cost": {"play:stone": 4, "play:rod": 1}, "unlock": ["play:pick"]},
+    {"id": "play:belt", "name": "带", "type": "pipe", "slots": {}, "pipe": {"carries": "item", "rate": 4}, "cost": {"play:rod": 1}}
+  ],
+  "recipes": [
+    {"id": "play:burn", "machine": "play:kiln", "duration_ticks": 7, "energy_per_tick": 1, "inputs": {"play:log": 2}, "outputs": {"play:ash": 1}},
+    {"id": "play:smelt", "machine": "play:kiln", "duration_ticks": 5, "energy_per_tick": 2, "inputs": {"play:ash": 1}, "outputs": {"play:slag": 3}}
+  ],
+  "crafts": [
+    {"id": "play:make_rod", "time": 3, "inputs": {"play:log": 1}, "outputs": {"play:rod": 4}},
+    {"id": "play:make_pick", "time": 5, "inputs": {"play:flint": 1, "play:rod": 1}, "outputs": {"play:flint_pick": 1}, "station": "play:bench"},
+    {"id": "play:make_axe", "time": 5, "inputs": {"play:flint": 1, "play:rod": 1}, "outputs": {"play:flint_axe": 1}, "station": "play:bench", "unlock": ["play:flint"]},
+    {"id": "play:make_hammer", "time": 5, "inputs": {"play:flint": 2, "play:rod": 1}, "outputs": {"play:flint_hammer": 1}, "station": "play:bench"},
+    {"id": "play:make_wrench", "time": 5, "inputs": {"play:flint": 2, "play:rod": 1}, "outputs": {"play:flint_wrench": 1}, "station": "play:bench"},
+    {"id": "play:make_gear", "time": 4, "inputs": {"play:rod": 2, "play:stone": 1}, "outputs": {"play:gear": 1}, "tools": ["play:hammer"]},
+    {"id": "play:make_iron_pick", "time": 6, "inputs": {"play:gear": 2, "play:rod": 1}, "outputs": {"play:iron_pick": 1}, "station": "play:bench", "tools": ["play:hammer"], "unlock": ["play:q4"]},
+    {"id": "play:make_iron_hammer", "time": 6, "inputs": {"play:gear": 1, "play:rod": 1}, "outputs": {"play:iron_hammer": 1}, "station": "play:bench"},
+    {"id": "play:make_mallet", "time": 2, "inputs": {"play:log": 2}, "outputs": {"play:mallet": 1}},
+    {"id": "play:make_peg", "time": 1, "inputs": {"play:log": 1}, "outputs": {"play:ash": 1}, "tools": ["play:mallet"]},
+    {"id": "play:make_slag", "time": 2, "inputs": {"play:gem": 1}, "outputs": {"play:slag": 1}},
+    {"id": "play:split_gem", "time": 2, "inputs": {"play:slag": 2}, "outputs": {"play:gem": 3}}
+  ],
+  "spots": [
+    {"id": "play:tree", "name": "树", "class": "wood", "time": 6, "yields": {"play:log": 2}, "size": [2, 2, 3], "parts": [{"shape": "box", "center": [0.5, 0.5, 0.5], "size": [0.5, 0.5, 0.5], "material": "stone", "color": "#888888"}], "hand": true},
+    {"id": "play:gravel", "name": "砾石", "class": "earth", "time": 4, "yields": {"play:flint": 1}, "parts": [{"shape": "box", "center": [0, 0, 0.5], "size": [0.5, 0.5, 0.5], "material": "stone", "color": "#888888"}], "hand": true},
+    {"id": "play:vein", "name": "矿", "class": "stone", "time": 8, "yields": {"mini:ore": 2}, "size": [2, 2, 1], "parts": [{"shape": "box", "center": [0.5, 0.5, 0.5], "size": [0.5, 0.5, 0.5], "material": "stone", "color": "#888888"}]},
+    {"id": "play:gems", "name": "宝石矿", "class": "stone", "time": 8, "yields": {"play:gem": 1}, "parts": [{"shape": "box", "center": [0, 0, 0.5], "size": [0.5, 0.5, 0.5], "material": "stone", "color": "#888888"}], "level": 2},
+    {"id": "play:cliff", "name": "岩", "class": "stone", "time": 6, "yields": {"play:stone": 2}, "rock": true}
+  ],
+  "floors": [
+    {"id": "play:grass", "name": "草", "look": "grass"},
+    {"id": "play:water", "name": "水", "look": "water", "solid": false}
+  ],
+  "quests": [
+    {"id": "play:q1", "name": "木头", "text": "砍树", "have": {"play:log": 2}},
+    {"id": "play:q2", "name": "台", "text": "做台", "after": ["play:q1"], "build": {"play:bench": 1}},
+    {"id": "play:q3", "name": "镐", "text": "做镐", "after": ["play:q2"], "have": {"play:pick": 1}},
+    {"id": "play:q4", "name": "交", "text": "交货", "after": ["play:q2"], "have": {"play:stone": 3, "play:gear": 1}, "deliver": true},
+    {"id": "play:q5", "name": "带", "text": "铺带", "after": ["play:q3", "play:q4"], "build": {"play:belt": 2, "play:bench": 1}}
+  ]
+}

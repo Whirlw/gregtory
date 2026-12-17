@@ -15,7 +15,7 @@ Gregtory，中文名「格雷工厂」：浏览器里的工厂自动化沙盒，
 - **cargo 一律走 `node scripts/core.js <cargo 参数>`**。项目内有 `.tools` 工具链时它切到 `.tools`（Windows GNU 1.90.0），此时不要直接调用 `cargo`。不带参数时构建 `public/core.wasm`。
 - `npm run dev`：构建 WASM 后在 http://localhost:5180/ 启动 Vite。WASM 只在启动时重建，改 Rust 后要重启；改 `public/` 下的 JSON 刷新即可。`npm run play`（「开始游戏.cmd」）在服务已开时只打开浏览器。
 - `npm run build`：重建 WASM，再 `vite build` 到 `dist/`。世界音效不在仓库里，要先用环境变量 `FACTORY_SOUNDS`（可写在 `.env.local`）指明文件夹，没有就设 `none`；文件用 `npm run cut` 从素材包剪，配方在 `scripts/cut.js`，见 `docs/operations/audio.md`。不要把这些 mp3 提交进来。
-- `npm test`：文档检查、`cargo test`、构建、`scripts/parity.js`、`scripts/check.js`（Playwright，需要本机 Chrome，会覆盖 `previews/` 截图）。`parity.js` 读现有的 `public/core.wasm`，`check.js` 读现有的 `dist/`，单独跑前先构建。
+- `npm test`：文档检查、`cargo test`、构建、`scripts/parity.js`、`scripts/store.js` 和 `scripts/open.js`（开放世界的存储与恢复，需要本机 Chrome）、`scripts/open-view.js`（视口协议）、`scripts/view.js`（无边界画面，读 `dist/`，约 5 分钟）、`scripts/open-play.js`（开放世界从建世界到生产、存档界面和手机布局，读 `dist/`）、`scripts/check.js`（Playwright，需要本机 Chrome，会覆盖 `previews/` 截图）。`parity.js` 读现有的 `public/core.wasm`，`check.js`、`view.js`、`open-play.js` 读现有的 `dist/`，单独跑前先构建。
 - 单个 Rust 测试：`node scripts/core.js test -p sim-core --test live bypass_across_three_layers`。
 - `npm run licenses` 重新生成 `public/licenses.txt`（第三方许可证汇总，随成品分发），换依赖或素材后跑。自己写的部分是 MIT。
 - `npm run docs` 重新生成 `docs/INDEX.md`；`npm run docs -- --check` 检查索引、相对链接和锚点。
@@ -38,6 +38,7 @@ Gregtory，中文名「格雷工厂」：浏览器里的工厂自动化沙盒，
 | 模拟规则、管网、端口 | `docs/architecture/sim-core.md`、设计草案第 3、5 节、`docs/decisions/0003-explicit-pipe-links.md` |
 | Worker、协议、WASM 接口 | `docs/architecture/runtime.md` |
 | 画面、镜头、输入、模式 | `docs/architecture/client.md`、`docs/reference/art-style.md`、`docs/decisions/0002-orthographic-pixel-view.md` |
+| 开放世界（内核、存档、视口、地形） | `docs/architecture/open-world.md` 和它旁边的 `open-world-*.md`，目标见 `docs/design/infinite-world.md` |
 | 数据包格式、模型 | `docs/guides/content-pack.md`、`docs/guides/machine-model.md` |
 | 存档 | `docs/reference/local-save.md` |
 | 手机、PWA 清单 | `docs/operations/phone.md`、`docs/decisions/0004-pwa-standalone.md` |

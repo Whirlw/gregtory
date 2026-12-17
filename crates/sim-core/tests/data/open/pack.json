@@ -1,0 +1,26 @@
+{
+ "id":"mini","version":"1","api":1,"requires":{},
+ "resources":[
+  {"id":"mini:ore","name":"矿石","unit":"item"},
+  {"id":"mini:plate","name":"板","unit":"item"},
+  {"id":"mini:water","name":"水","unit":"ml"}
+ ],
+ "machines":[
+  {"id":"mini:crate","name":"仓库","type":"crate","slots":{"mini:ore":1000,"mini:plate":1000},
+   "ports":[{"face":"west","mode":"in","rate":16},{"face":"east","mode":"out","rate":16}]},
+  {"id":"mini:well","name":"水井","type":"tank","slots":{"mini:water":1000},
+   "ports":[{"face":"east","mode":"out","resource":"mini:water","rate":1000}]},
+  {"id":"mini:press","name":"压机","type":"press","size":[2,2,1],"slots":{"mini:ore":16,"mini:plate":8,"mini:water":1000},
+   "ports":[
+    {"cell":[0,0,0],"face":"west","mode":"in","resource":"mini:ore","rate":8},
+    {"cell":[1,0,0],"face":"north","mode":"in","resource":"mini:water","rate":1000},
+    {"cell":[1,1,0],"face":"east","mode":"out","resource":"mini:plate","rate":8}
+   ]},
+  {"id":"mini:item_pipe","name":"物品管道","type":"pipe","slots":{},"pipe":{"carries":"item","rate":4}},
+  {"id":"mini:fluid_pipe","name":"流体管道","type":"pipe","slots":{},"pipe":{"carries":"fluid","rate":700}}
+ ],
+ "recipes":[
+  {"id":"mini:draw_water","machine":"mini:well","duration_ticks":10,"energy_per_tick":1,"inputs":{},"outputs":{"mini:water":100}},
+  {"id":"mini:press_plate","machine":"mini:press","duration_ticks":20,"energy_per_tick":5,"inputs":{"mini:ore":2,"mini:water":100},"outputs":{"mini:plate":1}}
+ ]
+}

@@ -50,6 +50,18 @@ float level(float w,float t,float ph){
  if(w>.25)return mod(floor((t+floor(ph*20.))/10.),2.)<.5?1.:.38;
  return 1.;
 }`
+// 实例在世界上的水平位置，花纹和相位按它取。没有边界的世界里批和实例的位置都是相对镜头的，
+// 加上折回来的原点，再折到 [0,2016)（grid.js 的 HOME）：都是整数加减，换原点前后得到的是同一个数。
+// 旧地图的实例位置就是坐标，原样用；不能也套上折算，多一步加减会改变乘加的合并方式，像素差最低一位。
+export const PLACE=`
+#ifdef ENDLESS
+uniform vec2 uHome;
+vec2 place(vec2 p){p+=uHome;return p-2016.*floor((p+.25)/2016.);}
+#define PLACE place(modelMatrix[3].xz+instanceMatrix[3].xz)
+#else
+#define PLACE instanceMatrix[3].xz
+#endif
+`
 // 4×4 拜耳矩阵，按画布像素取抖动阈值：玻璃的透明和泛光的分档过渡（view.js）共用。
 export const BAYER=`float bayer(vec2 p){
  ivec2 i=ivec2(mod(p,4.));
@@ -278,32 +290,43 @@ vec3 rough(vec3 base,vec3 N,vec3 L,float s,vec3 m,vec4 f,vec3 P){
  return mix(c,vec3(dot(c,vec3(.3,.5,.2))),j*.45);
 }`
 // 时间：每秒 10 跳的整数，平时也是 uniform（只有上面三类用到，前三类的像素不受影响）。view.js 每次重画前按墙钟设。
-const clock={uTick:{value:0}}
+const clock={uTick:{value:0}},where={uHome:{value:new T.Vector2()}}
 export function createModels(art,resources,hatches={}){
  const material=new T.MeshLambertMaterial({vertexColors:true,alphaTest:.5,side:T.DoubleSide,flatShading:true})
  if(art.texture)material.map=art.texture
  material.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,knobs,clock)
+  Object.assign(sh.uniforms,knobs,clock,where)
   sh.uniforms.uRockGrain={value:rockGrain}
   // vPhase：每台机器（实例）一个 0–1 的相位，按实例所在的格算；物品栏图标是普通网格，没有实例矩阵，相位取 0。
-  sh.vertexShader=sh.vertexShader.replace('void main() {',`attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;
+  sh.vertexShader=sh.vertexShader.replace('void main() {',`#ifdef USE_INSTANCING
+`+PLACE+`#endif
+attribute vec3 mat;attribute vec4 face;varying vec3 vMat;varying vec4 vFace;varying vec3 vFlat;varying float vPhase;
 void main() {
 vMat=mat;vFace=face;vec3 flatNormal=normal;
 #ifdef USE_INSTANCING
 if(mat.z>3.5){
  // 以世界坐标拼接岩面，立壁按朝向展开，高度跨层连续。
- vec3 p=(position+instanceMatrix[3].xyz+.5)*16.;
+ vec3 at=instanceMatrix[3].xyz;
+#ifdef ENDLESS
+ at.xz=PLACE;
+#endif
+ vec3 p=(position+at+.5)*16.;
  vFace.xy=normal.y>.9?p.xz:vec2(abs(normal.x)>.5?p.z:p.x,p.y);
  // 这一格在第几层，片元里按它分色。
  vFace.z=instanceMatrix[3].y/1.16;
 }else if(mat.z>2.5){
- vec2 p=position.xz+instanceMatrix[3].xz+.5;
+ vec2 p=position.xz+PLACE+.5;
+#ifdef ENDLESS
+ // 起伏的周期凑成 2016 格的整数分之一，折回的地方不断开。
+ float cover=normal.y>.99?sin(dot(p,vec2(302.,186.))*6.283185307/2016.)+.73*cos(dot(p,vec2(138.,-404.))*6.283185307/2016.):-2.;
+#else
  float cover=normal.y>.99?sin(dot(p,vec2(.94,.58)))+.73*cos(dot(p,vec2(.43,-1.26))):-2.;
+#endif
  vFace=vec4(p*16.,position.y*16.,cover);
 }
 // 树高由实例矩阵的 Y 缩放控制，斜面的法线要做反向缩放。
 flatNormal.y*=instanceMatrix[0].x/instanceMatrix[1].y;
-vPhase=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+vPhase=fract(sin(dot(PLACE,vec2(12.9898,78.233)))*43758.5453);
 #else
 vPhase=0.;
 #endif
@@ -925,5 +948,5 @@ vFlat=normalMatrix*flatNormal;
  }
  // model 和 knobs 给材质测试场景（src/swatch.js）用：同一套零件函数拼的试样，和机器同一个材质、同样的顶点属性。
  // depth 是投影网格的深度材质，tick 是时间 uniform，view.js 每次重画前设。
- return {material,depth,tick:clock.uTick,tile,rock,unit,hatch,model,knobs}
+ return {material,depth,tick:clock.uTick,home:where.uHome,tile,rock,unit,hatch,model,knobs}
 }

@@ -20,7 +20,7 @@ export function createTraffic(canvas,chunks,camera,registry){
  const now=()=>Math.floor(performance.now()*RATE/1e3)
  // 格心朝方向 d 走 t 格（竖直方向按层高算）的点，落在哪个画布像素上。
  function at(i,d,t){
-  const [x,y,z]=chunks.point(i),[dx,dy,dz]=DIRS[d]
+  const [a,b,z]=chunks.point(i),[dx,dy,dz]=DIRS[d],x=a-chunks.grid.x,y=b-chunks.grid.y
   v.set(x+dx*t,z*pitch+.5+dz*t*pitch,y+dy*t).project(camera)
   return [Math.floor((v.x+1)*over.width/2),Math.floor((1-v.y)*over.height/2)]
  }

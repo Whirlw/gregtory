@@ -113,7 +113,7 @@ export function inspector(reg,send,art,chunks,held,room){
   }else if(item.pipe){
    const fluid=item.pipe.carries==='fluid',show=n=>fluid?n/1000+' L':n+' 件'
    status=(fluid?'运流体':'运物品')+' · '+show(item.pipe.rate)+'/秒'
-   row($('inventory'),'上次调度',show(s.flow))
+   if(s.flow!==undefined)row($('inventory'),'上次调度',show(s.flow))
   }else if(!Object.keys(s.slots).length)status='展示设施 · 未接入电网'
   $('state').textContent=status
   // 多格机器把各占地格的连接掩码并起来看。

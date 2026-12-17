@@ -1,0 +1,31 @@
+{
+ "generator":{"id":"wild","params":{"template":{"id":"start","version":1}},"paramsHash":"a98cccee5aa9d7e46b59b9e3bce2c8d4","seed":"7","version":1},
+ "blocks":[
+  {"seed":"7","x":0,"y":0,"spots":21,"hash":"a415f433988befa0277bc44854c10ead"},
+  {"seed":"7","x":-1,"y":-1,"spots":20,"hash":"632baee947383f62478350c7cd3bc93f"},
+  {"seed":"7","x":1,"y":0,"spots":3,"hash":"fba77d9c743f97adb7305723db5c2056"},
+  {"seed":"7","x":0,"y":-2,"spots":1,"hash":"bb30da5a795ad346dd9dd35aec467e52"},
+  {"seed":"7","x":-2,"y":-1,"spots":7,"hash":"725983ff3bfce5a3e418527ffbb859b4"},
+  {"seed":"7","x":-2,"y":1,"spots":35,"hash":"18c156f4f34a10d29709ae2afa1ff8bc"},
+  {"seed":"7","x":1,"y":1,"spots":0,"hash":"5e03dd6d32336160ec8fa3e8d4fcc26f"},
+  {"seed":"7","x":2,"y":2,"spots":27,"hash":"a3101b742f920a2135ef48df55c8d135"},
+  {"seed":"7","x":-3,"y":-4,"spots":14,"hash":"835c7f00f1b5994f901af04eee643688"},
+  {"seed":"7","x":5,"y":-6,"spots":39,"hash":"60956f1f2f82cb9a9a0f29b33268cd05"},
+  {"seed":"7","x":33,"y":17,"spots":2,"hash":"2c3a6d78a6ad7725f9039c9ca635f83a"},
+  {"seed":"7","x":-31,"y":64,"spots":37,"hash":"306c98783ed4f5eda3532713be1c8630"},
+  {"seed":"7","x":3125,"y":3125,"spots":9,"hash":"2bb8a5389036a9b0cfa6e4fab0ad1e7b"},
+  {"seed":"7","x":-3126,"y":40,"spots":15,"hash":"3406462701c048640021dbc60fc73cb0"},
+  {"seed":"7","x":67108863,"y":67108863,"spots":12,"hash":"4b95cfd3b7d54d49aa7381cf20aa2c3c"},
+  {"seed":"7","x":-67108864,"y":-67108864,"spots":1,"hash":"e569f2ff24e5ac0c37c1706d865f19fe"},
+  {"seed":"7","x":67108863,"y":-67108864,"spots":10,"hash":"774c507b99f00498786ef65d0b13656b"},
+  {"seed":"7","x":-67108864,"y":67108863,"spots":5,"hash":"628367c6041df5565fe40c7973fc57b6"},
+  {"seed":"0","x":1,"y":0,"spots":16,"hash":"fb546f863443cc54f53e0248cc23b326"},
+  {"seed":"0","x":9,"y":9,"spots":8,"hash":"3324dc3517ef8775702e6c82de9c189a"},
+  {"seed":"18446744073709551615","x":1,"y":0,"spots":1,"hash":"726015c76d8eac5dfa260cfcda95d68a"},
+  {"seed":"18446744073709551615","x":9,"y":9,"spots":1,"hash":"6172d6a5576403c4a3e84dd6a6c633a1"},
+  {"seed":"18446744073709551615","x":-9,"y":9,"spots":24,"hash":"7f46572ed68c3ac4d132fe0723f63fbc"},
+  {"seed":"1","x":0,"y":-2,"spots":3,"hash":"da2c906b0813ed6607807991307da5a1"},
+  {"seed":"1","x":-4,"y":3,"spots":14,"hash":"81f5daa45fb3726e1f371385f568638a"},
+  {"seed":"1","x":6,"y":6,"spots":4,"hash":"3065c5c643474500232028c29f530785"}
+ ]
+}

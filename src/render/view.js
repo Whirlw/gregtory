@@ -1,18 +1,25 @@
 import * as T from 'three'
 import {Chunks,pitch,extent} from './chunks.js'
+import {HOME,MIN,MAX,bounded,mod,wrap} from './grid.js'
+import {bake} from './soil.js'
 import {grid} from '../pixel.js'
-import {LEVEL,BAYER} from './models.js'
+import {LEVEL,BAYER,PLACE} from './models.js'
 import {createTraffic} from './traffic.js'
 import {createFrost} from './frost.js'
 import {createGround} from './ground.js'
+import {createFar} from './far.js'
 
 // stats(次数)：每帧画完报整帧的绘制次数。probe 只在调试时给：传进来才分遍计数、计时，见 meter。
 // 缩放 1 时每格占的画布像素：模型的一个单位（1/16 格）正好 2 个画布像素。
 const CELL=32
-// land 是场景的地面（每格一种地板，见 ground.js），没有地面的场景不给。
+// size 是 [宽, 深, 层数]，没有边界的世界给 grid.js 的 endless(层数)。land 是场景的地面（每格一种地板，见 ground.js），没有地面的场景不给；
+// 没有边界的世界只给地板的种类 {kinds}，内容由 stream.js 随镜头装进 chunks 和 soil。
+// 世界原点（space.x、space.y）是镜头所在的格，cx、cy 是镜头在这一格里的偏移，显卡收到的位置全都减过原点，
+// 所以画面只由镜头的世界位置决定，和怎么走到这里、离 0 多远都没有关系。固定大小的地图原点不动，cx、cy 就是坐标。
 export function createView(canvas,size,registry,art,models,stats,probe,land){
- const [w,h,n]=size,scene=new T.Scene(),camera=new T.OrthographicCamera()
+ const space=Array.isArray(size)?bounded(size):size,{endless,w,h,n}=space,scene=new T.Scene(),camera=new T.OrthographicCamera()
  const renderer=new T.WebGLRenderer({canvas,antialias:false})
+ if(endless)models.material.defines={...models.material.defines,ENDLESS:''}
  renderer.setClearColor(0x0b0e17)
  // 投影：平行光打一张硬边的阴影图，机器之间互相遮挡，也落在地面上。阴影图只跟着镜头看得见的那一片走，
  // 中心按阴影图的像素取整，平移镜头时影子边缘不抖。阴影图 2048² 不便宜，只在结果可能变了时重画（见 shadows）。
@@ -20,22 +27,26 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  const aim0=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(sun,new T.Vector3(),new T.Vector3(0,1,0))),aim1=aim0.clone().invert()
  light.castShadow=true
  // 光源退到世界顶上面再远一点，高的世界里顶上的东西也投得出影子；偏移量按深度范围折算，矮的世界里和原来一样。
- const FAR=Math.max(160,2*(n*pitch+8)/sun.y)
+ // SPAN 是阴影图最多盖多大半径：没有边界的世界里镜头放得低时看得到更远。
+ const SPAN=endless?192:96,FAR=Math.max(160,2*(n*pitch+8)/sun.y,endless?2.4*SPAN:0)
  light.shadow.mapSize.set(MAP,MAP);light.shadow.bias=-.064/FAR;light.shadow.normalBias=.02
  light.shadow.camera.near=1;light.shadow.camera.far=FAR
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.BasicShadowMap;renderer.shadowMap.autoUpdate=false
  // 绘制次数按整帧累计，paint 开头清零。Three 默认每次 render 都清零，只剩最后一遍。
  renderer.info.autoReset=false
  scene.add(light,light.target,new T.HemisphereLight(0xdfeaf5,0x59616b,1.5))
- const chunks=new Chunks(scene,size,registry,models,land)
+ const chunks=new Chunks(scene,space,registry,models,land)
+ // 没有边界的世界里，网格板和阴影板是跟着镜头走的一大片。
+ const [pw,ph]=endless?[2048,2048]:[w,h]
  const flat=(material,y)=>{
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
+  const mesh=new T.Mesh(new T.PlaneGeometry(pw,ph),material)
   mesh.rotation.x=-Math.PI/2
-  mesh.position.set((w-1)/2,y,(h-1)/2)
+  endless?mesh.position.set(0,y,0):mesh.position.set((w-1)/2,y,(h-1)/2)
   return mesh
  }
  // 地面：场景带地面时按它的地板画（草、土、水……）；不带的是试验场，铺最初版的深蓝灰方砖，每格一块，左上两条暗缝，角上一个亮点。
- const soil=land&&createGround(size,land,models.tick)
+ const soil=land&&createGround(models.tick,endless)
+ if(soil&&!endless)soil.add(0,0,0,w,h,bake(land.kinds,(x,y)=>land.cells[Math.min(w-1,Math.max(0,x))+w*Math.min(h-1,Math.max(0,y))],0,0,w,h,true))
  const tile=document.createElement('canvas')
  tile.width=tile.height=64
  const ctx=tile.getContext('2d')
@@ -44,8 +55,8 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  ctx.fillStyle='#455766';ctx.fillRect(5,5,3,3)
  const ground=new T.CanvasTexture(tile)
  ground.magFilter=ground.minFilter=T.NearestFilter;ground.generateMipmaps=false
- ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(w,h)
- const floor=flat(soil?.material??new T.MeshBasicMaterial({map:ground}),-.02),paved=floor.material,blank=new T.MeshBasicMaterial({colorWrite:false})
+ ground.colorSpace=T.SRGBColorSpace;ground.wrapS=ground.wrapT=T.RepeatWrapping;ground.repeat.set(pw,ph)
+ const floor=soil?null:flat(new T.MeshBasicMaterial({map:ground}),-.02),paved=floor?.material,blank=new T.MeshBasicMaterial({colorWrite:false})
  // 地面上的影子：一张只显示阴影的透明板，贴在地砖上面。影子不是黑的，是压暗的蓝紫，和机器暗面的色偏一个方向。
  const shade=flat(new T.ShadowMaterial({color:0x202453,opacity:.53}),-.015)
  shade.receiveShadow=true
@@ -53,11 +64,11 @@ export function createView(canvas,size,registry,art,models,stats,probe,land){
  // 网格分级：间距 1、4、16、64 格……取画面上间距不小于 16 像素的最细一级画暗线，再粗一级画亮线；缩小时细线整级消失。
  const sheet=flat(new T.ShaderMaterial({
   transparent:true,depthWrite:false,
-  uniforms:{step:{value:1},fill:{value:true}},
-  vertexShader:`varying vec2 vP;
+  uniforms:{step:{value:1},fill:{value:true},home:{value:new T.Vector2()}},
+  vertexShader:`uniform vec2 home;varying vec2 vP;
 void main(){
  vec4 p=modelMatrix*vec4(position,1.);
- vP=p.xz+.5;
+ vP=p.xz+.5+home;
  gl_Position=projectionMatrix*viewMatrix*p;
 }`,
   fragmentShader:`uniform float step;uniform bool fill;varying vec2 vP;
@@ -75,9 +86,10 @@ void main(){
  sheet.renderOrder=1
  // 网格板和建造虚影在描边之后另画一遍，不参与描边。
  const front=new T.Scene(),ghosts=new T.Group()
- scene.add(floor,shade);front.add(sheet,ghosts)
- const details=soil?.details??[]
- for(const d of details)scene.add(d.mesh)
+ scene.add(soil?.group??floor,shade);front.add(sheet,ghosts)
+ // 远景：缩到看不清单台机器时换成区域摘要，见 far.js。
+ const far=endless&&createFar()
+ if(far)scene.add(far.group,far.gaps)
  // 建造预览：半透明的模型本体。冲突格上已有的物体整个叠一层红色（同指针扫过的提亮），待拆格另加红框。
  const ghost=tint=>new T.MeshBasicMaterial({map:art.texture,vertexColors:true,alphaTest:.5,transparent:true,opacity:.62,color:tint,depthWrite:false})
  const good=ghost(0x9dffd9),bad=ghost(0xff7a66)
@@ -89,26 +101,26 @@ void main(){
   return outlines.get(key)
  }
  const frame=new T.LineBasicMaterial({color:0xff5a3c,depthTest:false,transparent:true})
- // 叠红的格：每格一个字节，按线性索引一行 1024 格排成贴图，世界再高贴图也不会超出尺寸上限。
- const MASK=1024,mask=new T.DataTexture(new Uint8Array(MASK*Math.ceil(w*h*n/MASK)),MASK,Math.ceil(w*h*n/MASK),T.RedFormat,T.UnsignedByteType)
+ // 叠红的格。编号每帧都可能换，画之前才查出它们这一帧的编号，排好序写进贴图，着色器里折半查找。
+ const MASK=1024,mask=new T.DataTexture(new Float32Array(MASK*4),MASK,4,T.RedFormat,T.FloatType)
  let marked=[]
+ // 虚影和舱位的位置按摆下那一刻的世界原点算，原点换了整组一起挪。
+ const pin=group=>{group.userData.at=[space.x,space.y];group.position.set(0,0,0)}
  // cells: [格, 冲突, 机器定义, 管道的连接状态, 朝向]；冲突为 'frame' 时画红框，其余为真时叠红。
  // 叠红按物体算：冲突格属于多格机器时，整台机器变红。
  // fail：整批建不成，所有虚影都染红。
  function preview(cells,fail){
-  ghosts.clear()
-  for(const i of marked)mask.image.data[i]=0
+  ghosts.clear();pin(ghosts)
   marked=[]
   for(const [i,conflict,item,links,rot] of cells){
    const [x,y,z]=chunks.point(i)
-   const add=mesh=>{mesh.renderOrder=2;mesh.position.set(x,z*pitch,y);ghosts.add(mesh)}
+   const add=mesh=>{mesh.renderOrder=2;mesh.position.set(x-space.x,z*pitch,y-space.y);ghosts.add(mesh)}
    if(item)add(new T.Mesh(models.tile(item,{links,rot}).geometry,conflict||fail?bad:good))
    if(conflict==='frame'){
     const [ew,ed,eh]=extent(chunks.spots.get(i)??registry[chunks.cells[i]],chunks.rots[i]),wire=new T.LineSegments(outline(ew,ed,eh),frame)
     add(wire);wire.position.x+=(ew-1)/2;wire.position.z+=(ed-1)/2;wire.position.y+=.27+(eh-1)*pitch/2;wire.renderOrder=4
-   }else if(conflict){const j=chunks.root(i);mask.image.data[j]=255;marked.push(j)}
+   }else if(conflict)marked.push(chunks.root(i))
   }
-  mask.needsUpdate=true
   draw()
  }
  // 可装舱室的面：拿着舱室时，装得下它的空舱位所在的面罩一层绿光，指针指着的那面更亮。隔着机身也看得见、点得到。
@@ -118,10 +130,10 @@ void main(){
  front.add(spots)
  // list: [格, 面]，面依次是东、南、西、北、上、下。
  function sockets(list){
-  spots.clear()
+  spots.clear();pin(spots)
   for(const [i,f] of list){
    const [x,y,z]=chunks.point(i),mesh=new T.Mesh(face,dim),r=.52
-   mesh.position.set(x+[r,0,-r,0,0,0][f],z*pitch+.5+[0,0,0,0,r,-r][f],y+[0,r,0,-r,0,0][f])
+   mesh.position.set(x-space.x+[r,0,-r,0,0,0][f],z*pitch+.5+[0,0,0,0,r,-r][f],y-space.y+[0,r,0,-r,0,0][f])
    if(f>3)mesh.rotation.x=-Math.PI/2
    else if(!(f&1))mesh.rotation.y=Math.PI/2
    mesh.renderOrder=3;mesh.userData={cell:i,face:f}
@@ -148,20 +160,39 @@ void main(){
  // 邻像素属于另一个更靠前的物体时，这个像素涂黑，所以线宽恰好一个画布像素、落在后面的物体或地面一侧。
  // 相连的管段编号不同但表面连续，只在深度跳变时才画线。选中的物体改用彩色描边，与相连管段之间也画。
  // 编号缓冲同时用来拾取：指针下的像素是哪一格就选哪一格。
+ // 编号是格子在 view 这一窗里的序号：固定大小的地图里窗就是整张地图，编号就是格号加一；没有边界的世界里窗是这一帧看得见的几块，
+ // 编号只在画它的那一帧有效，换算都走 tagOf 和 read。
+ const win={x:0,y:0,w,h}
+ function tagOf(i){
+  if(i<0)return -1
+  const [x,y,z]=chunks.point(i),a=x-win.x,b=y-win.y
+  return a>=0&&b>=0&&a<win.w&&b<win.h?a+win.w*(b+win.h*z)+1:-1
+ }
+ function survey(){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+  for(const a of chunks.areas.values())if(a.group.visible){x0=Math.min(x0,a.left);y0=Math.min(y0,a.top);x1=Math.max(x1,a.left);y1=Math.max(y1,a.top)}
+  Object.assign(win,x1<x0?{x:space.x,y:space.y,w:1,h:1}:{x:x0,y:y0,w:x1-x0+32,h:y1-y0+32})
+  for(const t of tags){t.uniforms.size.value.set(win.w,win.h);t.uniforms.base.value.set(win.x-space.x,0,win.y-space.y)}
+ }
  // 第二个颜色附件是发光缓冲：发光件写自己的颜色乘亮度，其余写黑，泛光拿它去模糊。和编号同一遍画出来，不多画一遍场景，遮挡也是对的。
  const ids=new T.WebGLRenderTarget(1,1,{count:2,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
  const tag=pipe=>new T.ShaderMaterial({
   side:T.DoubleSide,vertexColors:true,
-  uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},pitch:{value:pitch},uTick:models.tick},
-  vertexShader:`uniform vec2 size;uniform float pitch;uniform float uTick;attribute vec3 mat;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;
-`+LEVEL+`
+  defines:endless?{ENDLESS:''}:{},
+  uniforms:{map:{value:art.texture},size:{value:new T.Vector2(w,h)},base:{value:new T.Vector3()},pitch:{value:pitch},uTick:models.tick,uHome:models.home},
+  vertexShader:`uniform vec2 size;uniform vec3 base;uniform float pitch;uniform float uTick;attribute vec3 mat;varying vec2 vUv;flat varying vec3 vId;flat varying vec3 vEmit;
+`+LEVEL+PLACE+`
 void main(){
  vUv=uv;
  // 发光件：颜色乘当前亮度。暗下去的那一拍（慢闪的暗、火光的低档）泛光收得更多，亮暗才分得开。
  vEmit=vec3(0.);
- if(mat.x>5.5&&mat.x<6.5){float b=level(mat.y,uTick,fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453));vEmit=color*b*smoothstep(.4,1.,b);}
+ if(mat.x>5.5&&mat.x<6.5){float b=level(mat.y,uTick,fract(sin(dot(PLACE,vec2(12.9898,78.233)))*43758.5453));vEmit=color*b*smoothstep(.4,1.,b);}
  // 格号按最近的格算：矿块在占地里错开了一点，位置不是整数，直接代进去会错到别的格。
+#ifdef ENDLESS
+ vec3 o=floor((modelMatrix[3].xyz+instanceMatrix[3].xyz)/vec3(1.,pitch,1.)+.5)-base;
+#else
  vec3 o=floor(instanceMatrix[3].xyz/vec3(1.,pitch,1.)+.5);
+#endif
  float id=o.x+size.x*(o.z+size.y*o.y)+1.;
  vId=vec3(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.))/255.;
  #include <begin_vertex>
@@ -227,14 +258,17 @@ void main(){
  // 冲突格叠红：编号缓冲里属于冲突格的像素盖一层半透明红色。
  const reds=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,transparent:true,
-  uniforms:{ids:{value:ids.texture},mask:{value:mask},w:{value:MASK}},
+  uniforms:{ids:{value:ids.texture},mask:{value:mask},count:{value:0}},
   vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader:`uniform sampler2D ids,mask;uniform float w;
+  fragmentShader:`uniform sampler2D ids,mask;uniform int count;
+float mark(int k){return texelFetch(mask,ivec2(k%${MASK},k/${MASK}),0).r;}
 void main(){
  vec4 a=texelFetch(ids,ivec2(gl_FragCoord.xy),0);
- if(a.a==0.)discard;
- float i=dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.))-1.;
- if(texelFetch(mask,ivec2(mod(i,w),floor(i/w)),0).r==0.)discard;
+ if(a.a==0.||count==0)discard;
+ float i=dot(floor(a.rgb*255.+.5),vec3(1.,256.,65536.));
+ int lo=0,hi=count-1;
+ while(lo<hi){int m=(lo+hi)/2;if(mark(m)<i)lo=m+1;else hi=m;}
+ if(mark(lo)!=i)discard;
  gl_FragColor=vec4(1.,.22,.14,.55);
 }`,
  })
@@ -293,8 +327,8 @@ void main(){
  quad.frustumCulled=shine.frustumCulled=red.frustumCulled=soot.frustumCulled=false
  soot.renderOrder=-1;red.renderOrder=0;shine.renderOrder=1;quad.renderOrder=2
  const rim=new T.Scene().add(soot,red,shine,quad,bloom)
- const meshes=()=>chunks.layers.flatMap(g=>g.visible?g.children.flatMap(c=>c.children.filter(m=>m.visible)):[])
- const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0))
+ const solid=[...chunks.layers,chunks.hills],meshes=()=>solid.flatMap(g=>g.visible?g.children.flatMap(c=>c.visible?c.children.filter(m=>m.visible):[]):[])
+ const ray=new T.Raycaster()
  // above：是否显示当前层上方的各层；grid：是否铺分层遮板（选中物品时才铺）；motion：是否播放流体和发光的动画（用 animate 改）。
  const state={layer:n-1,selected:-1,above:false,grid:false,motion:false}
  // 物流线路层：另一张叠在上面的画布，自己管圆点的定时重画，见 traffic.js。running 是模拟在不在走。
@@ -316,7 +350,7 @@ void main(){
  // 投影的网格换了没有（区块重建换成新对象、层的显隐都会让列表变），阴影相机挪了没有（update 里比），
  // 画布换了尺寸或 WebGL 上下文恢复。指针扫过、选中、转镜头都不重画。
  let stale=true,casts=null
- canvas.addEventListener('webglcontextrestored',()=>{stale=true;draw()})
+ canvas.addEventListener('webglcontextrestored',()=>{stale=true;state.lost?.();draw()})
  const meter=probe?createMeter(renderer,probe):null,info=renderer.info.render
  // 动画：流体和闪烁的发光按 models.tick 一格一格跳，每秒 10 跳。平时画面仍是按需重画，不开每帧循环：
  // 画完一帧，若开着动画、页面看得见、视野里有带时间材质的网格（建模时标在几何体的 userData.moving 上，按网格的包围球和视锥比），
@@ -330,7 +364,7 @@ void main(){
  function schedule(list){
   if(timer||!state.motion||document.hidden)return
   frustum.setFromProjectionMatrix(view4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(list.some(m=>m.geometry.userData.moving&&frustum.intersectsObject(m))||soil?.wet.some(b=>frustum.intersectsBox(b)))timer=setTimeout(wake,(now()+1)*1e3/RATE-performance.now()+1)
+  if(list.some(m=>m.geometry.userData.moving&&frustum.intersectsObject(m))||soil?.group.visible&&soil.moving(frustum))timer=setTimeout(wake,(now()+1)*1e3/RATE-performance.now()+1)
  }
  function paint(){
   queued=false
@@ -338,34 +372,41 @@ void main(){
   models.tick.value=state.motion?now()%2400:0
   renderer.info.reset();meter?.frame()
   const {layer,selected}=state
+  if(endless)state.arrive?.()
   if(chunks.show(layer,state.above,state.grid))stale=true
+  if(endless)cull()
   // 镜头看着的高度：当前层离开它上下一层的范围时才跟着走。三层以内的世界里它不动，换层时画面是稳的；
   // 高的世界里换层像坐电梯，当前层始终在画面中间。
   const f=Math.max(layer-1,Math.min(layer+1,focus))
-  if(f!==focus){focus=f;place();state.moved?.()}
+  if(f!==focus){focus=f;place();state.moved?.();if(endless)cull()}
   // 只在选中物品时铺网格板；与实体地面重叠（L1 正好贴着地面）时只画网格线，不画底色。
-  sheet.position.y=layer*pitch-.006;sheet.visible=state.grid;sheet.material.uniforms.fill.value=layer>0
+  sheet.position.y=layer*pitch-.006;sheet.visible=state.grid&&!state.far;sheet.material.uniforms.fill.value=layer>0
   const kind=registry[chunks.cells[selected]]
-  edges.uniforms.sel.value=kind?selected+1:-1
+  edges.uniforms.sel.value=kind?tagOf(chunks.root(selected)):-1
   if(kind)edges.uniforms.hue.value.set(hues[kind.pipe?.carries??'machine'])
   const list=meshes()
   if(list.length!==casts?.length||list.some((m,i)=>m!==casts[i])){
    stale=true
-   for(const d of details)d.sync(chunks)
+   dress()
   }
   casts=list
   for(const m of list){m.userData.material=m.material;m.material=tags[+!!m.userData.pipe]}
   // 地面只写深度不写编号：编号缓冲里它仍算背景，接触压暗要用它的深度。
-  floor.material=blank;shade.visible=false
-  for(const d of details)d.mesh.visible=false
+  if(floor)floor.material=blank
+  // 远景和待加载的底只有一个颜色输出，画不进两个附件的编号缓冲。
+  if(far)far.group.visible=far.gaps.visible=false
+  shade.visible=false;soil?.mask(true)
   renderer.setClearColor(0,0);renderer.setRenderTarget(ids)
   meter?.begin(0);renderer.render(scene,camera);meter?.end(0)
   for(const m of list)m.material=m.userData.material
   // 指针扫过：等本帧的编号缓冲画好再读指针下那一格，一帧至多读一次。
   if(aim){lit=aim.length?read(...aim):-1;aim=null}
-  glows.uniforms.lit.value=lit>=0?lit+1:-1
-  for(const d of details)d.mesh.visible=true
-  floor.material=paved;shade.visible=true;renderer.setClearColor(0x0b0e17,1)
+  glows.uniforms.lit.value=tagOf(lit)
+  const reds=[...new Set(marked.map(tagOf))].filter(t=>t>0).sort((a,b)=>a-b).slice(0,MASK*4)
+  if(reds.length||red.material.uniforms.count.value){mask.image.data.set(reds);mask.needsUpdate=true;red.material.uniforms.count.value=reds.length}
+  soil?.mask(false);if(floor)floor.material=paved
+  if(far)far.gaps.visible=!(far.group.visible=!!state.far)
+  shade.visible=!state.far;renderer.setClearColor(0x0b0e17,1)
   // 放在主画面这一遍：编号缓冲那一遍换了材质、藏了阴影板，不能在那时画阴影图。
   if(stale){renderer.shadowMap.needsUpdate=true;stale=false}
   renderer.setRenderTarget(null)
@@ -377,6 +418,8 @@ void main(){
   let step=1
   while(step*unit<16)step*=4
   sheet.material.uniforms.step.value=step
+  // 只加到粗线间距以内的零头，数小，单精度才分得清线的边。
+  if(endless)sheet.material.uniforms.home.value.set(mod(space.x,step*4),mod(space.y,step*4))
   // 管段之间的深度阈值：约 4 个画布像素宽的世界距离，换算到深度缓冲的 0–1。
   edges.uniforms.gap.value=4/unit/(camera.far-camera.near)
   const sigma=unit*.1
@@ -403,24 +446,75 @@ void main(){
   state.moved?.()
   draw()
  }
+ // 没有边界的世界：镜头出了原点那一格就把原点换到它所在的格，场景里的东西一起挪。偏移和整数分开加减，没有舍入误差。
+ function anchor(){
+  const dx=Math.round(cx),dy=Math.round(cy)
+  if(!endless||!dx&&!dy)return
+  state.leap?.(space.x+dx,space.y+dy)
+  space.x+=dx;space.y+=dy;cx-=dx;cy-=dy
+  resettle()
+ }
+ function resettle(){
+  const {x,y}=space
+  chunks.settle();soil.settle(x,y);far.settle(x,y)
+  for(const g of [ghosts,spots]){const [a,b]=g.userData.at??[x,y];g.position.set(a-x,0,b-y);g.updateMatrixWorld(true)}
+  models.home.value.set(mod(x,HOME),mod(y,HOME))
+  stale=true
+ }
+ // 把镜头中心挪到 (x,y)，相对世界原点。固定大小的地图夹在图内，没有边界的世界夹在坐标范围内。
+ function steer(x,y){
+  cx=endless?T.MathUtils.clamp(x,MIN-space.x,MAX-space.x):T.MathUtils.clamp(x,0,w-1)
+  cy=endless?T.MathUtils.clamp(y,MIN-space.y,MAX-space.y):T.MathUtils.clamp(y,0,h-1)
+  anchor()
+ }
+ // 重排装饰：占地变过的那一片才排。
+ function dress(){
+  if(soil)for(const [key,t] of soil.tiles){
+   const s=endless?chunks.blocks.get(key)?.stamp:chunks.stamp
+   if(t.stamp!==s){t.stamp=s;soil.sync(key,(x,y)=>!chunks.taken(t.x+x,t.y+y))}
+  }
+ }
+ // 只画看得见的批。四周放宽到影子够得着的地方：太阳在西北，h 高的东西影子长 0.92h。
+ const box=new T.Box3()
+ const sees=(x0,y0,x1,y1,top)=>{
+  box.min.set(x0-space.x-.5,-.1,y0-space.y-.5);box.max.set(x1-space.x-.5,top,y1-space.y-.5)
+  return frustum.intersectsBox(box)
+ }
+ function aimed(){frustum.setFromProjectionMatrix(view4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}
+ function cull(){
+  aimed()
+  const near=!state.far
+  for(const a of chunks.areas.values()){
+   const top=a.roof*pitch,m=Math.ceil(top*.92)+4
+   a.group.visible=near&&sees(a.left-4,a.top-m,a.left+32+m,a.top+36,top+.5)
+  }
+  soil.group.visible=far.gaps.visible=near;far.group.visible=!near
+  survey()
+ }
+ // 镜头离看着的点多远：看得见的地面从近到远都要在镜头前面，取成 2 的半次幂的档位，缩放时深度的刻度不会每帧都变。
+ const away=()=>endless?2**(Math.ceil(Math.log2(camera.top/Math.tan(tilt)+n*pitch+16)*2)/2):Math.max(w,h,n*pitch)*3
  function place(){
   const scale=CELL*grid.u*zoom
   camera.right=width/(2*scale);camera.left=-camera.right
   camera.top=height/(2*scale);camera.bottom=-camera.top
   const target=new T.Vector3(cx,focus*pitch,cy)
-  const dist=Math.max(w,h,n*pitch)*3
+  const dist=away()
   camera.far=dist*2
   const r=Math.cos(tilt)
   camera.position.set(Math.sin(angle)*r,Math.sin(tilt),Math.cos(angle)*r).multiplyScalar(dist).add(target)
   camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   // 阴影图盖住看得见的地面：半径取成 2 的半次幂的档位，缩放时不会每帧都变。
-  const reach=Math.hypot(camera.right,camera.top/Math.sin(tilt))+4,sr=Math.min(96,2**(Math.ceil(Math.log2(reach)*2)/2)),t=2*sr/MAP,box=light.shadow.camera
+  const reach=Math.hypot(camera.right,camera.top/Math.sin(tilt))+4,sr=Math.min(SPAN,2**(Math.ceil(Math.log2(reach)*2)/2)),t=2*sr/MAP,box=light.shadow.camera
   // 阴影图跟着镜头看的高度走：在高处干活时，盖住的是那一带，不是正下方的地面。
-  const p=new T.Vector3(cx,Math.max(0,focus-1)*pitch,cy).applyQuaternion(aim1)
+  // 取整按世界位置算，换原点时影子的边不动。坐标折到 TURN 以内，隔整数个 TURN 的地方影子也一样；
+  // 折回的那条线上影子的边会跳不到一个阴影图像素，线在离 0 九万多格处，每隔 TURN 一条。
+  const ox=wrap(space.x),oy=wrap(space.y),p=new T.Vector3(ox+cx,Math.max(0,focus-1)*pitch,oy+cy).applyQuaternion(aim1)
   p.x=Math.round(p.x/t)*t;p.y=Math.round(p.y/t)*t;p.applyQuaternion(aim0)
+  p.x-=ox;p.z-=oy
   // 原地转镜头不动 cx、cy，p 算出来分毫不差；平移、跨档的缩放或俯角才让阴影相机变。
   if(box.right!==sr||!p.equals(light.target.position))stale=true
   box.left=box.bottom=-sr;box.right=box.top=sr;box.updateProjectionMatrix()
+  state.turned?.()
   light.target.position.copy(p);light.position.copy(p).addScaledVector(sun,FAR/2);light.target.updateMatrixWorld()
  }
  // 低分辨率渲染后按整数倍放大：一个画布像素就是一个界面像素。
@@ -438,15 +532,27 @@ void main(){
  // 以前缩放 1 是「画布横向放下 16 格」，小屏上同样的上限只有电脑三分之一的密度。
  // fit 是横向放下 16 格（或纵向 11 格）所需的缩放：打开时用它取景，但不超过上限 1；下限也跟着它走，小屏上才缩得到同样远。
  const fit=()=>Math.min(1,Math.min(width/16,height/11)/(CELL*grid.u))
- function home(){angle=.32;tilt=rest;zoom=1;cx=Math.floor(w/2);cy=Math.floor(h/2);resize();zoom=fit();update()}
+ function home(){
+  angle=.32;tilt=rest;zoom=1
+  if(endless){place2(...space.base??[0,0]);resettle()}
+  else{cx=Math.floor(w/2);cy=Math.floor(h/2)}
+  resize();limit(fit());update()
+ }
+ // 缩放的上下限。没有边界的世界能再缩小到八分之一，低于原来的下限时换成远景。
+ function limit(z){
+  const low=fit()*.2
+  zoom=T.MathUtils.clamp(z,endless?low/8:low,1);state.far=endless&&zoom<low*.999
+ }
  home()
  new ResizeObserver(resize).observe(canvas.parentElement)
  function project(x,y){
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera({x:(x-rect.left)*2/width-1,y:1-(y-rect.top)*2/height},camera)
-  plane.constant=-state.layer*pitch
-  return ray.ray.intersectPlane(plane,new T.Vector3())
+  // 镜头放低时，画面下边的地面可能在镜头后面：射线往回延长也要算，不能没有交点。
+  const {origin:o,direction:d}=ray.ray
+  return ray.ray.at(-(o.y-state.layer*pitch)/d.y,new T.Vector3())
  }
+ const under2=at=>chunks.index(Math.round(at.x)+space.x,Math.round(at.z)+space.y,state.layer)
  // 读编号缓冲里指针下那个像素的格。只算看得见、且不在网格板下面的物体：铺着网格板时，当前层以下的不算。
  const texel1=new Uint8Array(4)
  function under(x,y){
@@ -457,15 +563,14 @@ void main(){
   const rect=canvas.getBoundingClientRect(),px=Math.floor((x-rect.left)*ids.width/width),py=ids.height-1-Math.floor((y-rect.top)*ids.height/height)
   if(px<0||py<0||px>=ids.width||py>=ids.height)return -1
   renderer.readRenderTargetPixels(ids,px,py,1,1,texel1)
-  const i=texel1[0]+texel1[1]*256+texel1[2]*65536-1
+  const k=texel1[0]+texel1[1]*256+texel1[2]*65536-1,i=endless?chunks.index(win.x+k%win.w,win.y+Math.floor(k/win.w)%win.h,Math.floor(k/(win.w*win.h))):k
   return texel1[3]&&(!state.grid||chunks.point(i)[2]>=state.layer)?i:-1
  }
  // how：'any' 取指针下任意可点的物体，'layer' 只取当前层的物体，否则不看物体；都没取到时取当前层平面上的格。
  function pick(x,y,how){
   const i=how?under(x,y):-1
   if(i>=0&&(how==='any'||chunks.point(i)[2]===state.layer))return i
-  const at=project(x,y)
-  return chunks.index(Math.round(at.x),Math.round(at.z),state.layer)
+  return under2(project(x,y))
  }
  // 铺管的起止格：编号缓冲里一台多格机器只记锚点格，从它右半边拉管会被当成从锚点拉，路径穿过机器自己。
  // 这里让指针的射线和这台机器的包围盒（占地 × 零件最高 1 格）求交，命中点所在的格就是玩家看到的那一格。
@@ -474,13 +579,13 @@ void main(){
   const item=o>=0&&chunks.registry[chunks.cells[o]],list=item&&!item.pipe?chunks.cover(o,item,chunks.rots[o]):null
   if(!list||list.length<2)return i
   const box=new T.Box3()
-  for(const j of list){const [a,b,c]=chunks.point(j);box.expandByPoint(new T.Vector3(a-.5,c*pitch,b-.5)).expandByPoint(new T.Vector3(a+.5,c*pitch+1,b+.5))}
+  for(const j of list){const [p,q,c]=chunks.point(j),a=p-space.x,b=q-space.y;box.expandByPoint(new T.Vector3(a-.5,c*pitch,b-.5)).expandByPoint(new T.Vector3(a+.5,c*pitch+1,b+.5))}
   const rect=canvas.getBoundingClientRect()
   ray.setFromCamera({x:(x-rect.left)*2/width-1,y:1-(y-rect.top)*2/height},camera)
   const hit=ray.ray.intersectBox(box,new T.Vector3())
   if(!hit)return i
   hit.addScaledVector(ray.ray.direction,.01)
-  const j=chunks.index(Math.round(hit.x),Math.round(hit.z),state.layer)
+  const j=under2(hit)
   return list.includes(j)?j:i
  }
  // 指针扫过：不带坐标表示指针离开。
@@ -492,17 +597,26 @@ void main(){
  // 平移、缩放并转过 turn 弧度，(x,y) 下的地面点跟着指针走：缩放和转向都以它为中心。
  function move(x,y,dx=0,dy=0,factor=1,turn=0){
   const a=project(x-dx,y-dy)
-  zoom=T.MathUtils.clamp(zoom*factor,fit()*.2,1);angle+=turn
+  limit(zoom*factor);angle+=turn
   update()
   const b=project(x,y)
-  cx=T.MathUtils.clamp(cx+a.x-b.x,0,w-1);cy=T.MathUtils.clamp(cy+a.z-b.z,0,h-1)
+  steer(cx+a.x-b.x,cy+a.z-b.z)
   update()
  }
  // 格子中心在页面上的坐标，给贴着设备弹出的界面定位。
  // 第二个参数是从这格中心再偏出去的格数，多格的东西用它指到占地正中。
  function screen(i,[dx,dy]=[0,0]){
-  const [x,y,z]=chunks.point(i),v=new T.Vector3(x+dx,z*pitch+.5,y+dy).project(camera),rect=canvas.getBoundingClientRect()
+  const [x,y,z]=chunks.point(i),v=new T.Vector3(x-space.x+dx,z*pitch+.5,y-space.y+dy).project(camera),rect=canvas.getBoundingClientRect()
   return [rect.left+(v.x+1)*width/2,rect.top+(1-v.y)*height/2]
+ }
+ // 把镜头中心放到世界坐标 (x,y)。整数和小数分开，离 0 再远小数也不丢位。
+ function place2(x,y){
+  if(!endless){cx=x;cy=y;steer(x,y);return}
+  const a=Math.round(T.MathUtils.clamp(x,MIN,MAX)),b=Math.round(T.MathUtils.clamp(y,MIN,MAX)),moved=a!==space.x||b!==space.y
+  if(moved)state.leap?.(a,b)
+  space.x=a;space.y=b;cx=x-a;cy=y-b
+  if(moved)resettle()
+  steer(cx,cy)
  }
  // 水平方向 d（东、南、西、北）在屏幕上的朝向，y 向下为正，长度为 1。
  const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -513,10 +627,10 @@ void main(){
  // 键盘平移：按屏幕方向移动若干格。
  function pan(dx,dy){
   const c=Math.cos(angle),s=Math.sin(angle)
-  cx=T.MathUtils.clamp(cx+dx*c+dy*s,0,w-1);cy=T.MathUtils.clamp(cy-dx*s+dy*c,0,h-1)
+  steer(cx+dx*c+dy*s,cy-dx*s+dy*c)
   update()
  }
- return {state,chunks,preview,sockets,socketAt,draw,pick,cell,glow,home,move,pan,screen,heading,
+ return {state,chunks,soil,far,space,renderer,unit:()=>CELL*zoom,preview,sockets,socketAt,draw,pick,cell,glow,home,move,pan,screen,heading,
   rotate(delta){angle+=delta;update()},
   // 开关动画。关掉时撤掉挂着的定时器，再画一帧把时间归零。
   animate(on){state.motion=!!on;if(!on){clearTimeout(timer);timer=0}traffic.play(state.motion,running);draw()},
@@ -530,17 +644,32 @@ void main(){
   passes({shadow,soot:s,edges:e}){light.castShadow=shadow;soot.visible=s;quad.visible=e;stale=true;draw()},
   // 调试用：读出或还原镜头。依次是转角、俯角、缩放、镜头中心的格坐标；画面还取决于画布的宽高，一并读出但不能设。
   pose(p){
-   if(p){[angle,tilt,zoom,cx,cy]=p;resize()}
-   return [angle,tilt,zoom,cx,cy,width,height]
+   if(p){
+    [angle,tilt]=p;zoom=p[2]
+    if(endless)limit(zoom)
+    place2(p[3],p[4]);resize()
+   }
+   return [angle,tilt,zoom,space.x+cx,space.y+cy,width,height]
   },
+  // 没有边界的世界：画面盖住的地面，[西, 北, 东, 南]，高到 top 的东西露在画面里时它脚下的地也算；sees 看一片是不是在画面里。
+  cover(top){
+   const r=canvas.getBoundingClientRect(),list=[]
+   for(const [x,y] of [[r.left,r.top],[r.right,r.top],[r.right,r.bottom],[r.left,r.bottom]]){
+    const p=project(x,y),{direction:d}=ray.ray,at=y=>{const t=(y-p.y)/d.y;list.push([p.x+d.x*t+space.x,p.z+d.z*t+space.y])}
+    at(0);at(top)
+   }
+   aimed()
+   return [Math.min,Math.max].flatMap(f=>[0,1].map(k=>f(...list.map(p=>p[k]))))
+  },
+  sees,
   // 小地图用：画面四个角落在当前层平面上的格坐标（左上、右上、右下、左下），和把镜头中心挪到某一格。
   frame(){
    const r=canvas.getBoundingClientRect()
-   return [[r.left,r.top],[r.right,r.top],[r.right,r.bottom],[r.left,r.bottom]].map(([x,y])=>{const p=project(x,y);return [p.x,p.z]})
+   return [[r.left,r.top],[r.right,r.top],[r.right,r.bottom],[r.left,r.bottom]].map(([x,y])=>{const p=project(x,y);return [p.x+space.x,p.z+space.y]})
   },
-  go(x,y){cx=T.MathUtils.clamp(x,0,w-1);cy=T.MathUtils.clamp(y,0,h-1);update()},
+  go(x,y){place2(x,y);update()},
   // 听声音的位置：镜头中心的格坐标、看的高度（层）、转角，和画面横向半边放得下几格。
-  ear:()=>[cx,cy,focus,angle,camera.right],
+  ear:()=>[space.x+cx,space.y+cy,focus,angle,camera.right],
   lean(delta){tilt=T.MathUtils.clamp(tilt+delta,.35,1.48);update()}}
 }
 // 调试计时：编号缓冲、阴影图、主画面、叠加层、网格和虚影五遍，各记本帧的绘制次数、三角形和毫秒数，毫秒另记最近 60 个里的最大值。

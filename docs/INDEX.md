@@ -19,12 +19,19 @@
 - [M0 产线实验](guides/m0-experiment.md)
 - [添加单格模型](guides/machine-model.md)
 - [M1 实时车间](guides/play-m1.md)
+- [试玩开放世界](guides/play-open-world.md)
 
 ## 架构总览（architecture/）
 
 - [架构总览](architecture/README.md)
 - [客户端](architecture/client.md)
 - [桌面外壳](architecture/desktop-shell.md)
+- [提交与恢复协议](architecture/open-world-commit.md)
+- [开放世界物流：域、结算与增量拓扑](architecture/open-world-flow.md)
+- [开放世界的提交与恢复实现](architecture/open-world-store.md)
+- [开放世界地形](architecture/open-world-terrain.md)
+- [开放世界的画面和视口协议](architecture/open-world-view.md)
+- [开放世界核心](architecture/open-world.md)
 - [运行时与协议](architecture/runtime.md)
 - [模拟核心](architecture/sim-core.md)
 
@@ -35,6 +42,8 @@
 - [声音素材](operations/audio.md)
 - [性能测量](operations/benchmarks.md)
 - [桌面版](operations/desktop.md)
+- [开放世界的性能测量](operations/open-bench.md)
+- [开放世界的存储测试与探针](operations/open-storage.md)
 - [手机真机调试](operations/phone.md)
 - [测试](operations/testing.md)
 
@@ -70,9 +79,11 @@
 - [ADR-0021：画面铺满，界面浮在上面；手持栏是库存的前十格](decisions/0021-floating-ui-and-quickbar.md)
 - [ADR-0022：工具按种类和材料展开；工具不对时采集白费](decisions/0022-tool-kinds-and-materials.md)
 - [ADR-0023：物品图标用小模型渲染，GTR 贴图只当参考和占位](decisions/0023-item-models.md)
+- [ADR-0024：开放世界用并列的新内核和分批提交的存档，先留在试验入口](decisions/0024-open-world-kernel-and-trial-entry.md)
 
 ## 游戏设计（design/）
 
 - [游戏设计](design/README.md)
 - [Gregtory（格雷工厂）｜开源工业自动化游戏设计草案](design/game-design.md)
+- [无限世界与无感存档](design/infinite-world.md)
 - [材质渲染引擎计划](design/material-engine.md)

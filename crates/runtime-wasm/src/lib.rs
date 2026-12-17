@@ -1,3 +1,5 @@
+mod open;
+
 use serde_json::json;
 use sim_core::World;
 use std::cell::RefCell;

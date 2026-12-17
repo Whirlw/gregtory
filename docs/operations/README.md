@@ -14,6 +14,8 @@
 | [桌面版](desktop.md) | 构建 exe、调试版、远程调试正式版 |
 | [性能测量](benchmarks.md) | 各个 bench 脚本测什么、不测什么 |
 | [美术流水线](art-pipeline.md) | 重新合成贴图图集和 PWA 图标 |
+| [开放世界的性能测量](open-bench.md) | 大工厂下的 Tick、存档、冷启动、内存，手机和强杀演练，离预算多远 |
+| [开放世界的存储测试与探针](open-storage.md) | 存储后端的接口、故障注入、真实设备上的 IndexedDB 实测 |
 | [声音素材](audio.md) | 加背景音乐和音效，Suno 提示词和 Sonniss 清单 |
 
 ## 相关文档

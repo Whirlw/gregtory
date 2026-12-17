@@ -15,18 +15,30 @@ import {ambient} from './ambient.js'
 import {wheel} from './wheel.js'
 import {windows} from './windows.js'
 import {minimap} from './minimap.js'
+import {tones} from './render/far.js'
 import * as tip from './tip.js'
 import * as icons from './icons.js'
 import './style.css'
 
 const $=id=>document.getElementById(id)
 const fail=e=>{$('message').textContent=e.message;throw e}
-const {size,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
+const query=new URLSearchParams(location.search)
+// 带 ?worlds 时先挑一个开放世界，挑好之前只显示世界列表。
+if(query.has('worlds'))document.documentElement.classList.add('lobby')
+const {size:box,registry,packs,scenario,reg,world}=await loadLab().catch(fail)
 const art=await loadArt(reg.resources).catch(fail)
 const models=createModels(art,reg.resources,reg.hatches)
 // 网址带 ?debug 时在左上角显示镜头参数，点一下复制；带 pose=转角,俯角,缩放,x,y 时按它还原镜头。用来把出问题的那一帧原样交给别人复现。
 // 带 ?lab 时是材质测试场景（src/swatch.js）：同一套渲染和镜头，地上摆材质试样，不连模拟、不碰本机存档。
-const query=new URLSearchParams(location.search),lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
+const lab=query.has('lab'),debug=query.has('debug')&&document.body.appendChild(Object.assign(document.createElement('div'),{id:'pose',title:'点击复制'}))
+// 带 ?open 时是开放世界画面的试验页（src/render/trial.js），不接模拟，也不建下面这套游戏界面。
+if(query.has('open')){await import('./render/trial.js').then(m=>m.open({registry,reg,art,models,query})).catch(fail);await new Promise(()=>{})}
+// 开放世界（src/open/）和固定地图共用下面这一整套界面，不一样的地方都写成 wild 有没有。wild 给出画面的数据源、收发命令的一层和存档的界面，
+// 固定地图里是 null。三种模式对应场景的两个开关：沙盒没有库存，创造能随意拿取。
+const wild=query.has('worlds')?await import('./open/enter.js').then(m=>m.enter({registry,reg,packs,query})).catch(e=>{document.documentElement.classList.remove('lobby');fail(e)}):null
+if(wild?.mode==='sandbox')delete scenario.stock
+if(wild?.mode==='creative')scenario.creative=true
+const size=wild?.space??box,height=wild?.space.n??box[2]
 if(debug){
  document.documentElement.classList.add('debug')
  debug.style.cssText='position:fixed;left:8px;top:88px;z-index:9;padding:4px;overflow:auto;font:inherit;color:#c5c9d2;background:#1c1f26;border:1px solid #3f4551;cursor:pointer;white-space:pre;text-align:left'
@@ -61,7 +73,7 @@ const probe=debug&&(()=>{
  },{pose})
 })()
 // 地面：场景里每格一种地板。kinds 是数据包里的地板（带上 id），cells 是每格的地板在 kinds 里的下标；没有地面的场景是 undefined。
-const land=scenario.floor&&{kinds:Object.entries(reg.floors).map(([id,f])=>({...f,id})),cells:Uint8Array.from(scenario.floor.rows.join(''),c=>Object.keys(reg.floors).indexOf(scenario.floor.legend[c]))}
+const land=wild?{kinds:wild.kinds}:scenario.floor&&{kinds:Object.entries(reg.floors).map(([id,f])=>({...f,id})),cells:Uint8Array.from(scenario.floor.rows.join(''),c=>Object.keys(reg.floors).indexOf(scenario.floor.legend[c]))}
 let mini=null,gather=null
 const view=createView($('map'),size,registry,art,models,calls=>{
  $('calls').textContent=calls+' 次绘制'
@@ -74,6 +86,7 @@ const view=createView($('map'),size,registry,art,models,calls=>{
 },probe,land)
 if(query.has('pose'))view.pose(query.get('pose').split(',').map(Number))
 const {state,chunks}=view
+if(wild)state.layer=wild.layer
 const {node}=tip
 // 本机设置，和存档分开存：动画开关（流体流动、指示灯闪烁）、物流线路层的开关和音量。动画没存过时默认开，系统要求减少动态效果时默认关。
 // 测试场景里按钮收起，由面板上自己的开关管（见 swatch.js）。
@@ -133,21 +146,16 @@ const apt=s=>hand?works(hand).includes(s.class)&&rank(hand)>=(s.level??1):!!s.ha
 // 查看和改接都能点选设备；连接圆盘在沙盒里归修改模式，有库存时只归改接。
 const look=()=>mode==='modify'||mode==='link',dial=()=>economy?mode==='link':mode==='modify'
 const hints={gather:'左键采集　Tab 换模式　右键放下',wreck:'左键拆除　Tab 换模式　右键放下',link:'点管道后朝六个方向拖动，改那一面的连接　Tab 换模式　右键放下',hatch:'点泛绿光的面装上　右键退出',build:'左键放置　R 旋转　E/Q 换层　右键退出',pipe:'拖拽铺管　空格折点　滚轮或 E/Q 换层　右键退出',destroy:'左键拆除　Tab 换模式　右键退出',modify:''}
-// 哪些层建了东西，给层级条用。只在世界变了之后重数一遍。
-let storeys=null
 function sync(){
  // 八层以内的世界，层级图标一层一块板，不标层号：当前层亮蓝，下层亮，上层显示时暗、隐藏时更暗。
  // 更高的世界换成层号加一根层级条，条上点哪儿跳到哪层。
- const {layer}=state,level=$('level'),tall=size[2]>8
- if(tall&&!storeys){
-  storeys=Array(size[2]).fill(false)
-  const area=size[0]*size[1]
-  chunks.cells.forEach((c,i)=>{if(c)storeys[Math.floor(i/area)]=true})
- }
+ const {layer}=state,level=$('level'),tall=height>8
+ // 哪些层建了东西，给层级条用。
+ const storeys=tall&&Array.from({length:height},(_,z)=>chunks.built[z]>0)
  level.classList.toggle('tall',tall)
- level.innerHTML=tall?'<span>'+(layer+1)+'</span>'+icons.gauge(storeys,layer):icons.stack(Array.from({length:size[2]},(_,z)=>z===layer?'#60cdff':z<layer?'#8a909d':state.above?'#555c6b':'#353a45'))
+ level.innerHTML=tall?'<span>'+(layer+1)+'</span>'+icons.gauge(storeys,layer):icons.stack(Array.from({length:height},(_,z)=>z===layer?'#60cdff':z<layer?'#8a909d':state.above?'#555c6b':'#353a45'))
  level.dataset.layer=layer+1;level.setAttribute('aria-label','当前层 L'+(layer+1))
- $('up').disabled=layer>=size[2]-1;$('down').disabled=layer<=0
+ $('up').disabled=layer>=height-1;$('down').disabled=layer<=0
  $('above').setAttribute('aria-pressed',!!state.above)
  const i=state.selected,far=i>=0&&chunks.point(i)[2]!==layer
  // 选中的东西在别的层：设备面板里那行位置可以点，点了跳到它那层（F 也行）。
@@ -159,7 +167,7 @@ function sync(){
  view.draw()
 }
 // 每个场景一份存档：沙盒车间用原来的键，其他场景在后面接场景名。
-const storage='factory.local.v1'+(world==='workshop'?'':'.'+world)
+const storage=wild?.storage??'factory.local.v1'+(world==='workshop'?'':'.'+world)
 // 工厂库存：资源 ID 到数量，建造从这里扣、拆除退回这里。沙盒里一直是 null，建造不要钱。
 // 库存按格子算：每种物品每满一堆占一格，零头再占一格，格数有上限，底部的手持栏是其中前十格。哪种放在哪格由 bag.js 排。
 // 工具不成堆，一把占一格；wear 是每种工具各把还剩的耐久，最旧的在前。
@@ -215,8 +223,8 @@ const quests=Object.values(reg.quests??{}),depth={}
 const deep=q=>depth[q.id]??=1+Math.max(0,...(q.after??[]).map(id=>deep(reg.quests[id])))
 quests.sort((a,b)=>deep(a)-deep(b)||(a.id<b.id?-1:1))
 const open=q=>!done.has(q.id)&&(q.after??[]).every(id=>done.has(id))
-// 多格机器每个占地格都记着编号，按占地格数折回台数。
-const built=id=>{const k=kind(id),[w,d,h]=reg.machines[id].size??[1,1,1];let n=0;for(const c of chunks.cells)n+=c===k;return n/(w*d*h)}
+// 开放世界里画面只装着镜头附近的，全世界有几台由核心数好送来。
+const built=id=>wild?wild.link.built(id):chunks.count(kind(id))
 const goals=q=>[...Object.entries(q.have??{}).map(([id,n])=>[named(id),tally(id),n]),...Object.entries(q.build??{}).map(([id,n])=>[reg.machines[id].name,built(id),n])]
 let tasked
 function tasks(){
@@ -251,7 +259,7 @@ const first=c=>Object.keys(c.outputs)[0],title=c=>reg.resources[first(c)].name+(
 const kind=id=>registry.findIndex(m=>m?.id===id)
 // 这个配方缺工位或缺工具时做不了，说明缺哪样；都不缺是 undefined。
 function idle(c){
- if(c.station&&!chunks.cells.includes(kind(c.station)))return '要先在地图上放一台'+reg.machines[c.station].name
+ if(c.station&&!built(c.station))return '要先在地图上放一台'+reg.machines[c.station].name
  const tool=(c.tools??[]).find(id=>!tally(id))
  if(tool)return '库存里要有'+named(tool)
 }
@@ -345,18 +353,19 @@ function toil(wait){
 function line(next,wait){
  if(!next)return
  queue=next;toil(wait)
- const text=JSON.stringify([queue,wait,seen?.size])
- if(text===lined)return
+ // 第一格的条从空涨到满。只动条，不重建按钮：按到一半换掉的按钮点不中。
+ const bar=o=>Math.round((1-o.left/reg.crafts[o.craft].time)*6),text=JSON.stringify([queue.map(o=>[o.id,o.craft,o.count]),wait,seen?.size])
+ if(text===lined){if(queue[0])$('queue').firstChild.querySelector('u').style.setProperty('--n',bar(queue[0]));return}
  lined=text
  const total=queue.reduce((n,o)=>n+o.count,0)
  $('make').textContent='合成'+(total?' '+total:'')
  $('queue').replaceChildren(...queue.map((o,k)=>{
   const c=reg.crafts[o.craft],b=document.createElement('button'),i=document.createElement('i'),u=document.createElement('u')
   b.className='cell';i.textContent=o.count>1?o.count:''
-  // 只有第一格在做：条从空涨到满，等着的时候变成琥珀色。
-  u.style.setProperty('--n',k?0:Math.round((1-o.left/c.time)*6));u.className=!k&&wait?'held':'busy'
+  // 只有第一格在做，等着的时候条变成琥珀色。
+  u.style.setProperty('--n',k?0:bar(o));u.className=!k&&wait?'held':'busy'
   b.append(art.icon(first(c),true),i,u);b.setAttribute('aria-label','取消 '+title(c)+' '+o.count+' 件');b.title='点一下取消，没做的退料'
-  b.onclick=()=>{if(!send({op:'cancel',at:k}))notify('等待上次操作完成')}
+  b.onclick=()=>{if(!send({op:'cancel',at:k,id:o.id}))notify('等待上次操作完成')}
   return b
  }))
  $('queueNote').textContent=!queue.length?dishes.some(b=>craftable(b.craft))?'点配方排进队列，做好的进库存':'拿到材料后，用得上它的配方会列在这里':wait?waits[wait]:''
@@ -367,7 +376,7 @@ function reaped(h){
  // 岩体采一次就没了：从画面上拿掉，埋在它后面的邻格露出来。
  if(h.gone){chunks.dig(h.cell);ghost();mini?.patch()}
  const s=reg.spots[h.spot],got=h.waste?'工具不对，'+s.name+'什么也没采到':'+ '+Object.entries(s.yields).map(([id,n])=>reg.resources[id].name+' '+n).join('、')
- gather.finish(h,s)
+ if(h.cell>=0)gather.finish(h,s)
  notify(h.error==='full'?'库存放不下，这份'+s.name+'没采到':h.error?'工具不在了，这份'+s.name+'没采到':h.broke?got+'　'+reg.resources[h.broke].name+'用坏了':got,h.error||h.waste&&!h.broke?'blocked':h.broke?'broke':s.class==='wood'?'wood':'stone')
 }
 // 造 n 个还缺什么，不缺或不计造价时是空串。
@@ -380,18 +389,32 @@ function notify(text,cue='blocked'){
  $('message').textContent=text
  timeout=setTimeout(()=>$('message').textContent='',3000)
 }
-const errors={locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',creative:'只有创造模式能随意拿取物品',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
+const errors={...wild?.link.refusals,locked:'还没解锁',quest:'这个任务现在交不了',spot:'资源点和岩体上不能建造',buried:'埋在山里的岩体够不着，从露在外面的一格采起',floor:'水面上立不住东西，从上一层跨过去',relief:'场景的山体无效',gather:'沙盒里不用采集',creative:'只有创造模式能随意拿取物品',cost:'材料不足',full:'库存放不下了，先腾出格子',carry:'这种东西不能用手取放',tool:'手里或库存里没有对的工具',craft:'这个配方做不了',queue:'合成队列排满了',station:'要先放下配方需要的工位',inventory:'场景的初始库存无效',empty:'这里是空格',occupied:'该格已被占用',links:'只有管道能改连接',history:'没有可撤销的操作',stock:'请先转移库存，再拆除设备',running:'加工中，请先选择本批后停机',save:'存档不兼容',port:'端口配置无效',bounds:'超出地图范围',anchor:'请点机器本体再拆除',rot:'朝向无效',socket:'这个舱位装不了这种舱室'}
 // 正在等读档的回执。
 let loading=false
-const post=lab?()=>false:connect(data=>{
+// 固定地图要手动存，离开之前要知道有没有没存的：存过、读过以后又做了什么，或者接着存档玩的、工厂自己又走了五秒以上。
+// based 是存档里是第几 Tick，没存过也没读过是 null。after 是存好以后要做的事。
+let edited=false,based=null,ticked=0,after=null
+const post=lab?()=>false:(wild?.link.connect??connect)(data=>{
  if(data.save){
-  try{localStorage.setItem(storage,JSON.stringify(data.save));if(economy)grip.save();notify('已保存到本机','saved')}
-  catch{notify('保存失败，请检查浏览器存储空间')}
+  const go=after
+  after=null
+  try{localStorage.setItem(storage,JSON.stringify(data.save));if(economy)grip.save();notify('已保存到本机','saved');edited=false;based=ticked}
+  catch{notify('保存失败，请检查浏览器存储空间');return}
+  go?.()
   return
  }
  // 命令做成了，放它的声音；被核心拒绝的走下面的报错，配「不行」的声音。
  if(doing)sound.cue(doing)
  doing=null
+ if(ready&&!loading)edited=true
+ // 开放世界的回执：画面和库存的变化另走视口那条路。
+ if(data.wild){
+  $('message').textContent=''
+  if(data.broke)notify(reg.resources[data.broke].name+'用坏了','broke')
+  if(data.moved===0&&['take','put'].includes(data.op))notify('一件也没搬动')
+  return
+ }
  if(data.stopped)return
  // 排队和取消合成的回执：库存、工具和队列。
  if(data.crafting){
@@ -409,7 +432,7 @@ const post=lab?()=>false:connect(data=>{
   return
  }
  // 读档：格子照存档时的排法摆。
- if(data.base===null&&loading){loading=false;if(economy){grip.load();held='';pick('modify',0)}}
+ if(data.base===null&&loading){loading=false;edited=false;based=-1;if(economy){grip.load();held='';pick('modify',0)}}
  ledger(data.stock,data.tools)
  if(data.base===null){
   gather.clear();plan.cancel();disc.close();state.selected=-1;$('device').hidden=true
@@ -417,7 +440,7 @@ const post=lab?()=>false:connect(data=>{
   if(data.seen){seen=null;learned=null;done=new Set;learn(data.seen,data.quests)}
  }
  const count=chunks.patch({...data,spots:data.spots?.map(([i,id])=>[i,reg.spots[id]])})
- storeys=null;din?.patch(data.base===null);mini?.patch();census()
+ if(data.base===null)din?.reset();mini?.patch();census()
  view.calm(data.edits.map(e=>e[0]))
  $('revision').textContent='v'+data.version+' · 更新 '+count+' 块'
  $('revision').title='拓扑检查 '+data.visited+' 格'
@@ -427,7 +450,10 @@ const post=lab?()=>false:connect(data=>{
  ready=true;sync();plan.refresh();disc.refresh();ghost();marks()
  // 工位建了或拆了，配方能不能做跟着变。
  listed='';recipes()
-},err=>(loading=false,doing=null,notify)(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
+},err=>(loading=false,doing=after=null,notify)(err==='ground'?'这台设备要有一格落在'+(reg.floors[registry[item]?.floor]?.name??'它要的地面')+'上':errors[err]??err),(s,pace)=>{
+ ticked=s.tick
+ if(based<0)based=ticked
+ if(wild)drive(s)
  if(s.flows)view.flows(s.flows)
  if(s.busy)din?.busy(s.busy)
  // 队列里的件数在状态里变少，就是刚做好了一件；取消的回执不走这里。
@@ -441,10 +467,12 @@ const post=lab?()=>false:connect(data=>{
   $('holdName').textContent=r.name;$('tracked').textContent=n+(r.unit==='ml'?' mL':' 件')
  }
  const seconds=Math.floor(s.tick/20)
- $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
+ $('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+(s.still?' 静止':'')
+ // 世界里没有要发生的事时 Tick 不走，写出来，免得以为卡住了。
+ if(wild)$('time').title=s.still?'工厂里没有正在进行的事，时间停着，做点什么就接着走':''
  if(s.index===state.selected&&!plan.active()){
   const shut=$('device').hidden
-  display(s,registry[chunks.cells[state.selected]])
+  display(s,wild?s.item:registry[chunks.cells[state.selected]])
   if(shut&&!$('device').hidden)wins.open($('device'))
  }
 })
@@ -461,7 +489,8 @@ function send(cmd){
  return sent
 }
 const display=inspector(reg,send,art,chunks,()=>stock,room)
-const plan=planner(view,registry,send,notify,lack)
+// 开放世界里一条线可以很长，拖的时候就写出整条要多少料。
+const plan=planner(view,registry,send,notify,lack,wild&&economy?(cost,n)=>n?Object.entries(cost??{}).map(([id,c])=>reg.resources[id].name+' '+c*n+' 件').join('、')+' · ':'':undefined)
 function select(i){
  state.selected=i;$('device').hidden=true;sync()
  send({op:'select',index:i<0?null:i})
@@ -476,7 +505,7 @@ const disc=wheel(view,registry,(i,d)=>{
  }
  if(!send({op:'edit',edits}))notify('等待上次操作完成')
 })
-state.moved=disc.close
+state.moved=wild?()=>{disc.close();if(wild.link.astray)select(-1)}:disc.close
 // 拿着舱室时，看得见的各层里还空着、装得下它的舱位罩上绿光。
 function marks(){
  view.sockets(mode==='build'&&hatch()?chunks.free(item).filter(([c])=>state.above||chunks.point(c)[2]<=state.layer):[])
@@ -485,10 +514,10 @@ function marks(){
 // 多格机器以指针所在格为西北下角：占地里有格被占或出界时虚影整个变红，被占的物体叠红。
 function ghost(){
  if(plan.active())return
- if(mode==='gather')return view.preview(spot(hovered)&&!buried(hovered)?[[chunks.ground.get(hovered),'frame',null,0]]:[])
+ if(mode==='gather')return view.preview(spot(hovered)&&!buried(hovered)?[[chunks.origin(hovered),'frame',null,0]]:[])
  if(hovered<0||look()||mode==='build'&&(!item||hatch()))return view.preview([])
  if(mode==='destroy')return view.preview(chunks.cells[hovered]?[[chunks.root(hovered),'frame',null,0]]:[])
- const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),soil=chunks.grounded(cover??[],registry[item]),taken=(cover??[hovered]).filter(c=>chunks.cells[c]||spot(c)||soil.bad.includes(c))
+ const turn=registry[item].pipe?0:rot,cover=chunks.cover(hovered,registry[item],turn),soil=chunks.grounded(cover??[],registry[item]),taken=(cover??[hovered]).filter(c=>!chunks.known(c)||chunks.cells[c]||spot(c)||soil.bad.includes(c))
  const single=cover?.length===1&&taken.length
  // 落在水面上的格和被占的格一样叠红；机器要的地板一格没踩到（补水泵没挨着水）时虚影整个变红。
  view.preview([[hovered,false,single?null:registry[item],0,turn],...taken.map(c=>[c,true,null,0])],!cover||taken.length>0||soil.miss)
@@ -566,7 +595,7 @@ function hold(id,quiet){
 }
 const kinds=catalog(registry,reg,art,models,economy,take,(t,at)=>{const k=[...$('slots').children].indexOf(at?.closest('.slot'));if(k>=0)grip.put(k,t.id)})
 const grip=bag({
- size:economy?Math.max(10,slots):10,economy,store:storage+'.bar',hold,
+ size:economy?Math.max(10,slots):10,economy,store:storage+'.bar',live:!!wild,hold,
  face:id=>economy?art.icon(id,true):kinds.image(kinds.find(id)),
  gauge:(id,n)=>economy&&reg.resources[id].tool?gauge(id,n):null,
  // 格子的读法；沙盒里就是建筑的名字，认不得的 ID 返回空。
@@ -583,11 +612,14 @@ kitchen()
 const mint=scenario.creative?conjurer(reg,art.icon,cmd=>send(cmd)||notify('等待上次操作完成'),pile,grade,tiers):null
 // 开关面板的按钮都在顶上：创造、库存、合成、任务、菜单。库存贴在手持栏上面，其余是能拖的窗口。窄屏放不下两块，开一块就收起别的。
 const narrow=()=>document.documentElement.classList.contains('narrow'),wins=windows(settings,keep)
-const panels={mint:['openMint','closeMint'],stock:['bag'],craft:['make','closeCraft'],quest:['task','closeQuest'],menu:['openMenu','closeMenu']}
+const panels={mint:['openMint','closeMint'],stock:['bag'],craft:['make','closeCraft'],quest:['task','closeQuest'],menu:['openMenu','closeMenu'],...wild&&{keep:['openKeep','closeKeep'],places:['openPlaces','closePlaces']}}
 function panel(id,open){
  $(id).hidden=!open;$(panels[id][0]).setAttribute('aria-pressed',open)
  if(open&&id!=='stock')wins.open($(id))
  if(open&&narrow())for(const other in panels)if(other!==id)panel(other,false)
+ // 存档和地点摆在同一处，开一个收另一个。
+ if(open&&(id==='keep'||id==='places'))panel(id==='keep'?'places':'keep',false)
+ if(open&&id==='keep')wild.refresh()
 }
 const flip=id=>{if($(panels[id][0]).hidden)return;sound.cue($(id).hidden?'open':'close');panel(id,$(id).hidden)}
 for(const [id,[toggle,close]] of Object.entries(panels)){
@@ -598,18 +630,17 @@ for(const [id,[toggle,close]] of Object.entries(panels)){
 $('openMint').hidden=!mint
 if(economy&&!narrow())mint?panel('mint',true):quests.length&&panel('quest',true)
 // 信息栏：时间、世界、指针下的地面和坐标、建了多少、库存用了多少。
-$('place').textContent=scenario.creative?'创造模式':{start:'开局地图',workshop:'沙盒车间',showcase:'林缘试摆'}[world]??world
+$('place').textContent=wild?wild.name:scenario.creative?'创造模式':{start:'开局地图',workshop:'沙盒车间',showcase:'林缘试摆'}[world]??world
 function survey(x,y){
  const i=x==null?-1:view.pick(x,y),[a,b,c]=i<0?[]:chunks.point(i)
  $('coords').textContent=i<0?'—':a+', '+b+' · L'+(c+1)
- $('soil').textContent=i<0?'—':land?land.kinds[land.cells[a+b*size[0]]].name:'水泥地'
+ $('soil').textContent=i<0?'—':land?chunks.floor(a,b)?.name??'还没载入':'水泥地'
 }
 function census(){
- let machines=0,pipes=0
- chunks.cells.forEach((c,i)=>{if(c)registry[c].pipe?pipes++:chunks.root(i)===i&&machines++})
+ const {machines,pipes}=(wild?.link??chunks).census()
  $('census').textContent=machines+' 台 · 管 '+pipes+' 格'
 }
-if(!lab)mini=minimap($('mini'),view,size,registry,reg,land)
+if(!lab)mini=minimap($('mini'),view,tones(reg),wild?.stream)
 // 左下角的拖动盘：按住往哪边偏，镜头就往哪边走，偏得越多越快。拿着管道时左键拖拽是铺管，触屏单指也是，这时靠它挪镜头。
 // 正在做别的镜头手势时，它换成那个手势的图标。
 const pad=$('gesture')
@@ -650,13 +681,35 @@ $('load').onclick=()=>{
 function setSpeed(){
  send({op:'speed',speed:$('pause').textContent==='继续'?0:speed})
 }
+// 去开放世界：这里没存的先问一声。回来时要回到这个场景，网址参数一起带过去。
+$('openWorlds').onclick=async()=>{
+ const go=()=>{location.href=location.pathname+'?'+new URLSearchParams({worlds:'',...location.search&&{back:location.search}})}
+ if(!edited&&(based===null||ticked<=based+100))return go()
+ const {ask}=await import('./open/ask.js')
+ const r=await ask({title:'还有没保存的进度',text:'去开放世界要离开这里，没保存的建造和生产进度就没有了。',buttons:[['取消',null],['直接过去','go','bad'],['保存并过去','save','main']]})
+ if(r==='go')go()
+ if(r!=='save')return
+ // 上一条命令还没回执就等一等。
+ after=go
+ while(after&&!send({op:'save'}))await new Promise(f=>setTimeout(f,50))
+}
 $('pause').onclick=()=>{$('pause').textContent=$('pause').textContent==='暂停'?'继续':'暂停';sound.cue($('pause').textContent==='继续'?'pause':'resume');setSpeed()}
 $('speed').onclick=()=>{speed=speed===1?5:speed===5?20:1;$('speed').textContent=speed+'×';setSpeed()}
-send({op:'init',packs,scenario})
+// 开放世界的这两个按钮照 Worker 说的显示，改成了才变；只能看的和停下了的按不动。
+let drive=()=>{}
+if(wild){
+ let now={speed:0,pace:1}
+ drive=s=>{now=s;$('pause').textContent=s.speed?'暂停':'继续';$('speed').textContent=s.pace+'×';$('pause').disabled=$('speed').disabled=!s.able}
+ $('pause').onclick=()=>{sound.cue(now.speed?'pause':'resume');send({op:'speed',speed:now.speed?0:now.pace})}
+ $('speed').onclick=()=>send({op:'speed',pace:now.pace===1?5:now.pace===5?20:1})
+}
+if(!wild)send({op:'init',packs,scenario})
 function layer(z){
  const old=state.layer
- state.layer=Math.min(size[2]-1,Math.max(0,z))
+ state.layer=Math.min(height-1,Math.max(0,z))
  if(state.layer!==old)sound.cue('layer')
+ // 运转和物流只发看得见的几层，换层就要重新订。
+ wild?.stream.layer()
  hovered=-1;disc.close();plan.level(state.layer);sync();ghost();marks()
 }
 // 层级条：按下或拖动，跳到指针所在高度的那一层。
@@ -665,13 +718,13 @@ $('level').onpointerdown=$('level').onpointermove=e=>{
  if(!bar||!e.buttons)return
  e.currentTarget.setPointerCapture(e.pointerId)
  const r=bar.getBoundingClientRect()
- layer(Math.floor((r.bottom-e.clientY)/r.height*size[2]))
+ layer(Math.floor((r.bottom-e.clientY)/r.height*height))
 }
 // 跳到选中的那一格所在的层：高的机器接口在半空，一层一层按上去太慢。
 function reach(){if(state.selected>=0)layer(chunks.point(state.selected)[2])}
 $('info').onclick=reach
 // 层级可见性：切换当前层上方各层的显示。
-function above(){state.above=!state.above;sound.cue(state.above?'on':'off');sync();marks()}
+function above(){state.above=!state.above;wild?.stream.layer();sound.cue(state.above?'on':'off');sync();marks()}
 // 层级栏的按钮：悬停或聚焦时在层级栏左边显示说明，与按钮顶边对齐。
 for(const [id,icon,title,key,text,act] of [
  ['above',icons.eye,'切换层级可见性','V','切换当前层级<em>上方</em>造物的可见性。',above],
@@ -690,7 +743,7 @@ for(const [id,icon,title,key,text,act] of [
  button.onpointerleave=button.onblur=()=>tip.hidden=true
 }
 $('rotate').onclick=()=>view.rotate(Math.PI/2)
-$('home').onclick=view.home
+$('home').onclick=()=>{if(wild)afar();view.home()}
 $('undo').onclick=()=>send({op:'undo'})
 // 手里有没有东西：选中了空格也算，滚轮这时换格子。
 const busy=()=>!!(item||hand||grip.sel>=0)
@@ -706,7 +759,7 @@ $('ui').addEventListener('auxclick',e=>{if(e.button===1)toggle()})
 function digit(n){const t=!economy&&tip.owned()?.thing;t?grip.put(n,t.id):grip.key(n)}
 const pans={w:[0,-1],a:[-1,0],s:[0,1],d:[1,0],arrowup:[0,-1],arrowleft:[-1,0],arrowdown:[0,1],arrowright:[1,0]}
 window.onkeydown=e=>{
- if(document.querySelector('dialog[open]')||e.target.matches?.('input,select'))return
+ if(document.querySelector('dialog[open],main[inert]')||e.target.matches?.('input,select'))return
  const key=e.key.toLowerCase()
  if(key==='pageup'||key==='pagedown'){e.preventDefault();layer(state.layer+(key==='pageup'?1:-1))}
  else if(e.ctrlKey||e.metaKey){if(key==='z'&&!economy){e.preventDefault();$('undo').click()}}
@@ -745,6 +798,11 @@ bind($('map'),view,{
   // 修改和破坏点到多格机器的任意一格都算点中整台机器；建造时点的格是占地的西北下角。
   const at=view.pick(x,y,mode!=='build'&&'any'),i=mode==='build'?at:chunks.root(at)
   $('message').textContent=''
+  // 还没载入的地方画面上什么都没有，而核心自己会按需取地形，不会替这里拦：先不让动。
+  if(wild&&!look()&&at>=0){
+   const turn=registry[item]?.pipe?0:rot,cells=mode==='build'&&item?chunks.cover(i,registry[item],turn)??[i]:[at]
+   if(!cells.every(c=>chunks.known(c)))return notify(errors.unloaded)
+  }
   // 点到资源点：采集模式用手里的工具采；空手查看时，允许徒手的资源点（树）直接采。
   const s=mode==='build'?null:spot(i)
   if(s||mode==='gather'){
@@ -813,7 +871,23 @@ bind($('map'),view,{
  },
 })
 // 开局停在场景里摆了东西的最高一层，空场景从地面层建起：世界可以很高，不能一开局就停在空无一物的顶层。
-state.layer=Math.min(size[2]-1,Math.max(0,...[...scenario.fixtures,...scenario.nodes.map(n=>[n.cell,n.machine])].map(([i,id])=>Math.floor(i/(size[0]*size[1]))+(reg.machines[id]?.size?.[2]??1)-1)))
+if(!wild)state.layer=Math.min(height-1,Math.max(0,...[...scenario.fixtures,...scenario.nodes.map(n=>[n.cell,n.machine])].map(([i,id])=>Math.floor(i/(size[0]*size[1]))+(reg.machines[id]?.size?.[2]??1)-1)))
 sync()
+if(wild)settle()
+// 镜头要一下子挪到远处：手里在做的先收起来，选中和指着的东西离得太远就换不回格号了。
+function afar(){plan.cancel();disc.close();select(-1);hovered=lit=-1;gather.clear();card()}
+// 接上开放世界。装入、释放和改动每秒有很多次，界面上跟着变的东西攒一下再一起更新。
+function settle(){
+ let due=0
+ const changed=()=>{due=0;mini.patch();census();plan.refresh();disc.refresh();ghost();marks();listed='';recipes();sync()}
+ for(const id of ['save','load','openLab','openWorlds'])$(id).hidden=true
+ $('files').hidden=true;$('wildFiles').hidden=$('mark').hidden=false
+ $('undo').disabled=false
+ if(economy)grip.load()
+ state.layer=Math.min(height-1,wild.layer)
+ const jump=(x,y,z)=>{afar();if(z!==undefined)layer(z);view.go(x,y)}
+ wild.ready(view,{jump,notify,flip,changed:()=>{due||=setTimeout(changed,80)}})
+ ready=true;sync()
+}
 // 测试场景的代码按需加载，平时不请求。
 if(lab)import('./swatch.js').then(m=>m.open(view,models,registry,query)).catch(fail)

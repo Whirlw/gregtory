@@ -325,6 +325,60 @@ details[open] summary{margin-bottom:4px}
 .big :is(.cell,.slot) u{left:1px}
 .big #card{position:fixed;top:8px;left:round(down,calc((var(--w)*1px - 208px)/2),1px);width:208px}
 
+/* 主按钮和不能反悔的按钮。只有开放世界的界面用。 */
+button.main:not(:disabled){background:var(--acc);border-color:var(--acch) var(--acc) var(--accp);color:var(--onacc)}
+button.bad:not(:disabled){color:var(--red)}
+@media(hover:hover){button.main:not(:disabled):hover{background:var(--acch)}}
+/* 存档标记：平时是一个灰色的勾，存不上变琥珀色，停下变红。 */
+#mark{padding:3px;color:var(--dim)}
+#mark svg{display:block}
+#mark[data-kind=saving]{color:var(--acc)}
+#mark:is([data-kind=late],[data-kind=view]){color:var(--amber)}
+#mark[data-kind=off]{color:var(--red)}
+/* 出了事才有的提示条，在手持栏上面。 */
+#notice{align-self:stretch;padding:7px;display:grid;gap:4px}
+#noticeText{color:var(--t2)}
+#noticeButtons{justify-content:end;flex-wrap:wrap}
+#noticeButtons:empty{display:none}
+/* 存档和地点从菜单里打开，摆在菜单右边。 */
+:where(#keep,#places){left:208px;top:88px;max-height:calc(var(--h)*1px - 144px)}
+#keep{width:260px}
+#places{width:224px}
+:is(#keep,#places,#worlds) .row{flex-wrap:wrap}
+:is(#keep,#places,#worlds) .row:has(input){flex-wrap:nowrap}
+:is(#keep,#places,#worlds) input:not([hidden]){flex:1;width:0;min-width:0}
+#keep>#keepBody,#places>#placesBody{flex:0 1 auto;min-height:0;overflow:auto;display:grid;gap:4px}
+#pointList,#placeList{display:grid;gap:4px}
+#goHome{justify-self:start}
+#keepNow,#leave{margin-right:auto}
+#placeList .row{flex-wrap:nowrap}
+.place{flex:1;min-width:0;display:flex;gap:8px;overflow:hidden}
+.place b{flex:1;overflow:hidden;text-overflow:ellipsis}
+#wildFiles{justify-content:start}
+#openWorlds{background:none;border-color:transparent;color:var(--dim);justify-self:start;align-self:start}
+/* 世界列表：打开世界之前只有它。 */
+.lobby #ui>:not(#worlds){display:none!important}
+.lobby #map{visibility:hidden}
+#worlds{position:absolute;left:round(down,calc((var(--w)*1px - min(var(--w)*1px - 16px,440px))/2),1px);top:8px;width:min(calc(var(--w)*1px - 16px),440px);max-height:calc(var(--h)*1px - 16px);padding:11px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#worlds>*{flex:none}
+#worlds>.row:first-of-type small{line-height:24px}
+#worldsState{color:var(--amber)}
+#worldsState:empty{display:none}
+#worlds>#worldList{flex:0 1 auto;min-height:48px;overflow:auto;display:grid;gap:4px}
+#worlds[data-busy] :is(#worldList,#newWorld){opacity:.4;pointer-events:none}
+.world{display:grid;gap:2px;padding:4px 8px;background:var(--card);clip-path:var(--cut)}
+.world>b{overflow:hidden;text-overflow:ellipsis}
+.world small{line-height:14px}
+.world em{font-style:normal;color:var(--red);line-height:14px}
+.world .row{justify-content:start;margin-top:2px}
+#newWorld{display:grid;gap:4px}
+#newModes button{flex:1;text-align:center}
+#worldsRoom{flex:1;line-height:24px;text-align:center}
+#ask{--dw:min(272px,calc(var(--w)*1px - 16px))}
+#askBody{display:grid;gap:4px}
+#askBody input{width:100%}
+#askButtons{justify-content:end;flex-wrap:wrap;margin-top:8px}
+
 /* 界面像素宽度（--w）不足 800、600 或 480 时逐级收起次要信息。 */
 html:not(.big) .win{top:88px;max-height:calc(var(--h)*1px - 144px)}
 /* 右边的窗口会压到画面中间点中的东西，设备面板改放左边。 */
@@ -339,6 +393,6 @@ html:not(.big) #device{left:8px;right:auto}
 .narrow #gesture{left:4px;bottom:44px}
 /* 窄屏的窗口占满左边，露出右边的层级栏；提示和信息框也让开它和拖动盘。 */
 html.narrow :is(.win,#device){left:4px;right:auto;top:80px;max-height:calc(var(--h)*1px - 128px)}
-.narrow nav>:is(#toast,#draft,#card){margin:0 48px}
+.narrow nav>:is(#notice,#toast,#draft,#card){margin:0 48px}
 .narrow #card small{display:none}
 .narrow td{padding:2px 4px 1px;min-width:40px}

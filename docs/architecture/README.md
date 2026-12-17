@@ -3,13 +3,14 @@
 > 目的：一页看清代码怎么分层、一次操作怎么从点击走到模拟再回到画面。
 > 适用读者：开发者。
 > 前置条件：能跑开发服务，见[环境与运行](../getting-started/build-and-run.md)。
-> 最后更新：2026-12-14
+> 最后更新：2026-12-17
 
 ## 分层
 
 | 层 | 位置 | 职责 | 详见 |
 | --- | --- | --- | --- |
 | 模拟核心 | `crates/sim-core` | 权威体素网格、内容注册表、M0 实验、M1 实时模拟、存档 | [模拟核心](sim-core.md) |
+| 开放世界核心 | `crates/sim-core/src/open` | 和上一行并列的新内核：稀疏坐标、调度域、休眠、分批提交的存档。试验入口用它 | [开放世界核心](open-world.md) |
 | WASM 运行时 | `crates/runtime-wasm`、`src/runtime/` | 把核心编成 cdylib，在 Worker 里按协议 v1 收发 JSON | [运行时与协议](runtime.md) |
 | 客户端 | `src/` | 渲染、模式与输入、铺管规划、设备面板 | [客户端](client.md) |
 | 数据 | `public/` | 数据包、场景、贴图图集、像素字体 | [新增数据包](../guides/content-pack.md) |
